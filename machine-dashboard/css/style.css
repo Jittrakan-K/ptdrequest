@@ -288,29 +288,8 @@ ol.sched li.qw{background:var(--warn-soft)}
 .gantt .gtoday{stroke:#d03b3b;stroke-width:2}
 .gantt .gplan{fill:#c9cfd2}
 .utab td{vertical-align:middle;padding:7px 8px}
-.top{background:#fff!important;color:var(--brand)!important;border-bottom:3px solid var(--brand)!important;box-shadow:0 2px 10px rgba(21,54,111,.06)}
 .logo{height:30px;width:auto;display:block}
 .bdiv{width:1px;height:30px;background:var(--line)}
-.brand b{color:var(--brand)}.brand small{color:var(--muted)!important}
-.who{color:var(--brand)!important}.who .btn{color:var(--brand)!important;border-color:#c5d1e4!important;background:#fff!important}.who .btn:hover{background:var(--accent-soft)!important}
-.uchip b{color:var(--brand)}.uchip small{color:var(--muted)!important}
-.bell{border-color:#c5d1e4!important;background:#fff!important}
-nav{background:#fff}
-nav a{color:var(--ink)}nav a:hover{background:var(--accent-soft)}
-nav a.on{background:var(--accent-soft);border-left-color:var(--brand);color:var(--brand)}
-nav .grp{color:var(--muted);text-transform:none;letter-spacing:.02em}
-h1{color:var(--brand)}
-.card{border-color:#dde4ef;box-shadow:0 1px 3px rgba(21,54,111,.05)}
-.btn.pri:hover{background:var(--brand-2);border-color:var(--brand-2);filter:none}
-.steps li.c span{color:#fff}
-.seg button.on{background:var(--brand)!important;color:#fff!important}
-th{color:#5d6b80}
-.mbox,.dlg .box,.lcard{border-top-color:var(--brand)!important}
-.login{background:linear-gradient(160deg,#eaf0f9 0%,#f6f8fc 60%)}
-.kpad button:hover{background:var(--accent-soft);border-color:#9bb3da}
-.pdots i.on{background:var(--brand);border-color:var(--brand)}
-.rpct{background:var(--brand)}
-.kt{border-color:#dde4ef}
 @media (max-width:880px){.logo{height:24px}.bdiv{display:none}.brand b{font-size:15px}}
 .lcard p{margin:0}
 .lcard h2{margin:4px 0 2px!important;font-size:20px;line-height:1.35}
@@ -360,32 +339,6 @@ th{color:#5d6b80}
 .shl.cl2 li{grid-template-columns:12px 1fr 34px 64px;font-size:13px}.shl.cl2 small{white-space:nowrap}
 .cbig .dwrap{grid-template-columns:140px 1fr!important}.cbig .donut{width:140px!important}
 
-/* ===== dark mode ===== */
-html.dark{color-scheme:dark;
-  --bg:#0f1622;--panel:#18212f;--panel2:#1f2a3a;--ink:#e3e9f2;--muted:#97a4b8;--line:#2e3b4f;
-  --brand:#8fb1ea;--brand-2:#6d97de;--accent:#8fb1ea;--accent-ink:#0f1622;--accent-soft:#22324b;--accent-line:#8fb1ea;
-  --steel:#18212f;--steel-ink:#e3e9f2;--steel-muted:#97a4b8;
-  --ok:#4cc483;--ok-soft:#173726;--bad:#f0706a;--bad-soft:#3d1f1f;--warn:#e6b14a;--warn-soft:#3a2e14;
-  --idle:#9aa6b8;--idle-soft:#262f3d;--info:#7ea8ec;--info-soft:#1d2b44}
-html.dark .top{background:var(--panel)!important;border-bottom-color:#2a5298!important;box-shadow:0 2px 10px rgba(0,0,0,.35)}
-html.dark .top img,html.dark .login img{filter:brightness(0) invert(.92)}
-html.dark .who .btn,html.dark .bell,html.dark .thm{background:var(--panel2)!important;border-color:var(--line)!important;color:var(--ink)!important}
-html.dark nav{background:var(--panel)}
-html.dark .card,html.dark .kt{border-color:var(--line)!important;box-shadow:none}
-html.dark .login{background:var(--bg)!important}
-html.dark .lbox .bigin{border-color:var(--line)}
-html.dark .lbox .kpad button,html.dark .ldemo button:hover{background:var(--panel2)}
-html.dark .lbox .kpad button:hover{background:var(--accent-soft)}
-html.dark .seg button.on{background:#2a5298!important;color:#fff!important}
-html.dark .btn.pri{background:#2a5298;border-color:#2a5298;color:#fff}
-html.dark input,html.dark select,html.dark textarea{background:var(--panel2);border-color:var(--line);color:var(--ink)}
-html.dark .gantt .gplan{fill:#4a5668}
-html.dark .modal{background:rgba(0,0,0,.6)}
-html.dark ::-webkit-scrollbar{background:var(--bg)}html.dark ::-webkit-scrollbar-thumb{background:#334156;border-radius:6px}
-html.dark .rpct,html.dark .gauge{background:#22324b;color:var(--ink)}
-html.dark .gauge .gp{background:#0f1622}html.dark .gauge select{background:var(--panel2)}
-html.dark .steps li.c span,html.dark li.cur .sd{background:#2a5298;border-color:#8fb1ea;color:#fff}
-html.dark .plate,html.dark .seg label:has(input:checked) em{background:#2a5298;color:#fff}
 .ordbox{text-align:right;font-size:13px;display:grid;gap:4px;justify-items:end}
 .steps em .sdt{display:block;font-style:normal;font-size:10.5px;color:var(--info);font-weight:600;white-space:nowrap}
 .thm{border:1px solid #c5d1e4;background:#fff;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:16px;line-height:1.4;color:var(--brand)}

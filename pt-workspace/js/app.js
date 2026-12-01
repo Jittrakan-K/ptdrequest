@@ -364,15 +364,15 @@ function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t
 
 /* ---------- navigation ---------- */
 const NAV={
- pt:[['pt-dash','▦','ภาพรวมงาน'],['pt-list','☰','รายการงานทั้งหมด'],['pt-mgmt','◎','การบริหารงาน'],['pt-new','＋','สร้างงานภายในแผนก']],
- mt:[['mt-dash','▦','ภาพรวมซ่อมบำรุง'],['mt-list','☰','รายการงานทั้งหมด'],['mt-ana','◔','วิเคราะห์งานซ่อมบำรุง'],['asset','⚙','Asset Management'],['map','⌗','Machine Mapping'],['schedule','▤','Maintenance Schedule'],['plan','✓','Maintenance Plan'],['cm','⚠','Corrective Maintenance'],['mt-new','＋','สร้างงานซ่อมบำรุงภายใน']],
- prod:[['svc','①','เลือกบริการ / แจ้งงาน'],['my','◉','ติดตามงานของฉัน'],['approve','฿','User พิจารณาราคา (งานซ่อม)']],
- all:[['request','✎','แจ้งงานออกแบบและผลิต / แจ้งซ่อม']]
+ pt:[['pt-dash','overview','ภาพรวมงาน'],['pt-list','list','รายการงานทั้งหมด'],['pt-mgmt','mgmt','การบริหารงาน'],['pt-new','plus','สร้างงานภายในแผนก']],
+ mt:[['mt-dash','overview','ภาพรวมซ่อมบำรุง'],['mt-list','list','รายการงานทั้งหมด'],['mt-ana','pie','วิเคราะห์งานซ่อมบำรุง'],['asset','asset','Asset Management'],['map','map','Machine Mapping'],['schedule','cal','Maintenance Schedule'],['plan','plan','Maintenance Plan'],['cm','wrench','Corrective Maintenance'],['mt-new','plus','สร้างงานซ่อมบำรุงภายใน']],
+ prod:[['svc','one','เลือกบริการ / แจ้งงาน'],['my','track','ติดตามงานของฉัน'],['approve','baht','User พิจารณาราคา (งานซ่อม)']],
+ all:[['request','pencil','แจ้งงานออกแบบและผลิต / แจ้งซ่อม']]
 };
 function renderNav(){
  const groups=S.role==='maint'?[['ผู้รับงาน · ทีม Machine',NAV.mt]]:S.role==='prod'?[['ผู้ใช้งาน · ฝ่ายผลิต',NAV.prod]]:[['ผู้รับงาน · ทีม Design',NAV.pt]];
  if(S.role!=='prod')groups.push(['ส่งคำขอ (แทนผู้แจ้ง)',NAV.all]);
- document.getElementById('nav').innerHTML=groups.map(([g,items])=>`<div class="grp">${g}</div>`+items.map(([v,ic,t])=>`<a class="${UI.view===v?'on':''}" onclick="go('${v}')" tabindex="0" onkeydown="if(event.key==='Enter')go('${v}')"><span class="ic">${ic}</span>${t}</a>`).join('')).join('')+`<div class="navhelp"><div class="grp" style="padding-top:6px">วิธีใช้งานระบบ</div><a onclick="openFlow('pt')" tabindex="0" onkeydown="if(event.key==='Enter')openFlow('pt')"><span class="ic">?</span>Flow แจ้งงานออกแบบและผลิต</a><a onclick="openFlow('cm')" tabindex="0" onkeydown="if(event.key==='Enter')openFlow('cm')"><span class="ic">?</span>Flow แจ้งซ่อมเครื่องจักร</a></div>`;
+ document.getElementById('nav').innerHTML=groups.map(([g,items])=>`<div class="grp">${g}</div>`+items.map(([v,ic,t])=>`<a class="${UI.view===v?'on':''}" onclick="go('${v}')" tabindex="0" onkeydown="if(event.key==='Enter')go('${v}')"><span class="ic">${ico(ic)}</span>${t}</a>`).join('')).join('')+`<div class="navhelp"><div class="grp" style="padding-top:6px">วิธีใช้งานระบบ</div><a onclick="openFlow('pt')" tabindex="0" onkeydown="if(event.key==='Enter')openFlow('pt')"><span class="ic">${ico('help')}</span>Flow แจ้งงานออกแบบและผลิต</a><a onclick="openFlow('cm')" tabindex="0" onkeydown="if(event.key==='Enter')openFlow('cm')"><span class="ic">${ico('help')}</span>Flow แจ้งซ่อมเครื่องจักร</a></div>`;
 }
 function uSteps(n){const T=['เลือกบริการ','กรอกแบบฟอร์มแจ้งงาน','ติดตามงานของฉัน'];
  return `<ol class="usteps">${T.map((t,k)=>`<li class="${k+1<n?'d':k+1===n?'c':''}"><span>${k+1<n?'✓':k+1}</span><em>${t}</em></li>`).join('')}</ol>`;}
@@ -380,15 +380,15 @@ function pickSvc(t){S.role='prod';save();UI.persp='user';UI.prefill={target:t};g
 function goHome(){UI.persp=S.role==='prod'?'user':'recv';go('home');}
 function vHome(){
  const oc=S.cms.filter(c=>c.status!=='ปิดงาน').length, dn=S.assets.filter(a=>a.st==='down').length, oj=S.jobs.filter(isActive).length, ps=UI.persp||'user';
- const tile=(cls,on,ic,t1,t2,desc,stats)=>`<button class="ctile ${cls}" onclick="${on}"><span class="cic">${ic}</span><span class="ct1">${t1}</span><span class="ct2">${t2}</span><span class="cdesc">${desc}</span><span class="cstat">${stats}</span></button>`;
+ const tile=(cls,on,ic,t1,t2,desc,stats)=>`<button class="ctile ${cls}" onclick="${on}"><span class="cic">${ico(ic)}</span><span class="ct1">${t1}</span><span class="ct2">${t2}</span><span class="cdesc">${desc}</span><span class="cstat">${stats}</span></button>`;
  const seg=`<div class="pseg" role="tablist"><button role="tab" class="${ps==='user'?'on':''}" onclick="UI.persp='user';render()"><b>มุมที่ 1 · ผู้ใช้งาน</b><small>ฝ่ายผลิต แจ้งงานและติดตามงาน</small></button><button role="tab" class="${ps==='recv'?'on':''}" onclick="UI.persp='recv';render()"><b>มุมที่ 2 · ผู้รับงาน</b><small>ทีม Machine และทีม Design</small></button></div>`;
  const body=ps==='user'?`${uSteps(1)}<p class="sub" style="margin:0;text-align:center">ต้องการใช้บริการด้านไหน เลือกแล้วระบบจะพาไปหน้าแจ้งงานของทีมนั้น</p>
- <div class="cgrid">${tile('cm',"pickSvc('cm')",'⚙','Machine','แจ้งซ่อมเครื่องจักร','เครื่องเสีย หยุดทำงาน ทำงานผิดปกติ หรือต้องการดัดแปลงเครื่องจักร','ส่งถึงทีมซ่อมบำรุง (Maintenance) →')}
- ${tile('dd',"pickSvc('pt')",'✎','Design','แจ้งงานออกแบบและผลิต','ออกแบบ จัดทำ ดัดแปลง ซ่อมแซมชิ้นส่วน Jig/Tooling ปรับปรุง และจัดผังพื้นที่','ส่งถึงทีมออกแบบและผลิต →')}</div>
- <div class="clinks"><span>แจ้งงานไปแล้ว:</span><button class="btn pri" onclick="S.role='prod';save();go('my')">◉ ติดตามงานของฉัน</button><button class="btn" onclick="S.role='prod';save();go('approve')">฿ User พิจารณาราคา</button><button class="btn" onclick="openFlow('cm')">? Flow แจ้งซ่อม</button><button class="btn" onclick="openFlow('pt')">? Flow แจ้งงานออกแบบ</button></div>`
+ <div class="cgrid">${tile('cm',"pickSvc('cm')",'cog','Machine','แจ้งซ่อมเครื่องจักร','เครื่องเสีย หยุดทำงาน ทำงานผิดปกติ หรือต้องการดัดแปลงเครื่องจักร','ส่งถึงทีมซ่อมบำรุง (Maintenance) →')}
+ ${tile('dd',"pickSvc('pt')",'pencil','Design','แจ้งงานออกแบบและผลิต','ออกแบบ จัดทำ ดัดแปลง ซ่อมแซมชิ้นส่วน Jig/Tooling ปรับปรุง และจัดผังพื้นที่','ส่งถึงทีมออกแบบและผลิต →')}</div>
+ <div class="clinks"><span>แจ้งงานไปแล้ว:</span><button class="btn pri" onclick="S.role='prod';save();go('my')">${ico('track')}ติดตามงานของฉัน</button><button class="btn" onclick="S.role='prod';save();go('approve')">${ico('baht')}User พิจารณาราคา</button><button class="btn" onclick="openFlow('cm')">${ico('help')}Flow แจ้งซ่อม</button><button class="btn" onclick="openFlow('pt')">${ico('help')}Flow แจ้งงานออกแบบ</button></div>`
  :`<p class="sub" style="margin:0;text-align:center">เลือกทีมของคุณ เพื่อเข้าสู่หน้าจัดการงานที่ได้รับ</p>
- <div class="cgrid">${tile('cm',"setRole('maint')",'⚙','Machine','ทีมซ่อมบำรุง','Asset, Machine Mapping, แผน PM, งานแจ้งซ่อม และวิเคราะห์งานซ่อมบำรุง',`แจ้งซ่อมค้าง <b>${oc}</b> งาน · เครื่องหยุด <b>${dn}</b> เครื่อง`)}
- ${tile('dd',"setRole('pt')",'✎','Design Development','ทีมออกแบบและผลิต','ติดตามงานออกแบบและผลิต ภาพรวม การบริหารงาน และสร้างงานภายในแผนก',`งานที่กำลังดำเนินการ <b>${oj}</b> งาน`)}</div>`;
+ <div class="cgrid">${tile('cm',"setRole('maint')",'cog','Machine','ทีมซ่อมบำรุง','Asset, Machine Mapping, แผน PM, งานแจ้งซ่อม และวิเคราะห์งานซ่อมบำรุง',`แจ้งซ่อมค้าง <b>${oc}</b> งาน · เครื่องหยุด <b>${dn}</b> เครื่อง`)}
+ ${tile('dd',"setRole('pt')",'pencil','Design Development','ทีมออกแบบและผลิต','ติดตามงานออกแบบและผลิต ภาพรวม การบริหารงาน และสร้างงานภายในแผนก',`งานที่กำลังดำเนินการ <b>${oj}</b> งาน`)}</div>`;
  return `<div class="cover"><div class="chead"><span class="plate">PT</span><div><h1>PT Job Request</h1><p class="sub" style="margin:0">Production Technology – ระบบแจ้งงานและติดตามงาน</p></div></div>${seg}${body}</div>`;}
 function setRole(r){S.role=r;save();if(r==='prod')UI.persp='user';UI.view=r==='maint'?'mt-dash':r==='prod'?'home':'pt-dash';render();}
 function go(v){if(v==='svc'){UI.persp='user';v='home';}UI.view=v;if(v!=='request'&&v!=='quick')UI.prefill=null;render();try{window.scrollTo(0,0);}catch(e){}}
@@ -882,7 +882,7 @@ function mJob(j){
    :`<div class="tdone">เสร็จ ${t?thDT(t):'(ไม่มีเวลา)'}${by?' โดย '+esc(by):''} <span>${i>j.step?'บันทึกข้ามขั้นตอน':dd<0?'ทำควบคู่กับขั้นตอนก่อนหน้า':'ใช้เวลา '+durTxt(dd)}</span> <button class="lnk" onclick="UI.edit={id:'${j.id}',i:${i}};renderModal()">แก้ไข</button></div>`;}
   if(state==='cur'){tm=`<div class="tdone cur">เริ่มนับตั้งแต่ ${thDT(prevDone(j,i))}</div>`;}
   if(!state&&!j.hold&&code==='08'){tm=sk===i?`<div class="tedit skipf"><input id="sb-${i}" list="people" placeholder="ผู้ขึ้นรูป *" aria-label="ผู้ขึ้นรูป"><input type="datetime-local" id="st-${i}" value="${nowL(0)}" aria-label="วันที่และเวลาที่เสร็จ"><button class="btn sm pri" onclick="saveSkip('${j.id}',${i})">บันทึกว่าเสร็จ</button><button class="btn sm" onclick="UI.skip=null;renderModal()">ยกเลิก</button></div>`
-   :`<div><button class="lnk skipb" onclick="UI.skip={id:'${j.id}',i:${i}};UI.edit=null;renderModal()">⤼ บันทึกข้ามขั้นตอน (ขึ้นรูปเสร็จก่อนได้)</button></div>`;}
+   :`<div><button class="lnk skipb" onclick="UI.skip={id:'${j.id}',i:${i}};UI.edit=null;renderModal()">${ico('skip')}บันทึกข้ามขั้นตอน (ขึ้นรูปเสร็จก่อนได้)</button></div>`;}
   return h+`<li class="st ${state}${i===r.length-1?' last':''}"><span class="sd">${state==='done'?'✓':i+1}</span><div><b><span class="code">(${code})</span>${s.n}</b><small>ครอบคลุม: ${s.inc}</small>${tm}</div><div style="white-space:nowrap">${teamB(s)}</div></li>${code==='05'&&(i<=j.step||j.times[i]||sk===i)?quotePanel(j):''}`;}).join('');
  const last=j.step===r.length-1;
  const total=isDone(j)?durTxt(hrs(jobStart(j),doneAt(j))):'';
@@ -943,7 +943,7 @@ const fsize=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(0)+' KB':(b/1048576).toF
 function quotePanel(j){
  const F=j.qfiles||[];
  return `<li class="xp"><div class="xbox"><b>ใบเสนอราคา</b> <span class="m">(แนบไฟล์อย่างน้อย 1 ไฟล์ก่อนบันทึกขั้นตอนนี้ว่าเสร็จ)</span>
-  ${F.length?`<ul class="files">${F.map((f,k)=>`<li><span class="fi">📎</span><span class="fn">${esc(f.name)}</span><span class="m">${fsize(f.size)} แนบเมื่อ ${thDT(f.at)}</span><button class="lnk" onclick="delQFile('${j.id}',${k})">ลบ</button></li>`).join('')}</ul>`:'<p class="empty" style="margin-top:8px">ยังไม่มีไฟล์แนบ</p>'}
+  ${F.length?`<ul class="files">${F.map((f,k)=>`<li><span class="fi">${ico('clip')}</span><span class="fn">${esc(f.name)}</span><span class="m">${fsize(f.size)} แนบเมื่อ ${thDT(f.at)}</span><button class="lnk" onclick="delQFile('${j.id}',${k})">ลบ</button></li>`).join('')}</ul>`:'<p class="empty" style="margin-top:8px">ยังไม่มีไฟล์แนบ</p>'}
   <label class="btn sm" style="display:inline-block;margin-top:8px">+ แนบไฟล์ใบเสนอราคา<input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.xlsx,.xls,.docx" hidden onchange="addQFiles('${j.id}',this.files)"></label>
   <label class="f" style="margin-top:10px">คำอธิบายเพิ่มเติม<textarea id="qn-${j.id}" placeholder="เช่น เปรียบเทียบ 2 Supplier, ระยะเวลาส่งมอบ, เงื่อนไขการชำระเงิน">${esc(j.qnote||'')}</textarea></label>
   <div class="actions" style="margin-top:6px"><button class="btn sm" onclick="saveQNote('${j.id}')">บันทึกคำอธิบาย</button></div>
@@ -1145,7 +1145,7 @@ function mCM(c){const a=asset(c.m),r=cmRoute(c),cur=cmCur(c),p=cmPct(c),closed=c
   <div><small>เครื่องจักร</small>${esc(mName(c))} ${a?mstChip(a.st):''}</div><div><small>Machine Code</small>${esc(mModel(c))}</div><div><small>Category / Job Type</small>${esc(mtLabel(c))}</div><div><small>ช่าง</small>${esc(c.tech||'–')}</div>
   <div class="wide"><small>สาเหตุเบื้องต้น (ตอนแจ้ง)</small>${esc(c.cause||'–')}</div>
   ${(c.syms&&c.syms.length)?`<div class="wide"><small>อาการที่ผู้แจ้งพบ</small>${c.syms.map(k=>chip(SYM[k]?SYM[k].t:k,'info')).join(' ')}${c.alarm?' '+chip('Alarm: '+esc(c.alarm),'bad'):''}</div>`:''}
-  ${(c.photos&&c.photos.length)?`<div class="wide"><small>รูป / วิดีโอที่แนบ</small>${c.photos.map(x=>'📎 '+esc(x.name)).join(', ')}</div>`:''}</div>
+  ${(c.photos&&c.photos.length)?`<div class="wide"><small>รูป / วิดีโอที่แนบ</small>${c.photos.map(x=>ico('clip')+esc(x.name)).join(', ')}</div>`:''}</div>
  <div class="flowwrap">
   <div class="gauge"><div class="v">${p}%</div><div class="l">${closed?(c.cancelled?'ไม่ดำเนินการ (ปิดงาน)':'ปิดงานเรียบร้อย'):`ขั้นที่ ${r.indexOf(cur)+1} จาก ${r.length}`}</div>
    <div class="prog"><i style="width:${p}%"></i></div>
@@ -1234,7 +1234,7 @@ function submitMtNew(e){e.preventDefault();const f=e.target,E=f.elements;f.query
 /* ================= COST APPROVAL (รูปแบบเดียวกับงานออกแบบและผลิต: แนบใบเสนอราคา + คำอธิบาย → User พิจารณาราคา) ================= */
 const CR_ST={pending:['รอ User พิจารณาราคา','warn'],approved:['อนุมัติดำเนินการต่อ','ok'],hold:['รองบประมาณ','bad'],rejected:['ไม่ดำเนินการ (ยกเลิก)','']};
 const waitDays=c=>c.costReq?diff(TODAY_S,(c.costReq.decAt||c.costReq.reqAt||TODAY_S).slice(0,10)):0;
-const fileList=(F,delFn)=>F.length?`<ul class="files">${F.map((f,k)=>`<li><span class="fi">📎</span><span class="fn">${esc(f.name)}</span><span class="m">${fsize(f.size)}${f.at?' แนบเมื่อ '+thDT(f.at):''}</span>${delFn?`<button class="lnk" onclick="${delFn}(${k})">ลบ</button>`:''}</li>`).join('')}</ul>`:'<p class="empty" style="margin-top:8px">ยังไม่มีไฟล์แนบ</p>';
+const fileList=(F,delFn)=>F.length?`<ul class="files">${F.map((f,k)=>`<li><span class="fi">${ico('clip')}</span><span class="fn">${esc(f.name)}</span><span class="m">${fsize(f.size)}${f.at?' แนบเมื่อ '+thDT(f.at):''}</span>${delFn?`<button class="lnk" onclick="${delFn}(${k})">ลบ</button>`:''}</li>`).join('')}</ul>`:'<p class="empty" style="margin-top:8px">ยังไม่มีไฟล์แนบ</p>';
 function costPanel(c){const r=c.costReq,F=c.qfiles||[],locked=r&&!['hold'].includes(r.status);
  const head=r?`<div class="row between"><b>ใบเสนอราคา / ค่าใช้จ่าย${c.cost?' : '+money(c.cost)+' บาท':''}</b>${chip(CR_ST[r.status][0]+(['pending','hold'].includes(r.status)?` (${waitDays(c)} วัน)`:''),CR_ST[r.status][1])}</div>`
   :`<b>ใบเสนอราคา / ค่าใช้จ่าย</b> <span class="m">(ถ้าการซ่อมมีค่าใช้จ่าย ให้แนบใบเสนอราคาแล้วส่งให้ User พิจารณาราคาก่อนดำเนินการ)</span>`;

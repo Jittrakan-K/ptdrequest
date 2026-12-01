@@ -27,6 +27,9 @@ pt-workspace/
   css/style.css
   js/data.js                ข้อมูลตัวอย่าง: งานนำเข้า (IMPORT), ใบตรวจ (PMI), รายการเครื่องจักร (ASSET_LIST)
   js/app.js
+shared/
+  theme.css                 หน้าตาที่ใช้ร่วมกันทั้งสองระบบ (สี ตัวอักษร ระยะห่าง ปุ่ม จุดสถานะ)
+  icons.js                  ไอคอนเส้น Lucide (ISC License) ฝังในไฟล์ ใช้งานออฟไลน์ได้
 machine-dashboard.html      ลิงก์เดิม — พาไปหน้าใหม่ให้อัตโนมัติ
 pt-workspace.html           ลิงก์เดิม — พาไปหน้าใหม่ให้อัตโนมัติ
 docs/                       เอกสารออกแบบและสถานะงาน
