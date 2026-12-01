@@ -35,6 +35,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){stora
 
 /* ================= helpers ================= */
 const $=s=>document.querySelector(s);
+document.addEventListener('input',e=>{const t=e.target;if(t.matches&&t.matches('[data-pin]')){const v=t.value.replace(/\D/g,'').slice(0,6);if(v!==t.value)t.value=v;}});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const loc=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
@@ -101,7 +102,7 @@ let lgStage='code',lgCode='',lgPin='',lgMsg='',lgNew='',showLogin=false,afterLog
 function setupView(){return `<div class="login"><div class="lbox">
   <img src="assets/logo.png" alt="Orbray" class="llogo"><div class="lname">ตั้งค่าครั้งแรก</div><div class="lsub">ยังไม่มีผู้ดูแลระบบ สร้างบัญชีผู้ดูแลระบบคนแรกก่อน<br>แล้วเพิ่มผู้ใช้คนอื่นที่หน้า "จัดการผู้ใช้"</div>
   <div style="display:grid;gap:10px;text-align:left"><label>รหัสพนักงาน<input id="suCode" inputmode="numeric" autocomplete="off"></label><label>ชื่อที่แสดง<input id="suName" autocomplete="off"></label>
-  <label>PIN (ตัวเลข ${DB.cfg.pinLen==='6'?'6':'4–6'} หลัก)<input id="suPin" type="password" inputmode="numeric"></label><label>ยืนยัน PIN<input id="suPin2" type="password" inputmode="numeric"></label></div>
+  <label>PIN (ตัวเลข ${DB.cfg.pinLen==='6'?'6':'4–6'} หลัก)<input id="suPin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-pin></label><label>ยืนยัน PIN<input id="suPin2" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-pin></label></div>
   ${lgMsg?`<div class="lerr">${lgMsg}</div>`:''}<button type="button" class="btn pri wide" id="suGo" style="margin-top:14px">สร้างบัญชีผู้ดูแลระบบ</button>
   <button type="button" class="ldemo-t" id="lgHome" style="margin-top:14px">← กลับไปหน้าแจ้งซ่อม</button></div></div>`;}
 function bindSetup(){$('#lgHome').onclick=()=>{showLogin=false;lgMsg='';curView='new';renderShell();};$('#suCode').focus();
@@ -153,7 +154,7 @@ function finishLogin(u){u.lastLogin=new Date().toISOString();logLogin(u.code,tru
  curView=afterLogin&&canView(afterLogin)?afterLogin:((has('tech')||isSup())?'mine':'home');afterLogin=null;renderShell();toast(`ยินดีต้อนรับ ${u.name}`);
  try{if('Notification' in window&&Notification.permission==='default'&&(has('tech')||isSup()))Notification.requestPermission();}catch(e){}checkNew(true);}
 function pinDialog(){const u=meUser();const d=document.createElement('div');d.className='dlg';
- d.innerHTML=`<div class="box"><h3 style="margin:0 0 8px">เปลี่ยน PIN</h3><div style="display:grid;gap:8px"><label>PIN ปัจจุบัน<input type="password" inputmode="numeric" id="p0"></label><label>PIN ใหม่ (4–6 หลัก)<input type="password" inputmode="numeric" id="p1"></label><label>ยืนยัน PIN ใหม่<input type="password" inputmode="numeric" id="p2"></label></div><div id="pm"></div><div class="actions"><button class="btn" data-a="0">ยกเลิก</button><button class="btn pri" data-a="1">บันทึก PIN</button></div></div>`;
+ d.innerHTML=`<div class="box"><h3 style="margin:0 0 8px">เปลี่ยน PIN</h3><div style="display:grid;gap:8px"><label>PIN ปัจจุบัน<input type="password" inputmode="numeric" id="p0" pattern="[0-9]*" autocomplete="off" data-pin></label><label>PIN ใหม่ (4–6 หลัก)<input type="password" inputmode="numeric" id="p1" pattern="[0-9]*" autocomplete="off" data-pin></label><label>ยืนยัน PIN ใหม่<input type="password" inputmode="numeric" id="p2" pattern="[0-9]*" autocomplete="off" data-pin></label></div><div id="pm"></div><div class="actions"><button class="btn" data-a="0">ยกเลิก</button><button class="btn pri" data-a="1">บันทึก PIN</button></div></div>`;
  document.body.appendChild(d);d.querySelector('#p0').focus();
  d.onclick=e=>{const a=e.target.dataset.a;if(a==='0')d.remove();if(a==='1'){const p0=d.querySelector('#p0').value,p1=d.querySelector('#p1').value,p2=d.querySelector('#p2').value;const msg=t=>d.querySelector('#pm').innerHTML=`<div class="note bad mt">${t}</div>`;
   if(hashPin(u.code,p0)!==u.pin)return msg('PIN ปัจจุบันไม่ถูกต้อง');const w=weakPin(p1,u.code);if(w)return msg(w);if(p1!==p2)return msg('PIN ใหม่ไม่ตรงกัน');
@@ -523,7 +524,7 @@ function vUsers(){
   <div class="g4">
    <label>รหัสพนักงาน<input id="uCode" inputmode="numeric" placeholder="เช่น 10234"></label>
    <label class="span2">ชื่อที่แสดง<input id="uName" placeholder="เช่น สมชาย ใจดี"></label>
-   <label>PIN เริ่มต้น (${A.pinLen==='6'?'6':'4–6'} หลัก)<input id="uPin" inputmode="numeric" type="password" placeholder="เว้นว่าง = สุ่มให้"></label>
+   <label>PIN เริ่มต้น (${A.pinLen==='6'?'6':'4–6'} หลัก)<input id="uPin" inputmode="numeric" type="password" placeholder="เว้นว่าง = สุ่มให้" pattern="[0-9]*" autocomplete="off" data-pin></label>
    <label>ระดับ<select id="uGrade"><option value="">— เลือก —</option>${GRADES.map(g=>`<option>${g}</option>`).join('')}</select></label>
    <label class="span2">ชื่อตำแหน่ง<input id="uPos" placeholder="เช่น PRO TECHNOLOGY TECHNICIAN"></label>
    <label>ชื่อในทีม (ช่างซ่อมบำรุง)<input id="uTeam" placeholder="เว้นว่าง = ไม่ใช่ช่าง"></label>
