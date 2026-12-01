@@ -114,10 +114,10 @@ main{padding:28px 32px 80px}
 .info,.info:not(.chip),.xsum,.fnotes,.schbox{background:var(--panel2);border-radius:var(--r)}
 .sec{border:1px solid var(--line);border-radius:var(--r-card)}
 .sec .sn{background:var(--panel2)!important;color:var(--ink)!important;border:1px solid var(--line2);font-family:var(--mono);font-weight:500;font-size:12px;border-radius:var(--r-sm)}
-.note{background:var(--panel2);color:var(--ink2);border-radius:var(--r);border-left:3px solid var(--line2)}
-.note.warn{background:var(--warn-soft);color:var(--warn);border-left-color:var(--dot-warn)}
-.note.bad{background:var(--bad-soft);color:var(--bad);border-left-color:var(--dot-bad)}
-.note.ok{background:var(--ok-soft);color:var(--ok);border-left-color:var(--dot-ok)}
+.note{background:var(--panel2);color:var(--ink2);border-radius:var(--r);border-left:0}
+.note.warn{background:var(--warn-soft);color:var(--warn)}
+.note.bad{background:var(--bad-soft);color:var(--bad)}
+.note.ok{background:var(--ok-soft);color:var(--ok)}
 .tpmbox{background:var(--panel2);border:1px solid var(--line)}
 .tpmbox>b{color:var(--ink)}
 details summary{color:var(--accent)}
@@ -203,8 +203,9 @@ html.dark .steps li.c span,html.dark li.cur .sd{background:var(--accent);color:v
 .toast,#toast{background:var(--ink)!important;color:var(--panel)!important;border:0!important;border-radius:var(--r);box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .npanel{border-radius:var(--r-card);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .ni>span:first-child{color:var(--muted);display:inline-flex;padding-top:2px}
-.ni.new{background:var(--accent-soft);border-left-color:var(--accent)}
-.ni.urg.new{background:var(--bad-soft);border-left-color:var(--dot-bad)}
+.ni{border-left:0!important}
+.ni.new{background:var(--accent-soft)}
+.ni.urg.new{background:var(--bad-soft)}
 .ni.urg>span:first-child{color:var(--bad)}
 #gTip,.tip{border-radius:var(--r);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.1)}
 
@@ -254,10 +255,17 @@ html.dark .steps li.c span,html.dark li.cur .sd{background:var(--accent);color:v
 /* status strips: thin edge instead of thick coloured bars */
 .mini button{border-left:0;background:var(--panel2);display:inline-flex;align-items:center;gap:6px;font-weight:500;border-radius:var(--r-sm);padding:3px 8px}
 .mini button::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
-.kcard{border-left-width:3px}
-.fb{border-left-width:3px}
-.pi{border-left-width:3px}
-.mycard.wait,.apc{border-left-width:3px}
+/* status on cards: an Andon dot at the start, not a coloured side edge */
+.kcard,.fb,.pi,.mycard.wait,.apc{position:relative;border-left:1px solid var(--line)!important}
+.kcard,.fb,.pi{padding-left:28px}
+.mycard.wait,.apc{padding-left:36px}
+.kcard::after,.fb::after,.pi::after,.mycard.wait::after,.apc::after{content:"";position:absolute;left:12px;top:17px;width:8px;height:8px;border-radius:50%;background:var(--dot-idle)}
+.mycard.wait::after,.apc::after{left:16px;top:27px}
+.kcard::after{background:var(--c)}
+.fb::after{background:var(--fc)}
+.pi.urg::after,.mycard.wait::after,.apc.hold::after{background:var(--dot-bad)}
+.apc::after{background:var(--dot-warn)}
+.apc.hold::after{background:var(--dot-bad)}
 .tile{border-top-width:4px;border-radius:var(--r)}
 .cal .today .n{background:var(--accent);color:var(--accent-ink);border-radius:var(--r-sm)}
 .files .fi{color:var(--muted);line-height:0}
@@ -313,3 +321,4 @@ html.dark .steps li.c span,html.dark li.cur .sd{background:var(--accent);color:v
   .rolebox select{flex:1;min-width:0}
 }
 .kt .kl::before{margin-top:6px}
+.pi.over{color:var(--ink);font-weight:400}
