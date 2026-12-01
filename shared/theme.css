@@ -322,3 +322,12 @@ html.dark .steps li.c span,html.dark li.cur .sd{background:var(--accent);color:v
 }
 .kt .kl::before{margin-top:6px}
 .pi.over{color:var(--ink);font-weight:400}
+
+/* ---------- pt-workspace sign-in gate ---------- */
+.gate{min-height:calc(100vh - 60px);display:grid;place-items:center;padding:32px 16px}
+.gbox{width:340px;max-width:100%;display:flex;flex-direction:column;gap:12px}
+.gbrand{display:flex;align-items:center;gap:10px;font-size:18px}
+.gbox form{display:grid;gap:12px}
+.gbox .btn.pri{min-height:44px}
+.gerr{color:var(--bad);font-size:13.5px;min-height:20px;margin:0}
+.who{display:inline-flex;align-items:center;gap:8px;color:var(--ink2)}

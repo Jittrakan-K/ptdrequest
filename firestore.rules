@@ -1,0 +1,97 @@
+rules_version = '2';
+// PT Job Request – Firestore security rules
+// Sign-in: Firebase Auth email = <employee code>[.<alias>]@pt-job-request.app, password = 6-digit PIN.
+// An account is valid only while users/{code}.uid matches the signed-in uid, the user is active
+// and logins/{code} is not locked.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.email != null; }
+    function authCode() { return request.auth.token.email.split('@')[0].split('[.]')[0]; }
+    function userPath(c) { return /databases/$(database)/documents/users/$(c); }
+    function loginPath(c) { return /databases/$(database)/documents/logins/$(c); }
+    function cfgPath() { return /databases/$(database)/documents/config/app; }
+    function me() { return get(userPath(authCode())).data; }
+    function notLocked() { return !exists(loginPath(authCode())) || get(loginPath(authCode())).data.get('locked', false) != true; }
+    function isActive() {
+      return signedIn() && exists(userPath(authCode()))
+        && me().uid == request.auth.uid && me().active == true && notLocked();
+    }
+    function isAdmin() { return isActive() && 'admin' in me().roles; }
+    function isStaff() { return isActive() && me().roles.hasAny(['tech', 'supervisor', 'admin']); }
+    function setupOpen() { return !exists(cfgPath()) || get(cfgPath()).data.get('setupDone', false) != true; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    // ---------- settings (read by everyone: the login screen needs them) ----------
+    match /config/{doc} {
+      allow get: if true;
+      allow write: if isAdmin()
+        || (doc == 'app' && signedIn() && setupOpen()
+            && request.resource.data.setupDone == true
+            && getAfter(userPath(authCode())).data.uid == request.auth.uid
+            && 'admin' in getAfter(userPath(authCode())).data.roles);
+    }
+
+    // ---------- accounts ----------
+    match /users/{code} {
+      allow read: if isActive() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isAdmin()
+        || (signedIn() && authCode() == code && setupOpen()
+            && request.resource.data.roles == ['admin'] && request.resource.data.uid == request.auth.uid);
+      allow update: if isAdmin()
+        || (isActive() && authCode() == code
+            && changed().hasOnly(['lastLogin', 'seen', 'mustChange'])
+            && (!changed().hasAny(['mustChange']) || request.resource.data.mustChange == false));
+      allow delete: if isAdmin() && code != authCode();
+    }
+
+    // public part of an account: name, sign-in email, lock state (read one by one, never listed)
+    match /logins/{code} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if isAdmin() || (signedIn() && authCode() == code && setupOpen());
+      allow update: if isAdmin()
+        // a wrong PIN adds one to the counter and may lock the account, never unlock it
+        || (changed().hasOnly(['fails', 'locked'])
+            && request.resource.data.fails == resource.data.get('fails', 0) + 1
+            && (request.resource.data.get('locked', false) == resource.data.get('locked', false)
+                || request.resource.data.locked == true))
+        // the owner resets the counter after signing in
+        || (isActive() && authCode() == code && changed().hasOnly(['fails']) && request.resource.data.fails == 0);
+      allow delete: if isAdmin();
+    }
+
+    match /loginLog/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['at', 'code', 'ok', 'why'])
+        && request.resource.data.code is string && request.resource.data.code.size() <= 12
+        && request.resource.data.why is string && request.resource.data.why.size() <= 60;
+      allow read: if isAdmin();
+    }
+
+    // ---------- running numbers (MR26 -> 1, 2, 3 …) ----------
+    match /counters/{id} {
+      allow get: if true;
+      allow list, delete: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
+      allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
+    }
+
+    // ---------- app data, stored as maps inside chunk documents ----------
+    // md__*  machine-dashboard (repair requests)   ws__*  pt-workspace
+    function addsOneJob() {
+      let after = request.resource.data;
+      return after.app == 'md' && after.key == 'jobs'
+        && (resource == null
+            ? after.keys().hasOnly(['app', 'key', 'items']) && after.items.size() == 1
+            : changed().hasOnly(['items'])
+              && after.items.diff(resource.data.items).addedKeys().size() == 1
+              && after.items.diff(resource.data.items).affectedKeys().size() == 1);
+    }
+    match /store/{doc} {
+      allow read: if isActive();
+      allow write: if (doc.matches('md__.*') && isStaff()) || (doc.matches('ws__.*') && isActive());
+      // anyone (no sign-in) may add one new repair request
+      allow create, update: if doc.matches('md__jobs__.*') && addsOneJob();
+    }
+  }
+}

@@ -28,14 +28,33 @@ pt-workspace/
   js/data.js                ข้อมูลตัวอย่าง: งานนำเข้า (IMPORT), ใบตรวจ (PMI), รายการเครื่องจักร (ASSET_LIST)
   js/app.js
 shared/
+  firebase-config.js        ค่าเชื่อมต่อโปรเจกต์ Firebase (เปิดเผยได้ สิทธิ์คุมด้วย rules)
+  fb.js                     ล็อกอิน + อ่าน/เขียน Firestore ที่ใช้ร่วมกันทั้งสองระบบ
   theme.css                 หน้าตาที่ใช้ร่วมกันทั้งสองระบบ (สี ตัวอักษร ระยะห่าง ปุ่ม จุดสถานะ)
   icons.js                  ไอคอนเส้น Lucide (ISC License) ฝังในไฟล์ ใช้งานออฟไลน์ได้
 machine-dashboard.html      ลิงก์เดิม — พาไปหน้าใหม่ให้อัตโนมัติ
 pt-workspace.html           ลิงก์เดิม — พาไปหน้าใหม่ให้อัตโนมัติ
 docs/                       เอกสารออกแบบและสถานะงาน
+firestore.rules             กติกาสิทธิ์ของฐานข้อมูล
+firebase.json / .firebaserc ตั้งค่า Firebase Hosting
 ```
 
-ข้อมูลที่กรอกยังเก็บในเบราว์เซอร์ของเครื่องนั้นเหมือนเดิม (localStorage key เดิม)
+## เซิร์ฟเวอร์ (Firebase: pt-job-request)
+
+- ข้อมูลทั้งหมดเก็บที่ Cloud Firestore (asia-southeast1) ทุกเครื่องเห็นข้อมูลชุดเดียวกันแบบเรียลไทม์
+- เข้าสู่ระบบด้วยรหัสพนักงาน + PIN 6 หลัก (Firebase Authentication) ใช้บัญชีเดียวกันทั้งสองระบบ
+- หน้าแจ้งซ่อมใช้ได้โดยไม่ต้องล็อกอิน เลขที่ MR26-xxxx รันจากตัวนับบนเซิร์ฟเวอร์
+- สิทธิ์การอ่าน/เขียนคุมด้วย `firestore.rules`
+- เปิดเว็บ: GitHub Pages https://jittrakan-k.github.io/ptdrequest/ และ Firebase Hosting https://pt-job-request.web.app (หลัง deploy)
+
+Deploy ขึ้น Firebase Hosting (ทำบนคอมที่ติดตั้ง Node.js แล้ว):
+
+```
+npm install -g firebase-tools
+firebase login
+firebase deploy
+```
+
 
 ลิงก์ออนไลน์
 - ต้นแบบ HTML: https://claude.ai/artifact/DpFRd21WFGHKnrJBSA37GU

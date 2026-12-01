@@ -19,19 +19,45 @@ const MROUTES={fix:['M1','M2','M5'],buy:['M1','M2','M3','M4','M5']};
 const PAL=['var(--chart-1)','var(--chart-1)','var(--chart-3)','var(--chart-1)','var(--chart-3)','var(--ok)','var(--chart-1)','var(--bad)'];
 const CC={'01 Breakdown':'var(--dot-bad)','02 Abnormality':'var(--dot-warn)','03 Machine Modification':'var(--chart-1)','':'var(--dot-idle)'};
 
-/* ================= storage ================= */
-const KEY='machine-repair-v3';
-let DB,storageOK=true;
+/* ================= storage: Firebase (Firestore) ================= */
+let DB,storageOK=true,dataReady=false,loggingIn=false;
 const DEF_GRADE_ROLES={G1:['admin','supervisor'],G2:['admin','supervisor'],G3:['admin','supervisor'],G4:['admin','supervisor'],G5:['admin','supervisor'],G6:['tech'],G7:['tech']};
-const DEF_CFG={assignAfter:{S:15,Q:60,E:240,O:480},idleMin:15,maxFail:5,pinLen:'4-6',forceChange:true,gradeRoles:DEF_GRADE_ROLES};
-function load(){
- let x=null;try{x=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){storageOK=false;}
- if(!x){x={jobs:[],users:null,cfg:{},loginLog:[]};
-}
- x.cfg={...JSON.parse(JSON.stringify(DEF_CFG)),...(x.cfg||{}),assignAfter:{...DEF_CFG.assignAfter,...((x.cfg||{}).assignAfter||{})}};
- if(!Array.isArray(x.loginLog))x.loginLog=[];
- DB=x;ensureUsers();}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){storageOK=false;}}
+const DEF_CFG={assignAfter:{S:15,Q:60,E:240,O:480},idleMin:15,maxFail:5,pinLen:'6',forceChange:true,gradeRoles:DEF_GRADE_ROLES};
+const cfgOf=c=>({...JSON.parse(JSON.stringify(DEF_CFG)),...(c||{}),pinLen:'6',assignAfter:{...DEF_CFG.assignAfter,...((c||{}).assignAfter||{})}});
+/* ใบแจ้งซ่อมเก็บรวมในเอกสารย่อยตามปีและกลุ่ม (8 กลุ่ม/ปี) เพื่อให้เปิดหน้าเว็บอ่านข้อมูลไม่กี่ครั้ง */
+const hashN=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
+const STORE=FB.Store('md',{maps:{jobs:{id:j=>j.id,chunk:id=>'y'+id.slice(2,4)+'_'+hashN(id)%8}}});
+let LOGINS={},lastUsers={},lastCfg='',unsub=[];
+const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,kk)=>(o[kk]=x[kk],o),{}):x);
+const USER_KEYS=['code','name','grade','position','team','roles','active','mustChange','created','lastLogin','seen','uid','email'];
+const userDoc=u=>Object.fromEntries(USER_KEYS.filter(k=>u[k]!==undefined).map(k=>[k,u[k]]));
+function load(){DB={jobs:[],users:[],cfg:cfgOf({}),loginLog:[]};}
+function fbErr(e){console.error(e);if(/permission-denied/.test(e&&e.code||'')&&!ME)return;storageOK=false;toast(FB.msg(e));refreshView();}
+function save(){if(!ME)return;const admin=has('admin');
+ STORE.save(DB).catch(fbErr);
+ DB.users.forEach(u=>{const j=canon(userDoc(u));if(lastUsers[u.code]===j)return;const mine=u.code===ME;if(!admin&&!mine)return;lastUsers[u.code]=j;
+  const ref=FB.db.collection('users').doc(u.code);
+  (admin?ref.set(userDoc(u)):ref.set({lastLogin:u.lastLogin||'',seen:u.seen||[],mustChange:!!u.mustChange},{merge:true})).catch(fbErr);
+  if(admin)FB.db.collection('logins').doc(u.code).set({name:u.name,email:u.email||FB.emailOf(u.code),active:!!u.active},{merge:true}).catch(fbErr);});
+ if(admin)Object.keys(lastUsers).forEach(c=>{if(DB.users.some(u=>u.code===c))return;delete lastUsers[c];
+  FB.db.collection('users').doc(c).delete().catch(fbErr);FB.db.collection('logins').doc(c).delete().catch(fbErr);});
+ const cj=canon(DB.cfg);if(admin&&cj!==lastCfg){lastCfg=cj;FB.db.collection('config').doc('app').set(DB.cfg).catch(fbErr);}}
+/* ข้อมูลเปลี่ยนจากเครื่องอื่น → วาดหน้าใหม่ */
+let lastSetup=null;
+function onRemote(){if(showLogin&&!ME){if(lastSetup!==needSetup()){lastSetup=needSetup();renderShell();}return;}
+ if(curJob&&!$('#modal').hidden)renderJob();refreshView();updateBell();checkNew(false);}
+function stopData(){unsub.forEach(f=>{try{f();}catch(e){}});unsub=[];dataReady=false;DB.jobs=[];LOGINS={};}
+function startData(){stopData();
+ unsub.push(FB.db.collection('users').onSnapshot(s=>{const old=Object.fromEntries(DB.users.map(u=>[u.code,u]));lastUsers={};
+  DB.users=s.docs.map(d=>{const n=d.data();lastUsers[n.code]=canon(userDoc(n));const o=old[n.code];if(!o)return n;Object.keys(o).forEach(k=>{if(!(k in n))delete o[k];});return Object.assign(o,n);});
+  if(!meUser()||!meUser().active){logout('บัญชีนี้ถูกปิดใช้งาน');return;}onRemote();},fbErr));
+ unsub.push(STORE.listen(d=>{STORE.apply(DB,d);dataReady=true;storageOK=true;onRemote();},fbErr));
+ if(has('admin'))unsub.push(FB.db.collection('logins').onSnapshot(s=>{LOGINS={};s.forEach(d=>LOGINS[d.id]=d.data());if(curView==='users')refreshView();},fbErr));}
+const isLocked=code=>!!(LOGINS[code]||{}).locked;
+/* เพิ่มใบแจ้งซ่อม: รันเลขที่จากตัวนับบนเซิร์ฟเวอร์ ใช้ได้ทั้งตอนยังไม่ login */
+async function addJob(j){const pre=idPre(j.repAt),ref=FB.db.collection('counters').doc(pre);
+ const id=await FB.db.runTransaction(async tx=>{const d=await tx.get(ref);const n=(d.exists?d.data().n:0)+1;tx.set(ref,{n});j.id=pre+'-'+String(n).padStart(4,'0');STORE.addOne('jobs',j,tx);return j.id;});
+ if(!DB.jobs.some(x=>x.id===id))DB.jobs.push(j);return id;}
 
 /* ================= helpers ================= */
 const $=s=>document.querySelector(s);
@@ -65,7 +91,7 @@ function urgChip(j){const u=IURG[j.iurg];if(!u)return '';return `<span class="ch
 function catChip(j){return j.cat==='01 Breakdown'?'<span class="chip bad">Breakdown</span>':`<span class="chip">${esc(CSHORT[j.cat||''])}</span>`;}
 /* เลขที่: MR<ปี ค.ศ. 2 หลัก>-<ลำดับ 4 หลัก> เช่น MR26-0123 (รันต่อทั้งปี เริ่ม 0001 ใหม่ทุกปี) */
 const idPre=t=>'MR'+t.slice(2,4);
-function newId(repAt){const pre=idPre(repAt);let mx=0;DB.jobs.forEach(j=>{if(j.id.startsWith(pre+'-'))mx=Math.max(mx,+j.id.slice(pre.length+1)||0);});return pre+'-'+String(mx+1).padStart(4,'0');}
+
 const assignAt=j=>addH(j.repAt,(DB.cfg.assignAfter[j.iurg]||60)/60);
 const canAssign=j=>curStep(j)==='M1'&&!j.techs.length&&now()>=assignAt(j);
 const pool=()=>DB.jobs.filter(j=>!j.cancelled&&curStep(j)==='M1'&&!j.techs.length).sort((a,b)=>(a.iurg==='S'?0:1)-(b.iurg==='S'?0:1)||a.repAt.localeCompare(b.repAt));
@@ -74,13 +100,11 @@ const pool=()=>DB.jobs.filter(j=>!j.cancelled&&curStep(j)==='M1'&&!j.techs.lengt
 const ROLES={admin:'ผู้ดูแลระบบ',supervisor:'หัวหน้างาน',tech:'ช่างซ่อมบำรุง',viewer:'ดูอย่างเดียว'};
 const GRADES=['G1','G2','G3','G4','G5','G6','G7'];
 function gradeRoles(g,team){const r=[...((DB.cfg.gradeRoles||DEF_GRADE_ROLES)[g]||[])];if(team&&!r.includes('tech'))r.push('tech');if(!r.length)r.push(team?'tech':'viewer');return r;}
-function hashPin(code,pin){let h1=0xdeadbeef^code.length,h2=0x41c6ce57;const s='mr|'+code+'|'+pin;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}
- h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);}
-function weakPin(pin,code){if(DB&&DB.cfg&&DB.cfg.pinLen==='6'){if(!/^\d{6}$/.test(pin))return 'PIN ต้องเป็นตัวเลข 6 หลัก';}else if(!/^\d{4,6}$/.test(pin))return 'PIN ต้องเป็นตัวเลข 4–6 หลัก';if(/^(\d)\1+$/.test(pin))return 'ห้ามใช้เลขซ้ำกันทั้งหมด เช่น 0000';
+function weakPin(pin,code){if(!/^\d{6}$/.test(pin))return 'PIN ต้องเป็นตัวเลข 6 หลัก';if(/^(\d)\1+$/.test(pin))return 'ห้ามใช้เลขซ้ำกันทั้งหมด เช่น 000000';
  const asc='01234567890',desc='09876543210';if(asc.includes(pin)||desc.includes(pin))return 'ห้ามใช้เลขเรียง เช่น 1234 หรือ 4321';if(pin===code||code.includes(pin))return 'ห้ามใช้รหัสพนักงานเป็น PIN';
  if(['1212','2580','0852','6969','1122','112233','121212','2468','13579'].includes(pin))return 'PIN นี้เดาง่ายเกินไป';return '';}
 function ensureUsers(){if(!Array.isArray(DB.users))DB.users=[];}
-const needSetup=()=>!DB.users.some(u=>u.active&&u.roles.includes('admin'));
+const needSetup=()=>!DB.cfg.setupDone;
 let ME=null,lastAct=Date.now();
 const meUser=()=>ME&&DB.users.find(u=>u.code===ME);
 const has=r=>{const u=meUser();return !!u&&u.roles.includes(r);};
@@ -94,33 +118,37 @@ const NAV=[
  {g:'ติดตามงาน'},{v:'home',ic:'overview',t:'ภาพรวม'},{v:'list',ic:'list',t:'รายการงาน',s:'รายการ'},{v:'tpm',ic:'tpm',t:'ทบทวน TPM',s:'TPM'},
  {g:'ข้อมูล'},{v:'data',ic:'data',t:'นำเข้า / นำออก',s:'ข้อมูล',roles:['supervisor','admin']},{v:'users',ic:'users',t:'จัดการผู้ใช้',s:'ผู้ใช้',roles:['admin']},{v:'settings',ic:'settings',t:'ตั้งค่า',roles:['admin']}];
 const canView=v=>{const n=NAV.find(x=>x.v===v);if(!n)return false;if(n.pub)return true;if(!ME)return false;return !n.roles||n.roles.some(has);};
-function logLogin(code,ok,why){DB.loginLog.unshift({at:new Date().toISOString(),code,ok,why:why||''});DB.loginLog=DB.loginLog.slice(0,300);}
-function startSession(code){ME=code;lastAct=Date.now();try{sessionStorage.setItem('mr-session',code);}catch(e){}}
-function logout(msg){ME=null;try{sessionStorage.removeItem('mr-session');}catch(e){}$('#modal').hidden=true;curJob=null;curView='new';renderShell();if(msg)toast(msg);}
+function logLogin(code,ok,why){const l={at:new Date().toISOString(),code:String(code||'').slice(0,12),ok:!!ok,why:why||''};DB.loginLog.unshift(l);DB.loginLog=DB.loginLog.slice(0,300);FB.db.collection('loginLog').add(l).catch(()=>{});}
+function startSession(code){ME=code;lastAct=Date.now();}
+function logout(msg){ME=null;stopData();DB.users=[];FB.auth.signOut().catch(()=>{});$('#modal').hidden=true;curJob=null;curView='new';renderShell();if(msg)toast(msg);}
 ['mousemove','keydown','click','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now();},{passive:true}));
 setInterval(()=>{if(ME&&Date.now()-lastAct>(DB.cfg.idleMin||30)*60000)logout(`ออกจากระบบอัตโนมัติ (ไม่ได้ใช้งาน ${DB.cfg.idleMin} นาที)`);},15000);
 
 /* ----- login screen ----- */
-let lgStage='code',lgCode='',lgPin='',lgMsg='',lgNew='',showLogin=false,afterLogin=null;
+let lgStage='code',lgCode='',lgPin='',lgMsg='',lgNew='',showLogin=false,afterLogin=null,LG=null,lgBusy=false;
 function setupView(){return `<div class="login"><div class="lbox">
   <img src="assets/logo.png" alt="Orbray" class="llogo"><div class="lname">ตั้งค่าครั้งแรก</div><div class="lsub">ยังไม่มีผู้ดูแลระบบ สร้างบัญชีผู้ดูแลระบบคนแรกก่อน<br>แล้วเพิ่มผู้ใช้คนอื่นที่หน้า "จัดการผู้ใช้"</div>
   <div style="display:grid;gap:10px;text-align:left"><label>รหัสพนักงาน<input id="suCode" inputmode="numeric" autocomplete="off"></label><label>ชื่อที่แสดง<input id="suName" autocomplete="off"></label>
-  <label>PIN (ตัวเลข ${DB.cfg.pinLen==='6'?'6':'4–6'} หลัก)<input id="suPin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-pin></label><label>ยืนยัน PIN<input id="suPin2" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-pin></label></div>
-  ${lgMsg?`<div class="lerr">${lgMsg}</div>`:''}<button type="button" class="btn pri wide" id="suGo" style="margin-top:14px">สร้างบัญชีผู้ดูแลระบบ</button>
+  <label>PIN (ตัวเลข 6 หลัก)<input id="suPin" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-pin></label><label>ยืนยัน PIN<input id="suPin2" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-pin></label></div>
+  ${lgMsg?`<div class="lerr">${lgMsg}</div>`:''}<button type="button" class="btn pri wide" id="suGo" style="margin-top:14px" ${lgBusy?'disabled':''}>${lgBusy?'กำลังสร้างบัญชี…':'สร้างบัญชีผู้ดูแลระบบ'}</button>
   <button type="button" class="ldemo-t" id="lgHome" style="margin-top:14px">← กลับไปหน้าแจ้งซ่อม</button></div></div>`;}
 function bindSetup(){$('#lgHome').onclick=()=>{showLogin=false;lgMsg='';curView='new';renderShell();};$('#suCode').focus();
- $('#suGo').onclick=()=>{const code=$('#suCode').value.trim(),name=$('#suName').value.trim(),p=$('#suPin').value,p2=$('#suPin2').value;const fail=m=>{lgMsg=m;renderShell();};
-  if(!/^\d{3,10}$/.test(code))return fail('รหัสพนักงานต้องเป็นตัวเลข');if(!name)return fail('กรอกชื่อที่แสดง');const w=weakPin(p,code);if(w)return fail(w);if(p!==p2)return fail('PIN ไม่ตรงกัน');
-  DB.users=DB.users.filter(u=>u.code!==code);DB.users.push({code,name,roles:['admin'],grade:'',position:'',pin:hashPin(code,p),active:true,mustChange:false,fails:0,locked:false,created:new Date().toISOString(),lastLogin:''});
-  logLogin(code,true,'สร้างผู้ดูแลระบบคนแรก');lgMsg='';afterLogin='users';finishLogin(DB.users.find(u=>u.code===code));};}
+ $('#suGo').onclick=async()=>{const code=$('#suCode').value.trim(),name=$('#suName').value.trim(),p=$('#suPin').value,p2=$('#suPin2').value;const fail=m=>{lgMsg=m;lgBusy=false;loggingIn=false;renderShell();};
+  if(!/^\d{3,10}$/.test(code))return fail('รหัสพนักงานต้องเป็นตัวเลข 3–10 หลัก');if(!name)return fail('กรอกชื่อที่แสดง');const w=weakPin(p,code);if(w)return fail(w);if(p!==p2)return fail('PIN ไม่ตรงกัน');
+  lgBusy=true;loggingIn=true;lgMsg='';renderShell();const email=FB.emailOf(code);
+  try{let cred;try{cred=await FB.auth.createUserWithEmailAndPassword(email,p);}catch(e){if(!/email-already-in-use/.test(e.code))throw e;cred=await FB.auth.signInWithEmailAndPassword(email,p);}
+   const u={code,name,roles:['admin'],grade:'',position:'',team:'',active:true,mustChange:false,created:new Date().toISOString(),lastLogin:'',seen:[],uid:cred.user.uid,email};
+   const b=FB.db.batch();b.set(FB.db.collection('users').doc(code),u);b.set(FB.db.collection('logins').doc(code),{name,email,active:true,locked:false,fails:0});
+   DB.cfg.setupDone=true;b.set(FB.db.collection('config').doc('app'),DB.cfg);await b.commit();
+   lgBusy=false;logLogin(code,true,'สร้างผู้ดูแลระบบคนแรก');afterLogin='users';finishLogin(u);}
+  catch(e){DB.cfg.setupDone=false;try{await FB.auth.signOut();}catch(_){}fail(FB.msg(e));}};}
 function loginView(){
- const u=DB.users.find(x=>x.code===lgCode);
  const dots=n=>`<div class="pdots">${Array.from({length:6},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>`;
  const kp=`<div class="kpad">${[1,2,3,4,5,6,7,8,9,'C',0,'⌫'].map(k=>`<button type="button" data-k="${k}">${k}</button>`).join('')}</div>`;
  let body='';
- if(lgStage==='code')body=`<input id="lgCode" inputmode="numeric" autocomplete="off" placeholder="รหัสพนักงาน" value="${esc(lgCode)}" class="bigin"><button type="button" class="btn pri wide" id="lgNext">ถัดไป</button>`;
- if(lgStage==='pin')body=`<p class="lhi">สวัสดี <b>${esc(u?u.name:'')}</b> · <a href="#" id="lgBack">ไม่ใช่ฉัน</a></p>${dots(lgPin.length)}${kp}<button type="button" class="btn pri wide" id="lgGo">เข้าสู่ระบบ</button>`;
- if(lgStage==='new'||lgStage==='confirm')body=`<p class="lhi">${lgStage==='new'?'ตั้ง PIN ใหม่':'ยืนยัน PIN ใหม่อีกครั้ง'}</p>${dots(lgPin.length)}${kp}<button type="button" class="btn pri wide" id="lgGo">${lgStage==='new'?'ถัดไป':'ยืนยัน'}</button>`;
+ if(lgStage==='code')body=`<input id="lgCode" inputmode="numeric" autocomplete="off" placeholder="รหัสพนักงาน" value="${esc(lgCode)}" class="bigin"><button type="button" class="btn pri wide" id="lgNext" ${lgBusy?'disabled':''}>${lgBusy?'กำลังตรวจสอบ…':'ถัดไป'}</button>`;
+ if(lgStage==='pin')body=`<p class="lhi">สวัสดี <b>${esc(LG?LG.name:'')}</b> · <a href="#" id="lgBack">ไม่ใช่ฉัน</a></p>${dots(lgPin.length)}${kp}<button type="button" class="btn pri wide" id="lgGo" ${lgBusy?'disabled':''}>${lgBusy?'กำลังเข้าสู่ระบบ…':'เข้าสู่ระบบ'}</button>`;
+ if(lgStage==='new'||lgStage==='confirm')body=`<p class="lhi">${lgStage==='new'?'ตั้ง PIN ใหม่ 6 หลัก':'ยืนยัน PIN ใหม่อีกครั้ง'}</p>${dots(lgPin.length)}${kp}<button type="button" class="btn pri wide" id="lgGo" ${lgBusy?'disabled':''}>${lgStage==='new'?'ถัดไป':'ยืนยัน'}</button>`;
  return `<div class="login"><div class="lbox">
   <img src="assets/logo.png" alt="Orbray" class="llogo">
   <div class="lname">PT Job Request<br>Machine Repair</div>
@@ -128,40 +156,58 @@ function loginView(){
   ${body}${lgMsg?`<div class="lerr">${lgMsg}</div>`:''}
   <button type="button" class="ldemo-t" id="lgHome" style="margin-top:14px">← กลับไปหน้าแจ้งซ่อม</button>
  </div></div>`;}
+async function cancelLogin(m){loggingIn=false;lgBusy=false;try{await FB.auth.signOut();}catch(e){}lgStage='code';lgPin='';lgMsg=m||'';renderShell();}
 function bindLogin(){
  const set=()=>renderShell();
- $('#lgHome').onclick=()=>{showLogin=false;lgStage='code';lgPin='';lgMsg='';curView='new';set();};
+ $('#lgHome').onclick=()=>{if(lgStage==='new'||lgStage==='confirm')cancelLogin();showLogin=false;lgStage='code';lgPin='';lgMsg='';curView='new';set();};
  if($('#lgCode')){$('#lgCode').focus();$('#lgCode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#lgNext').click();}};
-  $('#lgNext').onclick=()=>{lgCode=$('#lgCode').value.trim();const u=DB.users.find(x=>x.code===lgCode);
-   if(!u){lgMsg='ไม่พบรหัสพนักงานนี้';logLogin(lgCode,false,'ไม่พบรหัส');save();return set();}
-   if(!u.active){lgMsg='บัญชีนี้ถูกปิดใช้งาน ติดต่อผู้ดูแลระบบ';return set();}
-   if(u.locked){lgMsg='บัญชีถูกล็อกเพราะกรอก PIN ผิดหลายครั้ง ติดต่อผู้ดูแลระบบเพื่อปลดล็อก';return set();}
-   lgMsg='';lgPin='';lgStage='pin';set();};}
+  $('#lgNext').onclick=async()=>{if(lgBusy)return;lgCode=$('#lgCode').value.trim();if(!/^\d{3,10}$/.test(lgCode)){lgMsg='รหัสพนักงานต้องเป็นตัวเลข 3–10 หลัก';return set();}
+   lgBusy=true;lgMsg='';set();let L=null;
+   try{const d=await FB.db.collection('logins').doc(lgCode).get();L=d.exists?d.data():null;}catch(e){lgBusy=false;lgMsg=FB.msg(e);return set();}
+   lgBusy=false;
+   if(!L){lgMsg='ไม่พบรหัสพนักงานนี้';logLogin(lgCode,false,'ไม่พบรหัส');return set();}
+   if(!L.active){lgMsg='บัญชีนี้ถูกปิดใช้งาน ติดต่อผู้ดูแลระบบ';return set();}
+   if(L.locked){lgMsg='บัญชีถูกล็อกเพราะกรอก PIN ผิดหลายครั้ง ติดต่อผู้ดูแลระบบเพื่อปลดล็อก';return set();}
+   LG=L;lgMsg='';lgPin='';lgStage='pin';set();};}
  if($('#lgBack'))$('#lgBack').onclick=e=>{e.preventDefault();lgStage='code';lgPin='';lgMsg='';set();};
- const press=k=>{if(k==='C')lgPin='';else if(k==='⌫')lgPin=lgPin.slice(0,-1);else if(lgPin.length<6)lgPin+=k;lgMsg='';
+ const press=k=>{if(lgBusy)return;if(k==='C')lgPin='';else if(k==='⌫')lgPin=lgPin.slice(0,-1);else if(lgPin.length<6)lgPin+=k;lgMsg='';
   document.querySelectorAll('.pdots i').forEach((d,i)=>d.classList.toggle('on',i<lgPin.length));const n=document.querySelector('.lerr');if(n)n.remove();};
  document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>press(String(b.dataset.k)));
  document.onkeydown=e=>{if(ME||lgStage==='code'||!showLogin)return;if(/^\d$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('⌫');else if(e.key==='Enter'&&$('#lgGo')){e.preventDefault();$('#lgGo').click();}};
- if($('#lgGo'))$('#lgGo').onclick=()=>{const u=DB.users.find(x=>x.code===lgCode);if(!u)return;const mf=DB.cfg.maxFail||5;
+ if($('#lgGo'))$('#lgGo').onclick=async()=>{if(lgBusy||!LG)return;const mf=DB.cfg.maxFail||5;
   if(lgStage==='pin'){
-   if(lgPin.length<4){lgMsg='กรอก PIN อย่างน้อย 4 หลัก';return set();}
-   if(hashPin(u.code,lgPin)!==u.pin){u.fails=(u.fails||0)+1;logLogin(u.code,false,'PIN ผิด');
-    if(u.fails>=mf){u.locked=true;lgStage='code';lgMsg=`กรอก PIN ผิด ${mf} ครั้ง บัญชีถูกล็อกแล้ว ติดต่อผู้ดูแลระบบ`;logLogin(u.code,false,'บัญชีถูกล็อก');}
-    else lgMsg=`PIN ไม่ถูกต้อง (เหลืออีก ${mf-u.fails} ครั้งก่อนบัญชีถูกล็อก)`;lgPin='';save();return set();}
-   u.fails=0;if(u.mustChange&&DB.cfg.forceChange!==false){lgStage='new';lgPin='';lgMsg='';save();return set();}
+   if(lgPin.length!==6){lgMsg='กรอก PIN ให้ครบ 6 หลัก';return set();}
+   lgBusy=true;loggingIn=true;set();
+   try{await FB.auth.signInWithEmailAndPassword(LG.email,lgPin);}
+   catch(e){lgBusy=false;loggingIn=false;lgPin='';
+    if(/wrong-password|invalid-credential|invalid-login-credentials|user-not-found/.test(e.code||'')){const f=(LG.fails||0)+1,lock=f>=mf;LG.fails=f;
+     FB.db.collection('logins').doc(lgCode).update(lock?{fails:f,locked:true}:{fails:f}).catch(()=>{});logLogin(lgCode,false,'PIN ผิด');
+     if(lock){lgStage='code';lgMsg=`กรอก PIN ผิด ${mf} ครั้ง บัญชีถูกล็อกแล้ว ติดต่อผู้ดูแลระบบ`;logLogin(lgCode,false,'บัญชีถูกล็อก');}
+     else lgMsg=`PIN ไม่ถูกต้อง (เหลืออีก ${mf-f} ครั้งก่อนบัญชีถูกล็อก)`;}
+    else lgMsg=FB.msg(e);return set();}
+   let u=null;try{const d=await FB.db.collection('users').doc(lgCode).get();u=d.exists?d.data():null;}catch(e){return cancelLogin(FB.msg(e));}
+   if(!u||!u.active||u.uid!==FB.auth.currentUser.uid)return cancelLogin('บัญชีนี้ใช้งานไม่ได้ ติดต่อผู้ดูแลระบบ');
+   lgBusy=false;LG.user=u;
+   if(u.mustChange&&DB.cfg.forceChange!==false){lgStage='new';lgPin='';lgMsg='';return set();}
    return finishLogin(u);}
-  if(lgStage==='new'){const w=weakPin(lgPin,u.code);if(w){lgMsg=w;lgPin='';return set();}lgNew=lgPin;lgPin='';lgStage='confirm';lgMsg='';return set();}
+  if(lgStage==='new'){const w=weakPin(lgPin,lgCode);if(w){lgMsg=w;lgPin='';return set();}lgNew=lgPin;lgPin='';lgStage='confirm';lgMsg='';return set();}
   if(lgStage==='confirm'){if(lgPin!==lgNew){lgMsg='PIN ไม่ตรงกัน กรุณาตั้งใหม่';lgPin='';lgStage='new';return set();}
-   u.pin=hashPin(u.code,lgPin);u.mustChange=false;logLogin(u.code,true,'ตั้ง PIN ใหม่');finishLogin(u);}};}
-function finishLogin(u){u.lastLogin=new Date().toISOString();logLogin(u.code,true,'เข้าสู่ระบบ');save();startSession(u.code);lgStage='code';lgCode='';lgPin='';lgMsg='';showLogin=false;
+   lgBusy=true;set();
+   try{await FB.auth.currentUser.updatePassword(lgPin);await FB.db.collection('users').doc(lgCode).set({mustChange:false},{merge:true});}catch(e){lgBusy=false;lgPin='';lgStage='new';lgMsg=FB.msg(e);return set();}
+   lgBusy=false;const u=LG.user;u.mustChange=false;logLogin(u.code,true,'ตั้ง PIN ใหม่');finishLogin(u);}};}
+function finishLogin(u){loggingIn=false;u.lastLogin=new Date().toISOString();DB.users=[u];startSession(u.code);startData();
+ FB.db.collection('users').doc(u.code).set({lastLogin:u.lastLogin},{merge:true}).catch(()=>{});FB.db.collection('logins').doc(u.code).update({fails:0}).catch(()=>{});
+ logLogin(u.code,true,'เข้าสู่ระบบ');lgStage='code';lgCode='';lgPin='';lgMsg='';LG=null;showLogin=false;
  curView=afterLogin&&canView(afterLogin)?afterLogin:((has('tech')||isSup())?'mine':'home');afterLogin=null;renderShell();toast(`ยินดีต้อนรับ ${u.name}`);
  try{if('Notification' in window&&Notification.permission==='default'&&(has('tech')||isSup()))Notification.requestPermission();}catch(e){}checkNew(true);}
 function pinDialog(){const u=meUser();const d=document.createElement('div');d.className='dlg';
- d.innerHTML=`<div class="box"><h3 style="margin:0 0 8px">เปลี่ยน PIN</h3><div style="display:grid;gap:8px"><label>PIN ปัจจุบัน<input type="password" inputmode="numeric" id="p0" pattern="[0-9]*" autocomplete="off" data-pin></label><label>PIN ใหม่ (4–6 หลัก)<input type="password" inputmode="numeric" id="p1" pattern="[0-9]*" autocomplete="off" data-pin></label><label>ยืนยัน PIN ใหม่<input type="password" inputmode="numeric" id="p2" pattern="[0-9]*" autocomplete="off" data-pin></label></div><div id="pm"></div><div class="actions"><button class="btn" data-a="0">ยกเลิก</button><button class="btn pri" data-a="1">บันทึก PIN</button></div></div>`;
+ d.innerHTML=`<div class="box"><h3 style="margin:0 0 8px">เปลี่ยน PIN</h3><div style="display:grid;gap:8px"><label>PIN ปัจจุบัน<input type="password" inputmode="numeric" id="p0" pattern="[0-9]*" autocomplete="off" data-pin></label><label>PIN ใหม่ (6 หลัก)<input type="password" inputmode="numeric" id="p1" pattern="[0-9]*" autocomplete="off" data-pin></label><label>ยืนยัน PIN ใหม่<input type="password" inputmode="numeric" id="p2" pattern="[0-9]*" autocomplete="off" data-pin></label></div><div id="pm"></div><div class="actions"><button class="btn" data-a="0">ยกเลิก</button><button class="btn pri" data-a="1">บันทึก PIN</button></div></div>`;
  document.body.appendChild(d);d.querySelector('#p0').focus();
- d.onclick=e=>{const a=e.target.dataset.a;if(a==='0')d.remove();if(a==='1'){const p0=d.querySelector('#p0').value,p1=d.querySelector('#p1').value,p2=d.querySelector('#p2').value;const msg=t=>d.querySelector('#pm').innerHTML=`<div class="note bad mt">${t}</div>`;
-  if(hashPin(u.code,p0)!==u.pin)return msg('PIN ปัจจุบันไม่ถูกต้อง');const w=weakPin(p1,u.code);if(w)return msg(w);if(p1!==p2)return msg('PIN ใหม่ไม่ตรงกัน');
-  u.pin=hashPin(u.code,p1);logLogin(u.code,true,'เปลี่ยน PIN');save();d.remove();toast('เปลี่ยน PIN แล้ว');}};}
+ d.onclick=async e=>{const a=e.target.dataset.a;if(a==='0')d.remove();if(a==='1'){const p0=d.querySelector('#p0').value,p1=d.querySelector('#p1').value,p2=d.querySelector('#p2').value;const msg=t=>d.querySelector('#pm').innerHTML=`<div class="note bad mt">${t}</div>`;
+  const w=weakPin(p1,u.code);if(w)return msg(w);if(p1!==p2)return msg('PIN ใหม่ไม่ตรงกัน');const cu=FB.auth.currentUser;e.target.disabled=true;
+  try{await cu.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(cu.email,p0));}catch(err){e.target.disabled=false;return msg(/wrong-password|invalid-credential|invalid-login/.test(err.code||'')?'PIN ปัจจุบันไม่ถูกต้อง':FB.msg(err));}
+  try{await cu.updatePassword(p1);}catch(err){e.target.disabled=false;return msg(FB.msg(err));}
+  logLogin(u.code,true,'เปลี่ยน PIN');d.remove();toast('เปลี่ยน PIN แล้ว');}};}
 
 /* ================= shell / router ================= */
 let curView='new';
@@ -239,9 +285,10 @@ function bindNew(){
   if(!iurg)er('iurg','กรุณาเลือกความเร่งด่วน');
   if(!ok){const f=frm.querySelector('.err');if(f)f.scrollIntoView({behavior:'smooth',block:'center'});return;}
   const t=frm.reqNeed.value.trim();
-  const j={id:newId(frm.repAt.value),m:a.id,z:a.z,dept:ZDEPT[a.z]||'',reqName:frm.reqName.value.trim(),repAt:frm.repAt.value,downAt:'',cat:'',syms:[],reqNeed:t,need:t,
+  const j={id:'',m:a.id,z:a.z,dept:ZDEPT[a.z]||'',reqName:frm.reqName.value.trim(),repAt:frm.repAt.value,downAt:'',cat:'',syms:[],reqNeed:t,need:t,
    iurg,recAt:nw,recBy:ME||'',techs:[],route:'fix',done:{},log:[{t:nw,x:'บันทึกใบแจ้งซ่อม'+(ME?' [บันทึกโดย '+(meUser()||{}).name+']':'')}],rcause:'',fix:''};
-  DB.jobs.push(j);save();lastDone=j.id;route();window.scrollTo(0,0);updateBell();};
+  const go=$('#frmGo');go.disabled=true;go.textContent='กำลังบันทึก…';
+  addJob(j).then(id=>{lastDone=id;route();window.scrollTo(0,0);updateBell();}).catch(e=>{go.disabled=false;go.textContent='บันทึกใบแจ้งซ่อม';toast(FB.msg(e));});};
  sync();}
 
 /* ================= หน้า: งานของฉัน ================= */
@@ -295,7 +342,7 @@ function vHome(){
  const aging=open.slice().sort((a,b)=>a.repAt.localeCompare(b.repAt)).slice(0,8);
  const tj=clP.filter(j=>j.tpmChk),rel=tj.filter(j=>['item','new'].includes(j.tpmChk.rel)).length,uns=base.filter(j=>j.tpmChk&&j.tpmChk.rel==='unsure').length;
  return `<h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร · ข้อมูล ณ ${thDT(nw)}</p>
- ${storageOK?'':'<div class="note bad">เบราว์เซอร์นี้เก็บข้อมูลไม่ได้ – ข้อมูลจะหายเมื่อปิดหน้า</div>'}
+ ${storageOK?'':'<div class="note bad">เชื่อมต่อฐานข้อมูลไม่ได้ – ตรวจสอบอินเทอร์เน็ต แล้วรีเฟรชหน้านี้</div>'}
  <div class="card hfil"><b style="font-size:13.5px">ช่วงเวลา</b>${segP()}<select id="hZ"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),HF.z)}</select><select id="hC"><option value="">ทุกหมวดงาน</option>${opt(CATK.map(c=>[c,c]),HF.c)}</select></div>
  <div class="kgrid mt"><div class="kgrp"><h4>สถานะตอนนี้</h4><div class="krow">
    ${T(open.length,'งานที่ยังเปิด','ทุกขั้นตอน','var(--chart-1)',{st:'open'})}${T(bdOpen.length,'Breakdown ยังไม่ปิด','เครื่องหยุด / ผลิตไม่ได้','var(--dot-bad)',{st:'bd'},1)}
@@ -477,7 +524,7 @@ function markSeen(keys){const u=meUser();if(!u)return;u.seen=[...new Set([...(u.
 function toggleNotif(){let p=$('#npanel');if(p){p.remove();return;}const L=notifs();p=document.createElement('div');p.id='npanel';p.className='npanel';
  p.innerHTML=`<div class="row between"><b>การแจ้งเตือน</b>${L.some(n=>n.unseen)?'<button class="btn sm" id="nAll">อ่านทั้งหมด</button>':''}</div>
   ${L.length?L.slice(0,40).map(n=>`<div class="row" style="gap:4px;align-items:stretch"><button class="ni ${n.unseen?'new':''} ${n.urgent?'urg':''}" data-n="${esc(n.key)}" data-id="${esc(n.id)}" style="flex:1"><span>${n.icon}</span><span><b>${esc(n.t)}</b><small>${esc(n.s)}</small></span></button>${n.claim?`<button class="btn pri sm" data-claim="${esc(n.id)}" style="align-self:center">รับงาน</button>`:''}</div>`).join(''):'<p class="empty">ไม่มีการแจ้งเตือน</p>'}
-  <p class="m" style="margin:6px 0 0">แจ้งเตือนถึงกันได้เฉพาะหน้าที่เปิดในเบราว์เซอร์เครื่องเดียวกัน · ระบบจริงส่งเข้า Teams ได้</p>`;
+  <p class="m" style="margin:6px 0 0">แจ้งเตือนทันทีทุกเครื่องที่เปิดหน้านี้อยู่</p>`;
  document.body.appendChild(p);
  if($('#nAll'))$('#nAll').onclick=e=>{e.stopPropagation();markSeen(L.map(n=>n.key));p.remove();toggleNotif();};
  p.querySelectorAll('[data-n]').forEach(b=>b.onclick=e=>{e.stopPropagation();markSeen([b.dataset.n]);p.remove();openJob(b.dataset.id);});
@@ -489,8 +536,7 @@ function checkNew(silent){if(!ME)return;const ids=pool().map(j=>j.id);if(knownPo
  if(fresh.length&&isTech()){const j=DB.jobs.find(x=>x.id===fresh[0]),a=AMAP[j.m]||{},msg=`แจ้งซ่อมใหม่ ${j.id}: ${j.m} ${a.name||''}`+(fresh.length>1?` และอีก ${fresh.length-1} งาน`:'');toast(msg);
   try{if('Notification' in window&&Notification.permission==='granted'){const n=new Notification('Machine Repair – แจ้งซ่อมใหม่',{body:msg,tag:j.id});n.onclick=()=>{window.focus();openJob(j.id);};}}catch(e){}}
  updateBell();}
-window.addEventListener('storage',e=>{if(e.key!==KEY)return;const me=ME;load();ME=me;if(curJob)renderJob();refreshView();checkNew(false);});
-setInterval(()=>{if(!ME)return;try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&x.jobs&&JSON.stringify(x.jobs).length!==JSON.stringify(DB.jobs).length){load();if(curJob)renderJob();refreshView();}}catch(e){}checkNew(false);},20000);
+
 
 /* ================= นำเข้า / นำออก ================= */
 const XCOLS=[['เลขที่','id'],['วันเวลาที่แจ้ง',j=>j.repAt.replace('T',' ')],['ผู้แจ้ง','reqName'],['แผนก','dept'],['พื้นที่',j=>ZSHORT[j.z]||''],['รหัสเครื่อง','m'],['ชื่อเครื่อง',j=>(AMAP[j.m]||{}).name||''],
@@ -502,20 +548,20 @@ function download(blob,name){try{const a=document.createElement('a');a.href=URL.
 function exportX(rows){const data=[XCOLS.map(c=>c[0]),...rows.map(j=>XCOLS.map(([,f])=>typeof f==='function'?f(j):(j[f]??'')))];
  if(window.XLSX){const ws=XLSX.utils.aoa_to_sheet(data),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'RepairRequests');const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});download(new Blob([out],{type:'application/octet-stream'}),`MachineRepair-${stamp()}.xlsx`);}
  else{const csv='﻿'+data.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');download(new Blob([csv],{type:'text/csv'}),`MachineRepair-${stamp()}.csv`);toast('ไม่มีการเชื่อมต่ออินเทอร์เน็ต – บันทึกเป็น CSV แทน');}}
-function vData(){return `<h1>นำเข้า / นำออก</h1><p class="sub">งานทั้งหมด ${DB.jobs.length} งาน · ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้ ควรสำรองเป็นประจำ</p>
- ${storageOK?'':'<div class="note bad">เบราว์เซอร์นี้เก็บข้อมูลไม่ได้ – ข้อมูลจะหายเมื่อปิดหน้า</div>'}
+function vData(){return `<h1>นำเข้า / นำออก</h1><p class="sub">งานทั้งหมด ${DB.jobs.length} งาน · ข้อมูลเก็บบนเซิร์ฟเวอร์ Firebase ควรสำรองเป็นไฟล์เป็นประจำ</p>
+ ${storageOK?'':'<div class="note bad">เชื่อมต่อฐานข้อมูลไม่ได้ – ตรวจสอบอินเทอร์เน็ต แล้วรีเฟรชหน้านี้</div>'}
  <div class="cols"><div class="card"><h3>นำออกเป็น Excel</h3><p class="m" style="margin-top:-6px">1 แถวต่อ 1 ใบแจ้งซ่อม · เวลาแต่ละขั้น สาเหตุ วิธีแก้ และผล TPM</p>
    <div class="row"><button class="btn pri" id="xAll">${ico('sheet')}งานทั้งหมด (.xlsx)</button><button class="btn" id="xFil">ตามตัวกรองในหน้ารายการ</button></div></div>
-  <div class="card"><h3>สำรอง / กู้คืน</h3><p class="m" style="margin-top:-6px">ไฟล์ .json เก็บทุกอย่างรวมประวัติ ผู้ใช้ และการตั้งค่า ใช้ย้ายเครื่องหรือกู้คืน</p>
+  <div class="card"><h3>สำรอง / กู้คืน</h3><p class="m" style="margin-top:-6px">ไฟล์ .json เก็บใบแจ้งซ่อม ประวัติ รายชื่อผู้ใช้ และการตั้งค่า ใช้กู้คืนใบแจ้งซ่อมได้</p>
    <div class="row"><button class="btn pri" id="bJ">${ico('save')}สำรอง (.json)</button><label class="btn" style="flex-direction:row;font-size:14px;color:var(--ink)">${ico('open')}กู้คืน<input type="file" id="rJ" accept=".json" hidden></label></div>
-   <p class="m">สำรองล่าสุด: ${DB.backupAt?thDT(DB.backupAt):'ยังไม่เคย'}</p></div>
+   <p class="m">สำรองล่าสุด: ${DB.cfg.backupAt?thDT(DB.cfg.backupAt):'ยังไม่เคย'}</p></div>
   ${has('admin')?`<div class="card"><h3>ล้างข้อมูลงานทั้งหมด</h3><p class="m" style="margin-top:-6px">ลบใบแจ้งซ่อมทุกใบ (ผู้ใช้และการตั้งค่ายังอยู่) เลขที่จะเริ่ม 0001 ใหม่</p><button class="btn bad" id="rS">ล้างข้อมูลงาน</button></div>`:''}</div>`;}
 function bindData(){$('#xAll').onclick=()=>exportX(DB.jobs.slice().sort((a,b)=>a.id.localeCompare(b.id)));$('#xFil').onclick=()=>exportX(filtered());
- $('#bJ').onclick=()=>{DB.backupAt=now();save();download(new Blob([JSON.stringify(DB)],{type:'application/json'}),`MachineRepair-backup-${stamp()}.json`);route();};
+ $('#bJ').onclick=()=>{DB.cfg.backupAt=now();save();download(new Blob([JSON.stringify({...DB,users:DB.users.map(userDoc)})],{type:'application/json'}),`MachineRepair-backup-${stamp()}.json`);route();};
  $('#rJ').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const x=JSON.parse(r.result);if(!Array.isArray(x.jobs))throw 0;
   if(!await askDialog(`<h3 style="margin:0 0 8px">กู้คืนข้อมูล?</h3><p>ข้อมูลปัจจุบันจะถูกแทนที่ด้วยไฟล์ ${esc(f.name)} (${x.jobs.length} งาน)</p>`,'กู้คืน'))return;
-  const me=ME;localStorage.setItem(KEY,JSON.stringify(x));load();ME=DB.users.some(u=>u.code===me)?me:null;renderShell();toast('กู้คืนแล้ว');}catch(err){toast('ไฟล์ไม่ถูกต้อง');}};r.readAsText(f);};
- if($('#rS'))$('#rS').onclick=async()=>{if(!await askDialog(`<h3 style="margin:0 0 8px">ล้างข้อมูลงานทั้งหมด?</h3><p>ใบแจ้งซ่อม ${DB.jobs.length} ใบจะถูกลบ และกู้คืนไม่ได้ ถ้าไม่ได้สำรองไว้</p>`,'ล้างข้อมูล'))return;DB.jobs=[];save();route();toast('ล้างข้อมูลงานแล้ว');};}
+  DB.jobs=x.jobs;if(x.cfg)DB.cfg=cfgOf({...x.cfg,setupDone:true});save();route();toast('กู้คืนใบแจ้งซ่อมและการตั้งค่าแล้ว (บัญชีผู้ใช้ไม่ถูกแทนที่)');}catch(err){toast('ไฟล์ไม่ถูกต้อง');}};r.readAsText(f);};
+ if($('#rS'))$('#rS').onclick=async()=>{if(!await askDialog(`<h3 style="margin:0 0 8px">ล้างข้อมูลงานทั้งหมด?</h3><p>ใบแจ้งซ่อม ${DB.jobs.length} ใบจะถูกลบ และกู้คืนไม่ได้ ถ้าไม่ได้สำรองไว้</p>`,'ล้างข้อมูล'))return;DB.jobs=[];save();FB.db.collection('counters').get().then(s=>s.forEach(d=>d.ref.delete())).catch(fbErr);route();toast('ล้างข้อมูลงานแล้ว');};}
 
 /* ================= จัดการผู้ใช้ ================= */
 let uEdit=null,uQ='';
@@ -527,7 +573,7 @@ function vUsers(){
   <div class="g4">
    <label>รหัสพนักงาน<input id="uCode" inputmode="numeric" placeholder="เช่น 10234"></label>
    <label class="span2">ชื่อที่แสดง<input id="uName" placeholder="เช่น สมชาย ใจดี"></label>
-   <label>PIN เริ่มต้น (${A.pinLen==='6'?'6':'4–6'} หลัก)<input id="uPin" inputmode="numeric" type="password" placeholder="เว้นว่าง = สุ่มให้" pattern="[0-9]*" autocomplete="off" data-pin></label>
+   <label>PIN เริ่มต้น (6 หลัก)<input id="uPin" inputmode="numeric" type="password" placeholder="เว้นว่าง = สุ่มให้" pattern="[0-9]*" autocomplete="off" data-pin></label>
    <label>ระดับ<select id="uGrade"><option value="">— เลือก —</option>${GRADES.map(g=>`<option>${g}</option>`).join('')}</select></label>
    <label class="span2">ชื่อตำแหน่ง<input id="uPos" placeholder="เช่น PRO TECHNOLOGY TECHNICIAN"></label>
    <label>ชื่อในทีม (ช่างซ่อมบำรุง)<input id="uTeam" placeholder="เว้นว่าง = ไม่ใช่ช่าง"></label>
@@ -545,7 +591,7 @@ function vUsers(){
   <td><input data-up="${esc(x.code)}" value="${esc(x.position||'')}" style="min-width:150px;padding:5px 8px;font-size:13px"></td>
   <td><input data-ut="${esc(x.code)}" value="${esc(x.team||'')}" placeholder="–" style="min-width:110px;max-width:150px;padding:5px 8px;font-size:13px"></td>
   <td>${x.roles.map(r=>`<span class="chip ${r==='admin'?'ok':r==='supervisor'?'warn':'info'}">${ROLES[r]}</span>`).join(' ')}</td>
-  <td>${x.locked?`<button class="btn sm bad" data-uu="${esc(x.code)}">ล็อก · กดเพื่อปลด</button>`:x.code===ME?'<span class="chip ok">ใช้งาน</span>':`<button class="btn sm" data-ua="${esc(x.code)}">${x.active?'ใช้งาน · กดเพื่อปิด':'ปิดอยู่ · กดเพื่อเปิด'}</button>`}${x.mustChange&&!x.locked?'<div class="m">รอตั้ง PIN ใหม่</div>':''}</td>
+  <td>${isLocked(x.code)?`<button class="btn sm bad" data-uu="${esc(x.code)}">ล็อก · กดเพื่อปลด</button>`:x.code===ME?'<span class="chip ok">ใช้งาน</span>':`<button class="btn sm" data-ua="${esc(x.code)}">${x.active?'ใช้งาน · กดเพื่อปิด':'ปิดอยู่ · กดเพื่อเปิด'}</button>`}${x.mustChange&&!isLocked(x.code)?'<div class="m">รอตั้ง PIN ใหม่</div>':''}</td>
   <td class="m" style="white-space:nowrap">${x.lastLogin?thDT(loc(new Date(x.lastLogin))):'ยังไม่เคย'}</td>
   <td style="white-space:nowrap"><button class="btn sm" data-ue="${esc(x.code)}">แก้ไข</button> <button class="btn sm" data-ur="${esc(x.code)}">รีเซ็ต PIN</button> ${x.code!==ME?`<button class="btn sm bad" data-ux="${esc(x.code)}" ${x.lastLogin?'title="เคยเข้าใช้แล้ว – ใช้ปิดใช้งานแทน"':''}>ลบ</button>`:''}</td></tr>`).join('')||'<tr><td colspan="9" class="m">ไม่พบผู้ใช้</td></tr>'}
  </tbody></table></div>
@@ -554,7 +600,7 @@ function vUsers(){
  <div class="cols2 mt">
  <div class="card"><h3>ตั้งค่าการลงทะเบียนและความปลอดภัย</h3>
   <div class="g2">
-   <label>ความยาว PIN<select id="cPinLen"><option value="4-6" ${A.pinLen!=='6'?'selected':''}>4–6 หลัก</option><option value="6" ${A.pinLen==='6'?'selected':''}>6 หลักเท่านั้น</option></select></label>
+   <label>ความยาว PIN<select id="cPinLen" disabled><option value="6" selected>6 หลัก (ตามระบบล็อกอิน Firebase)</option></select></label>
    <label>กรอก PIN ผิดกี่ครั้งจึงล็อก<select id="cFail">${[3,5,10].map(n=>`<option ${A.maxFail===n?'selected':''}>${n}</option>`).join('')}</select></label>
    <label>ออกจากระบบอัตโนมัติเมื่อไม่ใช้งาน<select id="idle">${[1,5,15,30,60].map(n=>`<option value="${n}" ${A.idleMin===n?'selected':''}>${n} นาที</option>`).join('')}</select></label>
    <label>ผู้ใช้ใหม่ / ถูกรีเซ็ต PIN<select id="cForce"><option value="1" ${A.forceChange!==false?'selected':''}>บังคับตั้ง PIN ใหม่ตอนเข้าครั้งแรก</option><option value="0" ${A.forceChange===false?'selected':''}>ไม่บังคับ</option></select></label>
@@ -566,9 +612,17 @@ function vUsers(){
   <div class="actions"><button class="btn pri" id="cSave">บันทึกการตั้งค่า</button></div></div>
  <div class="card"><h3>ประวัติการเข้าใช้ (ล่าสุด 30 ครั้ง)</h3><div class="tw" style="max-height:420px;overflow:auto"><table><tbody>${DB.loginLog.slice(0,30).map(l=>{const x=DB.users.find(u=>u.code===l.code);return `<tr><td class="m" style="white-space:nowrap">${thDT(loc(new Date(l.at)))}</td><td>${esc(l.code)} ${x?esc(x.name):''}</td><td>${l.ok?'<span class="chip ok">สำเร็จ</span>':'<span class="chip bad">ไม่สำเร็จ</span>'}</td><td class="m">${esc(l.why)}</td></tr>`;}).join('')||'<tr><td class="m">ยังไม่มีประวัติ</td></tr>'}</tbody></table></div></div>
  </div>`;}
+async function newPin(x,pin,isNew){let acc;
+ try{acc=await FB.createAccount(x.code,pin,isNew?'':'r'+Date.now().toString(36));}catch(e){if(!isNew||!/email-already-in-use/.test(e.code||''))throw e;acc=await FB.createAccount(x.code,pin,'r'+Date.now().toString(36));}
+ x.uid=acc.uid;x.email=acc.email;x.mustChange=DB.cfg.forceChange!==false;
+ const b=FB.db.batch();b.set(FB.db.collection('users').doc(x.code),userDoc(x));b.set(FB.db.collection('logins').doc(x.code),{name:x.name,email:acc.email,active:x.active!==false,locked:false,fails:0},{merge:true});await b.commit();
+ lastUsers[x.code]=canon(userDoc(x));if(isNew&&!DB.users.some(u=>u.code===x.code))DB.users.push(x);
+ if(isNew)logLogin(x.code,true,'ลงทะเบียนผู้ใช้ใหม่');}
 const activeAdmins=()=>DB.users.filter(u=>u.active&&u.roles.includes('admin'));
 function renameTech(oldN,newN){if(!oldN||!newN||oldN===newN)return;DB.jobs.forEach(j=>{j.techs=j.techs.map(t=>t===oldN?newN:t);Object.values(j.done).forEach(d=>{if(d&&d.by===oldN)d.by=newN;});});}
+let llAt=0;
 function bindUsers(){
+ if(Date.now()-llAt>60000){llAt=Date.now();FB.db.collection('loginLog').orderBy('at','desc').limit(30).get().then(q=>{DB.loginLog=q.docs.map(d=>d.data());if(curView==='users')refreshView();}).catch(fbErr);}
  const A=DB.cfg;
  const genPin=()=>{let p;do{p=String(Math.floor(100000+Math.random()*900000));}while(weakPin(p,'x'));return p;};
  const showPin=(x,p,what)=>askDialog(`<h3 style="margin:0 0 6px">${what}</h3><p>รหัส <b>${esc(x.code)}</b> ${esc(x.name)}</p><p>PIN เริ่มต้น: <b style="font-size:26px;letter-spacing:4px">${p}</b></p><p class="m">แจ้ง PIN นี้กับผู้ใช้${A.forceChange!==false?' ระบบจะให้ตั้ง PIN ใหม่ตอนเข้าครั้งแรก':''} · ปิดหน้าต่างนี้แล้วจะดู PIN นี้อีกไม่ได้</p>`,'รับทราบ');
@@ -578,20 +632,22 @@ function bindUsers(){
  if($('#uCancel'))$('#uCancel').onclick=()=>{uEdit=null;route();};
  $('#uQ').oninput=e=>{uQ=e.target.value;const p=e.target.selectionStart;route();const i=$('#uQ');i.focus();try{i.setSelectionRange(p,p);}catch(err){}};
  const teamTaken=(t,code)=>t&&DB.users.some(u=>u.code!==code&&tName(u).toLowerCase()===t.toLowerCase());
- $('#uSave').onclick=()=>{
+ $('#uSave').onclick=async()=>{
   const code=$('#uCode').value.trim(),name=$('#uName').value.trim(),pin=$('#uPin').value.trim(),grade=$('#uGrade').value,position=$('#uPos').value.trim(),team=$('#uTeam').value.trim(),roles=[...$('#uRoles').querySelectorAll('input:checked')].map(c=>c.value);
   const msg=t=>$('#uMsg').innerHTML=`<div class="note bad">${t}</div>`;
   if(!/^\d{3,10}$/.test(code))return msg('รหัสพนักงานต้องเป็นตัวเลข 3–10 หลัก');if(!name)return msg('กรอกชื่อที่แสดง');if(!roles.length)return msg('เลือกสิทธิ์อย่างน้อย 1 อย่าง');
   if(teamTaken(team||name,uEdit||code)&&roles.includes('tech'))return msg('ชื่อในทีมนี้ซ้ำกับช่างคนอื่น ใช้ชื่อที่ไม่ซ้ำกัน');
   if(pin){const w=weakPin(pin,code);if(w)return msg(w);}
-  if(uEdit){const x=DB.users.find(u=>u.code===uEdit);if(uEdit===ME&&!roles.includes('admin'))return msg('เอาสิทธิ์ผู้ดูแลระบบออกจากตัวเองไม่ได้');
-   if(x.roles.includes('admin')&&!roles.includes('admin')&&activeAdmins().length<2)return msg('ต้องมีผู้ดูแลระบบอย่างน้อย 1 คน');
+  const sv=$('#uSave');sv.disabled=true;const done=()=>{sv.disabled=false;};
+  if(uEdit){const x=DB.users.find(u=>u.code===uEdit);if(uEdit===ME&&!roles.includes('admin')){done();return msg('เอาสิทธิ์ผู้ดูแลระบบออกจากตัวเองไม่ได้');}
+   if(x.roles.includes('admin')&&!roles.includes('admin')&&activeAdmins().length<2){done();return msg('ต้องมีผู้ดูแลระบบอย่างน้อย 1 คน');}
+   if(pin){if(x.code===ME){done();return msg('เปลี่ยน PIN ของตัวเองที่ปุ่ม "เปลี่ยน PIN" ด้านบน');}try{await newPin(x,pin);}catch(e){done();return msg(FB.msg(e));}}
    const oldT=tName(x);Object.assign(x,{name,grade,position,team,roles});renameTech(oldT,tName(x));
-   if(pin){x.pin=hashPin(x.code,pin);x.mustChange=A.forceChange!==false&&x.code!==ME;logLogin(x.code,true,'ผู้ดูแลตั้ง PIN ใหม่');}
-   save();uEdit=null;renderShell();toast('บันทึกแล้ว');return;}
-  if(DB.users.some(u=>u.code===code))return msg('มีรหัสพนักงานนี้แล้ว');
-  const p=pin||genPin();const x={code,name,grade,position,team,roles,pin:hashPin(code,p),active:true,mustChange:A.forceChange!==false,fails:0,locked:false,created:new Date().toISOString(),lastLogin:''};
-  DB.users.push(x);logLogin(code,true,'ลงทะเบียนผู้ใช้ใหม่');save();route();toast('สร้างบัญชีแล้ว');if(!pin)showPin(x,p,'สร้างบัญชีแล้ว');};
+   save();done();uEdit=null;renderShell();toast('บันทึกแล้ว');return;}
+  if(DB.users.some(u=>u.code===code)){done();return msg('มีรหัสพนักงานนี้แล้ว');}
+  const p=pin||genPin();const x={code,name,grade,position,team,roles,active:true,mustChange:A.forceChange!==false,created:new Date().toISOString(),lastLogin:'',seen:[]};
+  try{await newPin(x,p,true);}catch(e){done();return msg(FB.msg(e));}
+  save();done();route();toast('สร้างบัญชีแล้ว');if(!pin)showPin(x,p,'สร้างบัญชีแล้ว');};
  document.querySelectorAll('[data-ug]').forEach(s=>s.onchange=async()=>{const x=DB.users.find(u=>u.code===s.dataset.ug);x.grade=s.value;
   const r=gradeRoles(x.grade,x.team);const same=r.slice().sort().join()===x.roles.slice().sort().join();
   if(!same&&x.grade&&(await askDialog(`<p>ปรับสิทธิ์ของ <b>${esc(x.name)}</b> ตามระดับ ${x.grade} เป็น: ${r.map(k=>ROLES[k]).join(', ')}?</p>`,'ปรับสิทธิ์'))){
@@ -601,8 +657,8 @@ function bindUsers(){
  document.querySelectorAll('[data-ut]').forEach(i=>i.onchange=()=>{const x=DB.users.find(u=>u.code===i.dataset.ut),v=i.value.trim();if(teamTaken(v,x.code)){toast('ชื่อในทีมนี้ซ้ำกับช่างคนอื่น');i.value=x.team||'';return;}
   const oldT=tName(x);x.team=v;if(x.team&&!x.roles.includes('tech'))x.roles.push('tech');if(!x.team&&!(DB.cfg.gradeRoles[x.grade]||[]).includes('tech'))x.roles=x.roles.filter(r=>r!=='tech');if(!x.roles.length)x.roles=['viewer'];
   renameTech(oldT,tName(x));save();route();toast('บันทึกแล้ว');});
- document.querySelectorAll('[data-ur]').forEach(b=>b.onclick=async()=>{const x=DB.users.find(u=>u.code===b.dataset.ur);if(!(await askDialog(`<p>รีเซ็ต PIN ของ <b>${esc(x.name)}</b>?</p>`,'รีเซ็ต')))return;const p=genPin();x.pin=hashPin(x.code,p);x.mustChange=A.forceChange!==false;x.locked=false;x.fails=0;logLogin(x.code,true,'ผู้ดูแลรีเซ็ต PIN');save();route();showPin(x,p,'รีเซ็ต PIN แล้ว');});
- document.querySelectorAll('[data-uu]').forEach(b=>b.onclick=()=>{const x=DB.users.find(u=>u.code===b.dataset.uu);x.locked=false;x.fails=0;logLogin(x.code,true,'ผู้ดูแลปลดล็อก');save();route();toast('ปลดล็อกแล้ว');});
+ document.querySelectorAll('[data-ur]').forEach(b=>b.onclick=async()=>{const x=DB.users.find(u=>u.code===b.dataset.ur);if(!(await askDialog(`<p>รีเซ็ต PIN ของ <b>${esc(x.name)}</b>?</p>`,'รีเซ็ต')))return;if(x.code===ME)return toast('เปลี่ยน PIN ของตัวเองที่ปุ่ม "เปลี่ยน PIN" ด้านบน');const p=genPin();try{await newPin(x,p);}catch(e){return toast(FB.msg(e));}logLogin(x.code,true,'ผู้ดูแลรีเซ็ต PIN');save();route();showPin(x,p,'รีเซ็ต PIN แล้ว');});
+ document.querySelectorAll('[data-uu]').forEach(b=>b.onclick=()=>{const x=DB.users.find(u=>u.code===b.dataset.uu);FB.db.collection('logins').doc(x.code).update({locked:false,fails:0}).then(()=>{logLogin(x.code,true,'ผู้ดูแลปลดล็อก');toast('ปลดล็อกแล้ว');}).catch(fbErr);});
  document.querySelectorAll('[data-ua]').forEach(b=>b.onclick=()=>{const x=DB.users.find(u=>u.code===b.dataset.ua);if(x.active&&x.roles.includes('admin')&&activeAdmins().length<2)return toast('ต้องมีผู้ดูแลระบบอย่างน้อย 1 คน');
   x.active=!x.active;logLogin(x.code,true,x.active?'เปิดใช้งาน':'ปิดใช้งาน');save();route();toast(x.active?'เปิดใช้งานแล้ว':'ปิดใช้งานแล้ว');});
  document.querySelectorAll('[data-ue]').forEach(b=>b.onclick=()=>{uEdit=b.dataset.ue;route();$('#uForm').scrollIntoView({behavior:'smooth'});});
@@ -610,7 +666,7 @@ function bindUsers(){
   if(x.lastLogin||DB.jobs.some(j=>j.techs.includes(tName(x)))){askDialog(`<p><b>${esc(x.name)}</b> เคยเข้าใช้ระบบหรือมีชื่ออยู่ในงานแล้ว จึงลบไม่ได้ เพื่อให้ประวัติงานยังแสดงชื่อ</p><p>ต้องการปิดใช้งานแทนหรือไม่?</p>`,'ปิดใช้งาน').then(ok=>{if(ok){if(x.roles.includes('admin')&&activeAdmins().length<2)return toast('ต้องมีผู้ดูแลระบบอย่างน้อย 1 คน');x.active=false;save();route();toast('ปิดใช้งานแล้ว');}});return;}
   if(x.roles.includes('admin')&&activeAdmins().length<2)return toast('ต้องมีผู้ดูแลระบบอย่างน้อย 1 คน');
   if(!(await askDialog(`<p>ลบบัญชี <b>${esc(x.code)} ${esc(x.name)}</b>?</p>`,'ลบ')))return;DB.users=DB.users.filter(u=>u.code!==x.code);logLogin(x.code,true,'ลบผู้ใช้');save();route();toast('ลบแล้ว');});
- $('#cSave').onclick=()=>{A.pinLen=$('#cPinLen').value;A.maxFail=+$('#cFail').value;A.idleMin=+$('#idle').value;A.forceChange=$('#cForce').value==='1';
+ $('#cSave').onclick=()=>{A.pinLen='6';A.maxFail=+$('#cFail').value;A.idleMin=+$('#idle').value;A.forceChange=$('#cForce').value==='1';
   const GR={};GRADES.forEach(g=>GR[g]=[]);document.querySelectorAll('[data-gr]').forEach(c=>{if(c.checked){const [g,k]=c.dataset.gr.split(':');GR[g].push(k);}});A.gradeRoles=GR;save();route();toast('บันทึกการตั้งค่าแล้ว');};}
 
 /* ================= ตั้งค่า ================= */
@@ -624,8 +680,17 @@ function bindSettings(){$('#sSave').onclick=()=>{document.querySelectorAll('[dat
  $('#sDef').onclick=()=>{DB.cfg.assignAfter={...DEF_CFG.assignAfter};save();route();toast('คืนค่าเริ่มต้นแล้ว');};}
 
 /* ================= start ================= */
-load();try{const sc=sessionStorage.getItem('mr-session');if(sc&&DB.users.some(u=>u.code===sc&&u.active&&!u.locked))ME=sc;}catch(e){}
+load();
 {const h=(location.hash||'').slice(1);if(VIEWS[h])curView=h;}
-renderShell();checkNew(true);
+renderShell();
+FB.db.collection('config').doc('app').onSnapshot(d=>{DB.cfg=cfgOf(d.exists?d.data():{});lastCfg=canon(DB.cfg);onRemote();},fbErr);
+/* เปิดหน้าเว็บใหม่: ถ้ายังล็อกอินค้างอยู่ ตรวจบัญชีแล้วเข้าระบบให้ */
+FB.auth.onAuthStateChanged(async user=>{if(loggingIn)return;
+ if(!user){if(ME){ME=null;stopData();DB.users=[];renderShell();}return;}
+ if(ME)return;const code=FB.codeOf(user);
+ try{const [ud,ld]=await Promise.all([FB.db.collection('users').doc(code).get(),FB.db.collection('logins').doc(code).get()]);const u=ud.exists&&ud.data(),L=ld.exists&&ld.data();
+  if(!u||!u.active||u.uid!==user.uid||(L&&L.locked)){await FB.auth.signOut();return;}
+  DB.users=[u];startSession(code);startData();if(!canView(curView))curView=(has('tech')||isSup())?'mine':'home';renderShell();checkNew(true);}
+ catch(e){fbErr(e);}});
 function setTheme(d){document.documentElement.classList.toggle('dark',d);const b=document.getElementById('thm');if(b){b.innerHTML=ico(d?'sun':'moon');b.title=d?'เปลี่ยนเป็นโหมดกลางวัน':'เปลี่ยนเป็นโหมดกลางคืน';}try{localStorage.setItem('pt-theme',d?'dark':'light');}catch(e){}}
 (function(){let t=null;try{t=localStorage.getItem('pt-theme');}catch(e){}setTheme(t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches));const b=document.getElementById('thm');if(b)b.onclick=()=>setTheme(!document.documentElement.classList.contains('dark'));})();

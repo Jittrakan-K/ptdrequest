@@ -283,17 +283,22 @@ function seed(){
 }
 function pad3(n){return String(n).padStart(3,'0');}
 
-/* ---------- state ---------- */
-const KEY='pt-workspace-proto-v27';
-let S;
-try{const r=localStorage.getItem(KEY);S=r?JSON.parse(r):null;}catch(e){S=null;}
-if(!S||!S.jobs)S=seed();
+/* ---------- state: Firebase (Firestore), shared by everyone ---------- */
+let S=seed();
+try{S.role=localStorage.getItem('pt-role')||'pt';}catch(e){}
+function normalize(){
 if(!['maint','prod'].includes(S.role))S.role='pt';
 (S.cms||[]).forEach(cmInit);
 if(!S.audit5s)S.audit5s=['2026-05','2026-06','2026-09'];
 S.jobs.forEach(j=>{if(!j.iurg)j.iurg=({4:'S',3:'Q',2:'E',1:'O'})[j.urg]||'O';if(!j.cat)j.cat='01 Job Request';if(j.hold===undefined)j.hold='';if(j.designer===undefined){j.designer='';j.toolman='';}if(j.cost===undefined){j.cost=0;j.costNote='';}if(!j.qfiles)j.qfiles=[];if(j.qnote===undefined)j.qnote='';if(!j.by)j.by=[];});
 S.jobs.forEach(j=>{if(!j.times){const r=ROUTES[j.route].s;j.times=[];for(let i=0;i<j.step;i++){const e=j.log.find(l=>l.t.startsWith(`เสร็จ (${r[i]})`));let t=e?e.d:j.created;if(t.length===10)t+='T09:00';j.times[i]=t;}}});
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+}
+normalize();
+const hashN=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
+const WS=FB.Store('ws',{maps:{jobs:{id:o=>o.id,chunk:id=>'c'+hashN(id)%8},cms:{id:o=>o.id,chunk:id=>'c'+hashN(id)%8},
+  assets:{id:o=>o.id,chunk:id=>'c'+hashN(id)%4},plans:{id:o=>o.id,chunk:()=>'c0'},parts:{id:o=>o.code,chunk:()=>'c0'}},blobs:['pmLog','audit5s','seq']});
+let ME=null,MEU=null,wsReady=false,wsUnsub=null,gateBusy=false;
+function save(){try{localStorage.setItem('pt-role',S.role);}catch(e){}if(wsReady)WS.save(S).catch(e=>toast(FB.msg(e)));}
 const UI={persp:'user',my:{dept:'04 Motor Production',name:'',tab:'pt',st:'act'},edit:null,skip:null,view:'home',mine:false,modal:null,prefill:null,
   F:{q:'',sel:{}},slHide:false,A:{q:'',z:'',st:''},cal:{y:TODAY.getFullYear(),m:TODAY.getMonth()}};
 
@@ -405,7 +410,7 @@ function render(){
  if(UI.view==='quick')updDur();
  if(UI.modal)renderModal();
 }
-function resetData(){if(!confirm('ล้างข้อมูลที่แก้ไขทั้งหมด และกลับไปใช้ข้อมูลตัวอย่าง?'))return;const r=S.role;S=seed();S.role=r;save();closeModal();render();toast('รีเซ็ตข้อมูลตัวอย่างแล้ว');}
+function resetData(){if(!(MEU&&MEU.roles.includes('admin')))return toast('รีเซ็ตข้อมูลได้เฉพาะผู้ดูแลระบบ');if(!confirm('ล้างข้อมูลที่ทุกคนแก้ไขทั้งหมด และกลับไปใช้ข้อมูลตัวอย่าง?'))return;const r=S.role;S=seed();S.role=r;normalize();save();closeModal();render();toast('รีเซ็ตข้อมูลตัวอย่างแล้ว');}
 
 /* ================= PT : SLICERS (ตามรูปแบบ Excel ที่ใช้อยู่) ================= */
 const MON_EN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -1574,4 +1579,46 @@ function renderModal(){const md=document.getElementById('modal'),b=document.getE
 function closeModal(){UI.modal=null;document.getElementById('modal').hidden=true;}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.modal)closeModal();});
 
-render();
+/* ---------- sign-in gate (same accounts as Machine Repair) ---------- */
+const $g=id=>document.getElementById(id);
+function gate(html){let g=$g('gate');if(!g){g=document.createElement('div');g.id='gate';g.className='gate';document.body.appendChild(g);}
+ g.innerHTML=html||'';g.hidden=!html;document.querySelector('.app').hidden=!!html;document.querySelector('.rolebox').hidden=!!html;}
+const gBox=body=>`<div class="gbox"><div class="gbrand"><span class="plate">PT</span><b>PT Job Request</b></div>${body}</div>`;
+function gateLogin(m){gate(gBox(`<p class="sub">เข้าสู่ระบบด้วยรหัสพนักงานและ PIN 6 หลัก<br>ใช้บัญชีเดียวกับระบบแจ้งซ่อม Machine Repair</p>
+ <form id="gForm" novalidate><label class="f">รหัสพนักงาน<input id="gCode" inputmode="numeric" autocomplete="username"></label>
+ <label class="f">PIN<input id="gPin" type="password" inputmode="numeric" autocomplete="current-password"></label>
+ <p class="gerr" id="gMsg" role="alert">${esc(m||'')}</p><button class="btn pri" id="gGo">เข้าสู่ระบบ</button></form>`));
+ const pin=$g('gPin');pin.addEventListener('input',()=>{const v=pin.value.replace(/\D/g,'').slice(0,6);if(v!==pin.value)pin.value=v;});
+ $g('gCode').focus();$g('gForm').onsubmit=gLogin;}
+async function gLogin(e){e.preventDefault();if(gateBusy)return;const code=$g('gCode').value.trim(),pin=$g('gPin').value,m=t=>{$g('gMsg').textContent=t;gateBusy=false;$g('gGo').disabled=false;};
+ if(!/^\d{3,10}$/.test(code))return m('รหัสพนักงานต้องเป็นตัวเลข 3–10 หลัก');if(!/^\d{6}$/.test(pin))return m('PIN ต้องเป็นตัวเลข 6 หลัก');
+ gateBusy=true;$g('gGo').disabled=true;$g('gMsg').textContent='';let L=null;
+ try{const d=await FB.db.collection('logins').doc(code).get();L=d.exists?d.data():null;}catch(err){return m(FB.msg(err));}
+ if(!L)return m('ไม่พบรหัสพนักงานนี้');if(!L.active)return m('บัญชีนี้ถูกปิดใช้งาน ติดต่อผู้ดูแลระบบ');if(L.locked)return m('บัญชีถูกล็อกเพราะกรอก PIN ผิดหลายครั้ง ติดต่อผู้ดูแลระบบ');
+ try{await FB.auth.signInWithEmailAndPassword(L.email,pin);}
+ catch(err){if(/wrong-password|invalid-credential|invalid-login-credentials|user-not-found/.test(err.code||'')){
+   let mf=5;try{const c=await FB.db.collection('config').doc('app').get();if(c.exists&&c.data().maxFail)mf=c.data().maxFail;}catch(_){}
+   const f=(L.fails||0)+1,lock=f>=mf;FB.db.collection('logins').doc(code).update(lock?{fails:f,locked:true}:{fails:f}).catch(()=>{});
+   return m(lock?`กรอก PIN ผิด ${mf} ครั้ง บัญชีถูกล็อกแล้ว ติดต่อผู้ดูแลระบบ`:`PIN ไม่ถูกต้อง (เหลืออีก ${mf-f} ครั้งก่อนบัญชีถูกล็อก)`);}
+  return m(FB.msg(err));}
+ gateBusy=false;}
+function logoutWS(){FB.auth.signOut().catch(()=>{});}
+/* re-draw when someone else changes data, but never while the user is typing */
+let pendingRender=false;
+function remoteRender(){const a=document.activeElement;if(a&&a.matches&&a.matches('input,textarea,select')&&(a.closest('main')||a.closest('#modal'))){pendingRender=true;return;}render();}
+document.addEventListener('focusout',()=>{if(pendingRender)setTimeout(()=>{const a=document.activeElement;if(!(a&&a.matches&&a.matches('input,textarea,select'))){pendingRender=false;render();}},0);});
+function stopWS(){if(wsUnsub){wsUnsub();wsUnsub=null;}wsReady=false;}
+FB.auth.onAuthStateChanged(async user=>{
+ if(!user){stopWS();ME=MEU=null;$g('who').hidden=true;gateLogin();return;}
+ const code=FB.codeOf(user);gate(gBox('<p class="sub">กำลังตรวจสอบบัญชี…</p>'));
+ try{const [ud,ld]=await Promise.all([FB.db.collection('users').doc(code).get(),FB.db.collection('logins').doc(code).get()]);const u=ud.exists&&ud.data(),L=ld.exists&&ld.data();
+  if(!u||!u.active||u.uid!==user.uid||(L&&L.locked)){await FB.auth.signOut();return gateLogin('บัญชีนี้ใช้งานไม่ได้ ติดต่อผู้ดูแลระบบ');}
+  if(u.mustChange){gate(gBox(`<p class="sub">บัญชีนี้ต้องตั้ง PIN ใหม่ก่อนใช้งาน<br>เข้าสู่ระบบที่ระบบแจ้งซ่อม Machine Repair หนึ่งครั้งเพื่อตั้ง PIN ใหม่</p>
+   <div class="actions" style="justify-content:center"><a class="btn pri" href="../machine-dashboard/index.html#mine">ไปที่ระบบแจ้งซ่อม</a><button class="btn" onclick="logoutWS()">ออกจากระบบ</button></div>`));return;}
+  ME=code;MEU=u;$g('who').hidden=false;if(L&&L.fails)FB.db.collection('logins').doc(code).update({fails:0}).catch(()=>{});$g('whoName').textContent=u.name;
+  gate(gBox('<p class="sub">กำลังโหลดข้อมูล…</p>'));stopWS();
+  wsUnsub=WS.listen(d=>{
+   if(!wsReady){if(d.empty){const r=S.role;S=seed();S.role=r;}else WS.apply(S,d);normalize();wsReady=true;WS.save(S).catch(e=>toast(FB.msg(e)));gate('');render();return;}
+   WS.apply(S,d);normalize();remoteRender();},
+   e=>{gate(gBox(`<p class="gerr">${esc(FB.msg(e))}</p><div class="actions" style="justify-content:center"><button class="btn" onclick="location.reload()">ลองใหม่</button><button class="btn" onclick="logoutWS()">ออกจากระบบ</button></div>`));});}
+ catch(e){gateLogin(FB.msg(e));}});

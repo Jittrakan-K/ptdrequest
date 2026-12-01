@@ -24,6 +24,7 @@
     </select>
     <button onclick="goHome()" title="กลับหน้าหลัก">หน้าหลัก</button>
     <button onclick="resetData()" title="ล้างข้อมูลที่แก้ไข กลับเป็นข้อมูลตัวอย่าง">รีเซ็ตข้อมูล</button>
+    <span id="who" class="who" hidden><span id="whoName"></span><button onclick="logoutWS()">ออกจากระบบ</button></span>
   </div>
 </header>
 <div class="app">
@@ -35,6 +36,11 @@
 </div>
 <div id="toast" role="status"></div>
 
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="../shared/firebase-config.js"></script>
+<script src="../shared/fb.js"></script>
 <script src="../shared/icons.js"></script>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
