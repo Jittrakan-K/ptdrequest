@@ -35,6 +35,9 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){stora
 
 /* ================= helpers ================= */
 const $=s=>document.querySelector(s);
+/* ช่อง PIN: รับเฉพาะตัวเลข ไม่เกิน 6 หลัก – กันตั้งแต่ตอนกดแป้น และกรองซ้ำหลังวาง/เติมอัตโนมัติ */
+document.addEventListener('beforeinput',e=>{const t=e.target;if(!(t.matches&&t.matches('[data-pin]'))||!e.data||e.inputType==='insertCompositionText')return;if(/\D/.test(e.data)&&e.data.length===1)e.preventDefault();});
+document.addEventListener('keydown',e=>{const t=e.target;if(!(t.matches&&t.matches('[data-pin]'))||e.key.length!==1||e.ctrlKey||e.metaKey||e.altKey)return;if(!/\d/.test(e.key)||(t.value.length>=6&&t.selectionStart===t.selectionEnd))e.preventDefault();});
 document.addEventListener('input',e=>{const t=e.target;if(t.matches&&t.matches('[data-pin]')){const v=t.value.replace(/\D/g,'').slice(0,6);if(v!==t.value)t.value=v;}});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
