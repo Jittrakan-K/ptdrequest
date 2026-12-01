@@ -252,7 +252,7 @@ table.heat td.num{background:transparent;cursor:default;text-align:right;padding
 #gTip{position:fixed;pointer-events:none}
 .who{display:flex;align-items:center;gap:8px;color:var(--steel-ink)}
 .who .btn{background:transparent;color:var(--steel-ink);border-color:#46596a}
-.uchip{display:flex;flex-direction:column;line-height:1.25;text-align:right}.uchip small{color:var(--steel-muted);font-size:11.5px}
+.uchip{display:flex;flex-direction:column;line-height:1.25;text-align:right}.uchip small{color:var(--steel-muted);font-size:12.5px}
 .bell{position:relative;border:1px solid #46596a;background:transparent;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:16px}
 .bell span{position:absolute;top:-6px;right:-6px;background:#d03b3b;color:#fff;border-radius:10px;font-size:11px;font-weight:700;padding:0 5px;line-height:18px}
 .npanel{position:fixed;top:60px;right:16px;width:min(380px,94vw);max-height:70vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:12px;z-index:70}
@@ -298,7 +298,7 @@ ol.sched li.qw{background:var(--warn-soft)}
 nav{background:#fff}
 nav a{color:var(--ink)}nav a:hover{background:var(--accent-soft)}
 nav a.on{background:var(--accent-soft);border-left-color:var(--brand);color:var(--brand)}
-nav .grp{color:#8592a6;text-transform:none;letter-spacing:.02em}
+nav .grp{color:var(--muted);text-transform:none;letter-spacing:.02em}
 h1{color:var(--brand)}
 .card{border-color:#dde4ef;box-shadow:0 1px 3px rgba(21,54,111,.05)}
 .btn.pri:hover{background:var(--brand-2);border-color:var(--brand-2);filter:none}
@@ -431,3 +431,24 @@ details summary{cursor:pointer;color:var(--info);font-size:13.5px;font-weight:60
 .wl2{display:grid;grid-template-columns:120px 1fr 90px;gap:10px;align-items:center;padding:4px;border-radius:4px;font-size:14px}
 .age-bad{color:var(--bad);font-weight:700}
 .public-note{font-size:13px;color:var(--muted);margin-top:-8px;margin-bottom:14px}
+
+/* ===== มือถือ: หัวเว็บ 2 แถว + เมนูด้านล่างจอ ===== */
+nav .ts{display:none}
+@media (max-width:640px){
+  .top{padding:8px 12px;gap:6px}
+  .top .brand small,.top .bdiv,.uchip{display:none}
+  .top>.row{flex-wrap:nowrap;gap:6px;margin-left:auto}
+  .who{gap:6px}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;gap:0;overflow-x:auto;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-top:1px solid var(--line);border-bottom:0;box-shadow:0 -2px 10px rgba(0,0,0,.08)}
+  nav a{flex:1 0 64px;flex-direction:column;gap:2px;padding:6px 4px;margin:0;border:0;border-radius:8px;font-size:12px;position:relative;justify-content:center;min-height:52px}
+  nav a.on{border:0}
+  nav a .ic{font-size:18px;width:auto}
+  nav .tl,nav .nlogin,nav a.lock::after{display:none}
+  nav .ts{display:block;white-space:nowrap}
+  nav .badge{position:absolute;top:2px;right:calc(50% - 22px);margin:0;font-size:11px;line-height:16px;padding:0 5px}
+  main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .hbar{grid-template-columns:minmax(0,110px) minmax(0,1fr) 36px;gap:8px}
+  .hbar .cl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cols2,.cols{grid-template-columns:minmax(0,1fr)}
+}

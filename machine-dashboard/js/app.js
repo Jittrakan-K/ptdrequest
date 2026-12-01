@@ -27,7 +27,7 @@ const DEF_CFG={assignAfter:{S:15,Q:60,E:240,O:480},idleMin:15,maxFail:5,pinLen:'
 function load(){
  let x=null;try{x=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){storageOK=false;}
  if(!x){x={jobs:[],users:null,cfg:{},loginLog:[]};
-  try{const old=JSON.parse(localStorage.getItem('machine-dashboard-v2')||'null');if(old&&Array.isArray(old.jobs))x.jobs=old.jobs.filter(j=>!j.sim);}catch(e){}}
+}
  x.cfg={...JSON.parse(JSON.stringify(DEF_CFG)),...(x.cfg||{}),assignAfter:{...DEF_CFG.assignAfter,...((x.cfg||{}).assignAfter||{})}};
  if(!Array.isArray(x.loginLog))x.loginLog=[];
  DB=x;ensureUsers();}
@@ -70,15 +70,12 @@ const pool=()=>DB.jobs.filter(j=>!j.cancelled&&curStep(j)==='M1'&&!j.techs.lengt
 const ROLES={admin:'ผู้ดูแลระบบ',supervisor:'หัวหน้างาน',tech:'ช่างซ่อมบำรุง',viewer:'ดูอย่างเดียว'};
 const GRADES=['G1','G2','G3','G4','G5','G6','G7'];
 function gradeRoles(g,team){const r=[...((DB.cfg.gradeRoles||DEF_GRADE_ROLES)[g]||[])];if(team&&!r.includes('tech'))r.push('tech');if(!r.length)r.push(team?'tech':'viewer');return r;}
-/* บัญชีทดลอง (1001, 2001, 3001–3005, 4001) ถูกยกเลิกแล้ว – ลบออกจากข้อมูลเดิมครั้งเดียว */
-const OLD_DEMO=['1001','2001','3001','3002','3003','3004','3005','4001'];
 function hashPin(code,pin){let h1=0xdeadbeef^code.length,h2=0x41c6ce57;const s='mr|'+code+'|'+pin;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}
  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);}
 function weakPin(pin,code){if(DB&&DB.cfg&&DB.cfg.pinLen==='6'){if(!/^\d{6}$/.test(pin))return 'PIN ต้องเป็นตัวเลข 6 หลัก';}else if(!/^\d{4,6}$/.test(pin))return 'PIN ต้องเป็นตัวเลข 4–6 หลัก';if(/^(\d)\1+$/.test(pin))return 'ห้ามใช้เลขซ้ำกันทั้งหมด เช่น 0000';
  const asc='01234567890',desc='09876543210';if(asc.includes(pin)||desc.includes(pin))return 'ห้ามใช้เลขเรียง เช่น 1234 หรือ 4321';if(pin===code||code.includes(pin))return 'ห้ามใช้รหัสพนักงานเป็น PIN';
  if(['1212','2580','0852','6969','1122','112233','121212','2468','13579'].includes(pin))return 'PIN นี้เดาง่ายเกินไป';return '';}
-function ensureUsers(){if(!DB.cfg.jobsReset1130){DB.jobs=[];DB.cfg.jobsReset1130=true;try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}}/* ล้างใบแจ้งซ่อมทดลองครั้งเดียว (30 พ.ย. 69) */
- if(!Array.isArray(DB.users))DB.users=[];if(!DB.cfg.demoPurged){DB.users=DB.users.filter(u=>!u.demo&&!OLD_DEMO.includes(u.code));DB.cfg.demoPurged=true;}}
+function ensureUsers(){if(!Array.isArray(DB.users))DB.users=[];}
 const needSetup=()=>!DB.users.some(u=>u.active&&u.roles.includes('admin'));
 let ME=null,lastAct=Date.now();
 const meUser=()=>ME&&DB.users.find(u=>u.code===ME);
@@ -88,10 +85,10 @@ const TECHS=()=>DB.users.filter(u=>u.active&&u.roles.includes('tech')).map(tName
 const isTech=()=>has('tech');
 const isSup=()=>has('supervisor')||has('admin');
 const NAV=[
- {g:'แจ้งซ่อม'},{v:'new',ic:'➕',t:'แจ้งซ่อมเครื่องจักร',pub:true},
+ {g:'แจ้งซ่อม'},{v:'new',ic:'➕',t:'แจ้งซ่อมเครื่องจักร',s:'แจ้งซ่อม',pub:true},
  {g:'ช่างซ่อมบำรุง'},{v:'mine',ic:'🙋',t:'งานของฉัน',roles:['tech','supervisor','admin'],badge:true},
- {g:'ติดตามงาน'},{v:'home',ic:'📊',t:'ภาพรวม'},{v:'list',ic:'📋',t:'รายการงาน'},{v:'tpm',ic:'🧰',t:'ทบทวน TPM'},
- {g:'ข้อมูล'},{v:'data',ic:'💾',t:'นำเข้า / นำออก',roles:['supervisor','admin']},{v:'users',ic:'👥',t:'จัดการผู้ใช้',roles:['admin']},{v:'settings',ic:'🛠️',t:'ตั้งค่า',roles:['admin']}];
+ {g:'ติดตามงาน'},{v:'home',ic:'📊',t:'ภาพรวม'},{v:'list',ic:'📋',t:'รายการงาน',s:'รายการ'},{v:'tpm',ic:'🧰',t:'ทบทวน TPM',s:'TPM'},
+ {g:'ข้อมูล'},{v:'data',ic:'💾',t:'นำเข้า / นำออก',s:'ข้อมูล',roles:['supervisor','admin']},{v:'users',ic:'👥',t:'จัดการผู้ใช้',s:'ผู้ใช้',roles:['admin']},{v:'settings',ic:'🛠️',t:'ตั้งค่า',roles:['admin']}];
 const canView=v=>{const n=NAV.find(x=>x.v===v);if(!n)return false;if(n.pub)return true;if(!ME)return false;return !n.roles||n.roles.some(has);};
 function logLogin(code,ok,why){DB.loginLog.unshift({at:new Date().toISOString(),code,ok,why:why||''});DB.loginLog=DB.loginLog.slice(0,300);}
 function startSession(code){ME=code;lastAct=Date.now();try{sessionStorage.setItem('mr-session',code);}catch(e){}}
@@ -160,19 +157,19 @@ function pinDialog(){const u=meUser();const d=document.createElement('div');d.cl
  document.body.appendChild(d);d.querySelector('#p0').focus();
  d.onclick=e=>{const a=e.target.dataset.a;if(a==='0')d.remove();if(a==='1'){const p0=d.querySelector('#p0').value,p1=d.querySelector('#p1').value,p2=d.querySelector('#p2').value;const msg=t=>d.querySelector('#pm').innerHTML=`<div class="note bad mt">${t}</div>`;
   if(hashPin(u.code,p0)!==u.pin)return msg('PIN ปัจจุบันไม่ถูกต้อง');const w=weakPin(p1,u.code);if(w)return msg(w);if(p1!==p2)return msg('PIN ใหม่ไม่ตรงกัน');
-  u.pin=hashPin(u.code,p1);u.demo=false;logLogin(u.code,true,'เปลี่ยน PIN');save();d.remove();toast('เปลี่ยน PIN แล้ว');}};}
+  u.pin=hashPin(u.code,p1);logLogin(u.code,true,'เปลี่ยน PIN');save();d.remove();toast('เปลี่ยน PIN แล้ว');}};}
 
 /* ================= shell / router ================= */
 let curView='new';
 const VIEWS={new:vNew,mine:vMine,home:vHome,list:vList,tpm:vTpm,data:vData,users:vUsers,settings:vSettings};
-const AFTER={new:bindNew,mine:bindMine,home:bindHome,list:bindList,tpm:bindTpm,data:bindData,users:bindUsers,settings:bindSettings};
+const AFTER={new:bindNew,home:bindHome,list:bindList,tpm:bindTpm,data:bindData,users:bindUsers,settings:bindSettings};
 function renderShell(){
  const app=document.querySelector('.app'),top=document.querySelector('.top');
  if(showLogin&&!ME){app.hidden=true;top.hidden=true;$('#loginBox').hidden=false;if(needSetup()){$('#loginBox').innerHTML=setupView();bindSetup();}else{$('#loginBox').innerHTML=loginView();bindLogin();}return;}
  top.hidden=false;$('#loginBox').hidden=true;$('#loginBox').innerHTML='';document.onkeydown=null;app.hidden=false;
  const u=meUser();
  $('#nav').innerHTML=NAV.map(n=>{if(n.g)return `<div class="grp">${n.g}</div>`;const lock=!ME&&!n.pub;if(ME&&!canView(n.v))return '';
-  return `<a href="#${n.v}" data-v="${n.v}" class="${lock?'lock':''}"><span class="ic">${n.ic}</span>${n.t}${n.badge?'<span class="badge" id="poolBadge" hidden>0</span>':''}</a>`;}).join('')+(ME?'':'<button type="button" class="btn pri nlogin" id="navLogin">เข้าสู่ระบบ (ทีมซ่อมบำรุง)</button>');
+  return `<a href="#${n.v}" data-v="${n.v}" class="${lock?'lock':''}"><span class="ic" aria-hidden="true">${n.ic}</span><span class="tl">${n.t}</span><span class="ts">${n.s||n.t}</span>${n.badge?'<span class="badge" id="poolBadge" hidden>0</span>':''}</a>`;}).join('')+(ME?'':'<button type="button" class="btn pri nlogin" id="navLogin">เข้าสู่ระบบ (ทีมซ่อมบำรุง)</button>');
  document.querySelectorAll('#nav .grp').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('grp')){if(n.tagName==='A')any=true;n=n.nextElementSibling;}g.hidden=!any;});
  if($('#navLogin'))$('#navLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
  $('#who').innerHTML=u?`<button class="bell" id="bell" title="การแจ้งเตือน">🔔<span id="bellN" hidden></span></button>
@@ -263,7 +260,6 @@ function vMine(){const u=meUser(),P=pool(),parts=[];
    ${P.length>over.length?`<p class="m">งานรอช่างสมัครใจรับ (ยังไม่ถึงเวลามอบหมาย) ${P.length-over.length} งาน</p>`:''}</div>`);
   parts.push(`<div class="card mt"><h3>รอหัวหน้าทบทวน TPM (${uns.length})</h3>${jobTable(uns,'ไม่มีงานรอทบทวน')}</div>`);}
  return `<h1>งานของฉัน</h1><p class="sub">${esc(u.name)} · ${u.roles.map(r=>ROLES[r]).join(', ')}</p>${parts.join('')}`;}
-function bindMine(){}
 
 /* ================= หน้า: ภาพรวม ================= */
 let HF={p:'month',z:'',c:''};

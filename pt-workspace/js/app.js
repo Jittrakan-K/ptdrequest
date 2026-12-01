@@ -52,7 +52,6 @@ const DESIGN_JT=['1.1','2.1','3.1'], INTERNAL_CATS=['04 Project','05 Document','
 const CAT_HINT={'01 Job Request':'ทำชิ้นงาน อุปกรณ์ หรือซ่อมของเดิม ให้การผลิตทำงานได้ตามปกติ','02 Improvement':'ทำให้ดีกว่าเดิมและวัดผลได้ เช่น ลดเวลา ลดของเสีย เพิ่มความปลอดภัย','03 Layout':'ออกแบบแนวคิดผังพื้นที่ หรือปรับ Drawing ผัง (การย้ายหรือติดตั้งเครื่องจริง ให้แจ้งซ่อมบำรุง 03 Machine Modification)',
  '04 Project':'งานขนาดใหญ่ หลายขั้นตอน ใช้เวลานาน มีงานย่อยภายใต้โครงการได้','05 Document':'ผลลัพธ์เป็นเอกสาร เช่น Drawing มาตรฐาน WI รายงาน','06 Activity':'อบรม กิจกรรม 5ส การตรวจประเมิน และกิจกรรมของแผนก'};
 const jtName=c=>JT[c]?c+' '+JT[c]:c;
-const jtLabel=j=>(j.jt&&j.jt.length)?j.jt.map(jtName).join(', '):'-';
 const hasDesign=jt=>(jt||[]).some(c=>DESIGN_JT.includes(c));
 const OLD_MAP={'01 Job Request':{D:'1.1',M:'1.2',R:'1.3',I:'1.4',A:'1.5',S:'1.6'},'02 Improvement':{D:'2.1',M:'2.2',A:'2.1',I:'2.1',R:'2.2'},'03 Layout':{D:'3.1',L:'3.1',A:'3.2',I:'3.2',R:'3.2'}};
 function mapOldJT(cat,codes){const M=OLD_MAP[cat];if(!M)return {jt:[],review:false};const out=[];let review=false;
@@ -121,7 +120,7 @@ const MCATS={
  '04 Preventive Maintenance':[['4.1','Periodic Inspection & Lubrication'],['4.2','Scheduled Part Replacement'],['4.3','Calibration'],['4.4','Overhaul'],['4.5','Condition Monitoring']],
  '05 Maintenance Improvement':[['5.1','Recurrence Prevention'],['5.2','Reliability Improvement'],['5.3','Maintainability Improvement']],
  '06 Activity':[]};
-const MREQ_CATS=['01 Breakdown','02 Abnormality','03 Machine Modification'], MINT_CATS=['04 Preventive Maintenance','05 Maintenance Improvement','06 Activity'];
+const MINT_CATS=['04 Preventive Maintenance','05 Maintenance Improvement','06 Activity'];
 const MCAT_HINT={'01 Breakdown':'เครื่องหยุดหรือผลิตต่อไม่ได้ (นับ Downtime)','02 Abnormality':'ผิดปกติแต่ยังเดินได้ รวมถึงป้ายแดงจาก TPM (F-Tag)','03 Machine Modification':'ดัดแปลง ติดตั้ง ย้ายเครื่อง หรือเปลี่ยนโปรแกรมตามคำขอ (ไม่ใช่การซ่อม)',
  '04 Preventive Maintenance':'งานบำรุงรักษาเชิงป้องกันนอกเหนือแผน PM ประจำ เช่น Overhaul, สอบเทียบ','05 Maintenance Improvement':'แก้ปัญหาที่เสียซ้ำ เพิ่มความน่าเชื่อถือ ทำให้ซ่อมง่ายขึ้น','06 Activity':'อบรม กิจกรรม TPM 5ส การตรวจประเมิน'};
 const MJT=Object.fromEntries(Object.values(MCATS).flat());
@@ -296,7 +295,7 @@ S.jobs.forEach(j=>{if(!j.iurg)j.iurg=({4:'S',3:'Q',2:'E',1:'O'})[j.urg]||'O';if(
 S.jobs.forEach(j=>{if(!j.times){const r=ROUTES[j.route].s;j.times=[];for(let i=0;i<j.step;i++){const e=j.log.find(l=>l.t.startsWith(`เสร็จ (${r[i]})`));let t=e?e.d:j.created;if(t.length===10)t+='T09:00';j.times[i]=t;}}});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 const UI={persp:'user',my:{dept:'04 Motor Production',name:'',tab:'pt',st:'act'},edit:null,skip:null,view:'home',mine:false,modal:null,prefill:null,
-  F:{q:'',sel:{}},slHide:false,A:{q:'',z:'',st:''},lowOnly:false,cal:{y:TODAY.getFullYear(),m:TODAY.getMonth()}};
+  F:{q:'',sel:{}},slHide:false,A:{q:'',z:'',st:''},cal:{y:TODAY.getFullYear(),m:TODAY.getMonth()}};
 
 /* ---------- derived ---------- */
 const asset=id=>S.assets.find(a=>a.id===id);
@@ -351,8 +350,6 @@ function pmBox(c,ro,step){const a=asset(c.m),its=pmItemsOf(c.m),L=c.pmLink||{ite
    <div id="cm-pmo-w" class="pmres" ${L.other?'':'hidden'}><div class="row" style="gap:8px;flex-wrap:wrap"><select id="cm-pms"${ro}><option value="">– ระบบ / ชิ้นส่วน –</option>${opt(PMSYS.map(x=>[x,x]),L.sys||'')}</select><input id="cm-pmo" value="${esc(L.other||'')}" placeholder="จุดที่พบ เช่น ข้อต่อท่อลมแตกร้าว" style="flex:1;min-width:200px"${ro}></div>
    <div class="row" style="gap:14px;font-weight:400"><label><input type="radio" name="cm-pmg" value="C" ${L.gap!=='D'?'checked':''}${ro}> ป้องกันได้ ควรเพิ่มเป็นหัวข้อ PM</label><label><input type="radio" name="cm-pmg" value="D" ${L.gap==='D'?'checked':''}${ro}> ป้องกันด้วย PM ไม่ได้</label></div></div></div></div></div>`;}
 function pmFilter(el){const q=el.value.trim().toLowerCase(),box=document.getElementById('cm-pmbox');box.querySelectorAll('.pmgrp .pmrow').forEach(r=>{r.hidden=!!q&&!r.dataset.q.includes(q)&&!r.querySelector('input:checked');});if(q)box.querySelectorAll('.pmgrp').forEach(g=>g.open=true);}
-function partState(p){if(p.stock<=0)return{t:'หมด',c:'bad'};if(p.stock<p.min)return{t:'ต่ำกว่า Min',c:'bad'};if(p.stock===p.min)return{t:'ถึงจุดสั่งซื้อ',c:'warn'};return{t:'ปกติ',c:'ok'};}
-
 /* ---------- small renderers ---------- */
 const chip=(t,c)=>`<span class="chip ${c||''}">${t}</span>`;
 const uChip=u=>chip(URG[u][0],URG[u][1]);
@@ -1053,7 +1050,6 @@ function csSec(a,cm){const its=pmItemsOf(a.id);if(!its.length)return `<div class
  const T=its.filter(i=>i.tech),O=its.filter(i=>!i.tech);
  return `<div class="sec"><h3>หัวข้อ PM ตาม Check sheet ${esc(wiKey(a.wi))} <span class="m">(${its.length} หัวข้อ)</span></h3>${T.length?`<details open><summary>ช่าง (Technician) ${T.length} หัวข้อ</summary>${tb(T)}</details>`:''}${O.length?`<details ${T.length?'':'open'}><summary>Operator (TPM) ${O.length} หัวข้อ</summary>${tb(O)}</details>`:''}</div>`;}
 function setMSt(id,st){asset(id).st=st;save();render();toast(`${id} เปลี่ยนสถานะเป็น "${MST[st][0]}"`);}
-function quickFor(id){UI.prefill={m:id};closeModal();go('quick');}
 function reqFor(id){UI.prefill={m:id,target:'cm'};closeModal();go('request');}
 
 /* ================= MAP ================= */
@@ -1110,20 +1106,6 @@ function addPlan(){const t=document.getElementById('np-t'),f=+document.getElemen
  save();render();toast(`เพิ่มแผน ${id} แล้ว`);}
 
 /* ================= SPARE ================= */
-function vSpare(){
- const l=S.parts.filter(p=>!UI.lowOnly||p.stock<=p.min), val=S.parts.reduce((a,p)=>a+p.stock*p.price,0);
- return `<h1>Spare Part Control</h1><p class="sub">ควบคุมสต็อกอะไหล่ เบิกหรือรับเข้าได้จากตาราง ระบบเตือนเมื่อคงเหลือถึงจุดสั่งซื้อ (Min)</p>
- <div class="kpis">${kpi('รายการอะไหล่',S.parts.length,'var(--ink)')}${kpi('ถึงจุดสั่งซื้อ / ต่ำกว่า Min',S.parts.filter(p=>p.stock<=p.min).length,'var(--warn)')}${kpi('หมดสต็อก',S.parts.filter(p=>p.stock<=0).length,'var(--bad)')}${kpi('มูลค่าคงคลัง (บาท)',val.toLocaleString('th-TH'),'var(--info)')}</div>
- <div class="card mt"><div class="row between" style="margin-bottom:8px"><h3 style="margin:0">รายการอะไหล่</h3><label class="sw"><input type="checkbox" ${UI.lowOnly?'checked':''} onchange="UI.lowOnly=this.checked;render()"> แสดงเฉพาะที่ต้องสั่งเพิ่ม</label></div>
- <div class="tw"><table><thead><tr><th>รหัส</th><th>ชื่ออะไหล่</th><th>ใช้กับเครื่อง</th><th>คงเหลือ</th><th>ระดับสต็อก</th><th>ที่เก็บ</th><th>สถานะ</th><th>จำนวน</th><th></th></tr></thead><tbody>
- ${l.map(p=>{const s=partState(p),w=Math.min(100,p.stock/(p.min*3)*100);return `<tr><td class="id">${p.code}</td><td>${esc(p.name)}<div class="m">${p.price.toLocaleString('th-TH')} บาท/${p.unit}</div></td><td>${p.for.join(', ')}</td><td style="white-space:nowrap"><b>${p.stock}</b> ${p.unit}<div class="m">Min ${p.min}</div></td><td><div class="prog" style="min-width:90px"><i style="width:${w}%;background:var(--${s.c==='ok'?'ok':s.c==='warn'?'warn':'bad'})"></i></div></td><td>${esc(p.loc)}</td><td>${chip(s.t,s.c)}</td><td><input class="qty" type="number" min="1" value="1" id="q-${p.code}" aria-label="จำนวน ${p.code}"></td><td style="white-space:nowrap"><button class="btn sm" onclick="stock('${p.code}',-1)">เบิก</button> <button class="btn sm" onclick="stock('${p.code}',1)">รับเข้า</button></td></tr>`;}).join('')}
- </tbody></table></div></div>`;
-}
-function stock(code,dir){const p=S.parts.find(x=>x.code===code),q=Math.max(1,parseInt(document.getElementById('q-'+code).value)||1);
- if(dir<0&&q>p.stock){toast(`เบิกไม่ได้ คงเหลือ ${p.stock} ${p.unit}`);return;}
- p.stock+=dir*q;save();render();const s=partState(p);
- toast(`${dir<0?'เบิก':'รับเข้า'} ${p.code} ${q} ${p.unit} คงเหลือ ${p.stock}${s.c!=='ok'?' ('+s.t+')':''}`);}
-
 /* ================= CORRECTIVE MAINTENANCE ================= */
 const urgCol=u=>URG[u][1]==='bad'?'var(--bad)':URG[u][1]==='warn'?'var(--warn)':'var(--idle)';
 function vCM(){
