@@ -8,6 +8,8 @@ const FB=(()=>{
   firebase.initializeApp(FIREBASE_CONFIG);
   const auth=firebase.auth(), db=firebase.firestore();
   if(EMU){auth.useEmulator('http://127.0.0.1:9099');db.useEmulator('127.0.0.1',8080);}
+  /* keep a local copy: pages open from cache, work through short drops in the connection, and re-read only what changed */
+  try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{});}catch(e){}
   const FP=firebase.firestore.FieldPath, FV=firebase.firestore.FieldValue;
   const DOMAIN='pt-job-request.app';
   const emailOf=(code,alias)=>`${code}${alias?'.'+alias:''}@${DOMAIN}`;

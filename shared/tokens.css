@@ -1,0 +1,52 @@
+/* PT Job Request – design tokens: neutral graphite surfaces, Orbray navy accent, Andon status colours */
+:root,:root[data-theme="light"]{
+  --bg:#fafafa; --panel:#ffffff; --panel2:#f4f4f5; --ink:#17191c; --ink2:#4b5058; --muted:#6b7079;
+  --line:rgba(23,25,28,.09); --line2:rgba(23,25,28,.15);
+  --on-accent:#ffffff; --on-accent-veil:rgba(255,255,255,.18); --scrim:rgba(15,16,18,.45); --shadow:rgba(0,0,0,.08);
+  --steel:#17191c; --steel-ink:#ffffff; --steel-muted:#b9bdc4;
+  --brand:#15366f; --brand-2:#1d4a94;
+  --accent:#15366f; --accent-ink:#ffffff; --accent-soft:#eef2f9; --accent-line:#15366f;
+  --ok:#15803d; --ok-soft:#ecf7ef; --bad:#c62828; --bad-soft:#fdeeee; --warn:#a15c00; --warn-soft:#fdf5e6;
+  --idle:#6b7079; --idle-soft:#eceef1; --info:#15366f; --info-soft:#eef2f9;
+  --dot-ok:#22a55a; --dot-bad:#e03131; --dot-warn:#f0a020; --dot-idle:#a3a8b0;
+  --chart-1:#15366f; --chart-2:#b8c4da; --chart-3:#8b95a5;
+  --t1:#17191c; --t2:#a15c00; --t3:#15366f; --t4:#6b7079;
+  --p0:#a3a8b0; --p1:#15366f; --p2:#a15c00; --p3:#6b7079; --p4:#15803d; --p5:#17191c;
+  --r-sm:6px; --r:8px; --r-card:12px; --r-panel:16px;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+html.dark,:root[data-theme="dark"]{
+  --bg:#141415; --panel:#19191b; --panel2:#232325; --ink:#ededed; --ink2:#c2c2c6; --muted:#a1a1a6;
+  --line:rgba(237,237,237,.09); --line2:rgba(237,237,237,.16);
+  --on-accent:#0f1626; --on-accent-veil:rgba(255,255,255,.08); --scrim:rgba(0,0,0,.6); --shadow:rgba(0,0,0,.4);
+  --steel:#0f0f10; --steel-ink:#ededed; --steel-muted:#a1a1a6;
+  --brand:#9db8ea; --brand-2:#b7cbf0;
+  --accent:#9db8ea; --accent-ink:#0f1626; --accent-soft:#1f2636; --accent-line:#9db8ea;
+  --ok:#4cc38a; --ok-soft:#16261d; --bad:#f06a6a; --bad-soft:#2c1a1a; --warn:#e8b04a; --warn-soft:#2b2414;
+  --idle:#a1a1a6; --idle-soft:#262628; --info:#9db8ea; --info-soft:#1f2636;
+  --dot-ok:#4cc38a; --dot-bad:#f06a6a; --dot-warn:#f0b040; --dot-idle:#77777d;
+  --chart-1:#9db8ea; --chart-2:#3a4558; --chart-3:#6b7280;
+  --t1:#ededed; --t2:#e8b04a; --t3:#9db8ea; --t4:#a1a1a6;
+  --p0:#77777d; --p1:#9db8ea; --p2:#e8b04a; --p3:#a1a1a6; --p4:#4cc38a; --p5:#ededed;
+  color-scheme:dark;
+}
+/* pt-workspace follows the OS setting */
+@media (prefers-color-scheme: dark){
+  :root.pt-auto{
+  --bg:#141415; --panel:#19191b; --panel2:#232325; --ink:#ededed; --ink2:#c2c2c6; --muted:#a1a1a6;
+  --line:rgba(237,237,237,.09); --line2:rgba(237,237,237,.16);
+  --on-accent:#0f1626; --on-accent-veil:rgba(255,255,255,.08); --scrim:rgba(0,0,0,.6); --shadow:rgba(0,0,0,.4);
+  --steel:#0f0f10; --steel-ink:#ededed; --steel-muted:#a1a1a6;
+  --brand:#9db8ea; --brand-2:#b7cbf0;
+  --accent:#9db8ea; --accent-ink:#0f1626; --accent-soft:#1f2636; --accent-line:#9db8ea;
+  --ok:#4cc38a; --ok-soft:#16261d; --bad:#f06a6a; --bad-soft:#2c1a1a; --warn:#e8b04a; --warn-soft:#2b2414;
+  --idle:#a1a1a6; --idle-soft:#262628; --info:#9db8ea; --info-soft:#1f2636;
+  --dot-ok:#4cc38a; --dot-bad:#f06a6a; --dot-warn:#f0b040; --dot-idle:#77777d;
+  --chart-1:#9db8ea; --chart-2:#3a4558; --chart-3:#6b7280;
+  --t1:#ededed; --t2:#e8b04a; --t3:#9db8ea; --t4:#a1a1a6;
+  --p0:#77777d; --p1:#9db8ea; --p2:#e8b04a; --p3:#a1a1a6; --p4:#4cc38a; --p5:#ededed;
+  color-scheme:dark;
+  }
+}

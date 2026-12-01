@@ -231,6 +231,7 @@ function renderShell(){
  if(!canView(curView))curView=ME?'home':'new';
  route();}
 function route(){document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
+ if(ME&&!dataReady&&curView!=='new'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';return;}
  $('#main').innerHTML=VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();}
 function go(v){if(!canView(v)){if(!ME){afterLogin=v;showLogin=true;renderShell();return;}v='home';}curView=v;try{history.replaceState(null,'','#'+v);}catch(e){}route();window.scrollTo(0,0);}
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#nav a[data-v]');if(!a)return;e.preventDefault();go(a.dataset.v);});
@@ -692,5 +693,5 @@ FB.auth.onAuthStateChanged(async user=>{if(loggingIn)return;
   if(!u||!u.active||u.uid!==user.uid||(L&&L.locked)){await FB.auth.signOut();return;}
   DB.users=[u];startSession(code);startData();if(!canView(curView))curView=(has('tech')||isSup())?'mine':'home';renderShell();checkNew(true);}
  catch(e){fbErr(e);}});
-function setTheme(d){document.documentElement.classList.toggle('dark',d);const b=document.getElementById('thm');if(b){b.innerHTML=ico(d?'sun':'moon');b.title=d?'เปลี่ยนเป็นโหมดกลางวัน':'เปลี่ยนเป็นโหมดกลางคืน';}try{localStorage.setItem('pt-theme',d?'dark':'light');}catch(e){}}
+function setTheme(d){document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.theme=d?'dark':'light';const b=document.getElementById('thm');if(b){b.innerHTML=ico(d?'sun':'moon');b.title=d?'เปลี่ยนเป็นโหมดกลางวัน':'เปลี่ยนเป็นโหมดกลางคืน';}try{localStorage.setItem('pt-theme',d?'dark':'light');}catch(e){}}
 (function(){let t=null;try{t=localStorage.getItem('pt-theme');}catch(e){}setTheme(t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches));const b=document.getElementById('thm');if(b)b.onclick=()=>setTheme(!document.documentElement.classList.contains('dark'));})();
