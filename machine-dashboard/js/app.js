@@ -1,0 +1,631 @@
+const AMAP=Object.fromEntries(ASSETS.map(a=>[a.id,a]));
+const tpmItems=a=>a&&a.tpm&&TPM[a.tpm]?TPM[a.tpm][1]:[];
+const whoT=w=>w?'ช่าง':'Operator';
+const ZONES={A:'Ferrule Production Area',B:'Optical (Fiber) Production Area',E:'Motor Production Area'};
+const ZSHORT={A:'Ferrule',B:'Optical',E:'Motor'};
+const ZDEPT={A:'01 Ferrule Production',B:'02 Optical Production',E:'04 Motor Production'};
+const CATS=[['01 Breakdown','เครื่องเสีย / หยุดผลิต','เครื่องหยุด หรือผลิตต่อไม่ได้ (นับ Downtime)'],
+            ['02 Abnormality','ยังทำงานได้ แต่ผิดปกติ','ยังผลิตได้ แต่พบสิ่งผิดปกติ'],
+            ['03 Machine Modification','ดัดแปลง / ย้าย / ติดตั้ง','ไม่ได้เสีย แต่ต้องการดัดแปลง ย้าย ติดตั้ง หรือเปลี่ยนโปรแกรม']];
+const CATK=CATS.map(c=>c[0]);
+const CSHORT={'01 Breakdown':'Breakdown','02 Abnormality':'Abnormality','03 Machine Modification':'Modification','':'รอช่างระบุ'};
+const SYMS=[['stop','เครื่องหยุดเอง ค้าง หรือไม่ตอบสนอง'],['alarm','ขึ้น Alarm / ข้อความ Error'],['power','เครื่องไม่ติด มอเตอร์ไม่หมุน หรือไฟไม่เข้า'],
+ ['noise','มีเสียงดัง สั่น หรือร้อนผิดปกติ'],['leak','มีน้ำมัน ลม หรือน้ำรั่ว'],['broken','ชิ้นส่วนหัก หลวม หรือสึก'],
+ ['quality','ชิ้นงานผิดขนาด หรือคุณภาพไม่ได้'],['safety','ระบบความปลอดภัยไม่ทำงาน (ปุ่มฉุกเฉิน ประตู เซนเซอร์)'],['utility','ไฟ ลม หรือน้ำ ไม่เข้าเครื่อง'],['other','อื่น ๆ']];
+const SYM=Object.fromEntries(SYMS);
+const IURG={S:['ด้านความปลอดภัย, กระบวนการผลิต','Super High'],Q:['ด้านคุณภาพ, กำหนดส่งลูกค้า','High'],E:['ปรับปรุงประสิทธิภาพ','Medium'],O:['อื่น ๆ ไม่เร่งด่วน','Low']};
+const MSTEPS={M1:['รับงาน','รอช่างรับงาน'],M2:['ตรวจสอบหาสาเหตุ','กำลังตรวจสอบ'],M3:['ใบเสนอราคา / อนุมัติ','รออนุมัติ'],M4:['สั่งซื้อ / รับอะไหล่','รออะไหล่'],M5:['ซ่อมและปิดงาน','กำลังซ่อม']};
+const MROUTES={fix:['M1','M2','M5'],buy:['M1','M2','M3','M4','M5']};
+const PAL=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#008300','#6250d6','#e34948'];
+const CC={'01 Breakdown':PAL[1],'02 Abnormality':PAL[0],'03 Machine Modification':PAL[2],'':'#9aa6b8'};
+
+/* ================= storage ================= */
+const KEY='machine-repair-v3';
+let DB,storageOK=true;
+const DEF_GRADE_ROLES={G1:['admin','supervisor'],G2:['admin','supervisor'],G3:['admin','supervisor'],G4:['admin','supervisor'],G5:['admin','supervisor'],G6:['tech'],G7:['tech']};
+const DEF_CFG={assignAfter:{S:15,Q:60,E:240,O:480},idleMin:15,maxFail:5,pinLen:'4-6',forceChange:true,gradeRoles:DEF_GRADE_ROLES};
+function load(){
+ let x=null;try{x=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){storageOK=false;}
+ if(!x){x={jobs:[],users:null,cfg:{},loginLog:[]};
+  try{const old=JSON.parse(localStorage.getItem('machine-dashboard-v2')||'null');if(old&&Array.isArray(old.jobs))x.jobs=old.jobs.filter(j=>!j.sim);}catch(e){}}
+ x.cfg={...JSON.parse(JSON.stringify(DEF_CFG)),...(x.cfg||{}),assignAfter:{...DEF_CFG.assignAfter,...((x.cfg||{}).assignAfter||{})}};
+ if(!Array.isArray(x.loginLog))x.loginLog=[];
+ DB=x;ensureUsers();}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){storageOK=false;}}
+
+/* ================= helpers ================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const loc=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+const now=()=>loc(new Date());
+const addH=(t,h)=>{const x=new Date(t);x.setMinutes(x.getMinutes()+Math.round(h*60));return loc(x);};
+const hrs=(a,b)=>(new Date(b)-new Date(a))/3600000;
+const TH_M=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const thD=s=>{if(!s)return '–';const x=new Date(s);return x.getDate()+' '+TH_M[x.getMonth()]+' '+String(x.getFullYear()+543).slice(2);};
+const thDT=s=>s?thD(s)+' '+s.slice(11,16):'–';
+const age=h=>h<1?Math.max(1,Math.round(h*60))+' นาที':h<48?h.toFixed(h<10?1:0)+' ชม.':Math.round(h/24)+' วัน';
+const opt=(arr,sel)=>arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(t)}</option>`).join('');
+function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());const el=document.createElement('div');el.className='toast';el.textContent=t;document.body.appendChild(el);setTimeout(()=>el.remove(),3200);}
+function askDialog(html,ok='ตกลง'){return new Promise(res=>{const d=document.createElement('div');d.className='dlg';d.innerHTML=`<div class="box">${html}<div class="actions"><button class="btn" data-a="0">ยกเลิก</button><button class="btn pri" data-a="1">${esc(ok)}</button></div></div>`;d.onclick=e=>{const a=e.target.dataset.a;if(a!==undefined){d.remove();res(a==='1');}};document.body.appendChild(d);});}
+
+/* ================= สถานะงาน ================= */
+const jRoute=j=>MROUTES[j.route||'fix'];
+const curStep=j=>j.cancelled?null:jRoute(j).find(k=>!j.done[k])||null;
+const isOpen=j=>!!curStep(j);
+const closedAt=j=>j.cancelled?j.cancelAt:(j.done.M5&&j.done.M5.t)||'';
+const pct=j=>{if(!isOpen(j))return 100;const r=jRoute(j);return Math.round(r.filter(k=>j.done[k]).length/r.length*100);};
+const ST_CLS={M1:'',M2:'info',M3:'bad',M4:'warn',M5:'info'};
+function stChip(j){const k=curStep(j);if(j.cancelled)return '<span class="chip">ปิดงาน (ไม่ดำเนินการ)</span>';if(!k)return '<span class="chip ok">✓ ปิดงาน</span>';return `<span class="chip ${ST_CLS[k]}">${k} ${MSTEPS[k][1]}</span>`;}
+function urgChip(j){const u=IURG[j.iurg];if(!u)return '';return `<span class="chip ${j.iurg==='S'?'sh':j.iurg==='Q'?'bad':j.iurg==='E'?'info':''}">${u[1]}</span>`;}
+function catChip(j){return j.cat==='01 Breakdown'?'<span class="chip bad">Breakdown</span>':`<span class="chip">${esc(CSHORT[j.cat||''])}</span>`;}
+/* เลขที่: MR<ปี ค.ศ. 2 หลัก>-<ลำดับ 4 หลัก> เช่น MR26-0123 (รันต่อทั้งปี เริ่ม 0001 ใหม่ทุกปี) */
+const idPre=t=>'MR'+t.slice(2,4);
+function newId(repAt){const pre=idPre(repAt);let mx=0;DB.jobs.forEach(j=>{if(j.id.startsWith(pre+'-'))mx=Math.max(mx,+j.id.slice(pre.length+1)||0);});return pre+'-'+String(mx+1).padStart(4,'0');}
+const assignAt=j=>addH(j.repAt,(DB.cfg.assignAfter[j.iurg]||60)/60);
+const canAssign=j=>curStep(j)==='M1'&&!j.techs.length&&now()>=assignAt(j);
+const pool=()=>DB.jobs.filter(j=>!j.cancelled&&curStep(j)==='M1'&&!j.techs.length).sort((a,b)=>(a.iurg==='S'?0:1)-(b.iurg==='S'?0:1)||a.repAt.localeCompare(b.repAt));
+
+/* ================= ผู้ใช้ / login (จำลอง: รหัสพนักงาน + PIN) ================= */
+const ROLES={admin:'ผู้ดูแลระบบ',supervisor:'หัวหน้างาน',tech:'ช่างซ่อมบำรุง',viewer:'ดูอย่างเดียว'};
+const GRADES=['G1','G2','G3','G4','G5','G6','G7'];
+function gradeRoles(g,team){const r=[...((DB.cfg.gradeRoles||DEF_GRADE_ROLES)[g]||[])];if(team&&!r.includes('tech'))r.push('tech');if(!r.length)r.push(team?'tech':'viewer');return r;}
+/* บัญชีทดลอง (1001, 2001, 3001–3005, 4001) ถูกยกเลิกแล้ว – ลบออกจากข้อมูลเดิมครั้งเดียว */
+const OLD_DEMO=['1001','2001','3001','3002','3003','3004','3005','4001'];
+function hashPin(code,pin){let h1=0xdeadbeef^code.length,h2=0x41c6ce57;const s='mr|'+code+'|'+pin;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677);}
+ h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return (4294967296*(2097151&h2)+(h1>>>0)).toString(36);}
+function weakPin(pin,code){if(DB&&DB.cfg&&DB.cfg.pinLen==='6'){if(!/^\d{6}$/.test(pin))return 'PIN ต้องเป็นตัวเลข 6 หลัก';}else if(!/^\d{4,6}$/.test(pin))return 'PIN ต้องเป็นตัวเลข 4–6 หลัก';if(/^(\d)\1+$/.test(pin))return 'ห้ามใช้เลขซ้ำกันทั้งหมด เช่น 0000';
+ const asc='01234567890',desc='09876543210';if(asc.includes(pin)||desc.includes(pin))return 'ห้ามใช้เลขเรียง เช่น 1234 หรือ 4321';if(pin===code||code.includes(pin))return 'ห้ามใช้รหัสพนักงานเป็น PIN';
+ if(['1212','2580','0852','6969','1122','112233','121212','2468','13579'].includes(pin))return 'PIN นี้เดาง่ายเกินไป';return '';}
+function ensureUsers(){if(!DB.cfg.jobsReset1130){DB.jobs=[];DB.cfg.jobsReset1130=true;try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}}/* ล้างใบแจ้งซ่อมทดลองครั้งเดียว (30 พ.ย. 69) */
+ if(!Array.isArray(DB.users))DB.users=[];if(!DB.cfg.demoPurged){DB.users=DB.users.filter(u=>!u.demo&&!OLD_DEMO.includes(u.code));DB.cfg.demoPurged=true;}}
+const needSetup=()=>!DB.users.some(u=>u.active&&u.roles.includes('admin'));
+let ME=null,lastAct=Date.now();
+const meUser=()=>ME&&DB.users.find(u=>u.code===ME);
+const has=r=>{const u=meUser();return !!u&&u.roles.includes(r);};
+const tName=u=>u?(u.team||u.name):'';
+const TECHS=()=>DB.users.filter(u=>u.active&&u.roles.includes('tech')).map(tName);
+const isTech=()=>has('tech');
+const isSup=()=>has('supervisor')||has('admin');
+const NAV=[
+ {g:'แจ้งซ่อม'},{v:'new',ic:'➕',t:'แจ้งซ่อมเครื่องจักร',pub:true},
+ {g:'ช่างซ่อมบำรุง'},{v:'mine',ic:'🙋',t:'งานของฉัน',roles:['tech','supervisor','admin'],badge:true},
+ {g:'ติดตามงาน'},{v:'home',ic:'📊',t:'ภาพรวม'},{v:'list',ic:'📋',t:'รายการงาน'},{v:'tpm',ic:'🧰',t:'ทบทวน TPM'},
+ {g:'ข้อมูล'},{v:'data',ic:'💾',t:'นำเข้า / นำออก',roles:['supervisor','admin']},{v:'users',ic:'👥',t:'จัดการผู้ใช้',roles:['admin']},{v:'settings',ic:'🛠️',t:'ตั้งค่า',roles:['admin']}];
+const canView=v=>{const n=NAV.find(x=>x.v===v);if(!n)return false;if(n.pub)return true;if(!ME)return false;return !n.roles||n.roles.some(has);};
+function logLogin(code,ok,why){DB.loginLog.unshift({at:new Date().toISOString(),code,ok,why:why||''});DB.loginLog=DB.loginLog.slice(0,300);}
+function startSession(code){ME=code;lastAct=Date.now();try{sessionStorage.setItem('mr-session',code);}catch(e){}}
+function logout(msg){ME=null;try{sessionStorage.removeItem('mr-session');}catch(e){}$('#modal').hidden=true;curJob=null;curView='new';renderShell();if(msg)toast(msg);}
+['mousemove','keydown','click','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now();},{passive:true}));
+setInterval(()=>{if(ME&&Date.now()-lastAct>(DB.cfg.idleMin||30)*60000)logout(`ออกจากระบบอัตโนมัติ (ไม่ได้ใช้งาน ${DB.cfg.idleMin} นาที)`);},15000);
+
+/* ----- login screen ----- */
+let lgStage='code',lgCode='',lgPin='',lgMsg='',lgNew='',showLogin=false,afterLogin=null;
+function setupView(){return `<div class="login"><div class="lbox">
+  <img src="assets/logo.png" alt="Orbray" class="llogo"><div class="lname">ตั้งค่าครั้งแรก</div><div class="lsub">ยังไม่มีผู้ดูแลระบบ สร้างบัญชีผู้ดูแลระบบคนแรกก่อน<br>แล้วเพิ่มผู้ใช้คนอื่นที่หน้า "จัดการผู้ใช้"</div>
+  <div style="display:grid;gap:10px;text-align:left"><label>รหัสพนักงาน<input id="suCode" inputmode="numeric" autocomplete="off"></label><label>ชื่อที่แสดง<input id="suName" autocomplete="off"></label>
+  <label>PIN (ตัวเลข ${DB.cfg.pinLen==='6'?'6':'4–6'} หลัก)<input id="suPin" type="password" inputmode="numeric"></label><label>ยืนยัน PIN<input id="suPin2" type="password" inputmode="numeric"></label></div>
+  ${lgMsg?`<div class="lerr">${lgMsg}</div>`:''}<button type="button" class="btn pri wide" id="suGo" style="margin-top:14px">สร้างบัญชีผู้ดูแลระบบ</button>
+  <button type="button" class="ldemo-t" id="lgHome" style="margin-top:14px">← กลับไปหน้าแจ้งซ่อม</button></div></div>`;}
+function bindSetup(){$('#lgHome').onclick=()=>{showLogin=false;lgMsg='';curView='new';renderShell();};$('#suCode').focus();
+ $('#suGo').onclick=()=>{const code=$('#suCode').value.trim(),name=$('#suName').value.trim(),p=$('#suPin').value,p2=$('#suPin2').value;const fail=m=>{lgMsg=m;renderShell();};
+  if(!/^\d{3,10}$/.test(code))return fail('รหัสพนักงานต้องเป็นตัวเลข');if(!name)return fail('กรอกชื่อที่แสดง');const w=weakPin(p,code);if(w)return fail(w);if(p!==p2)return fail('PIN ไม่ตรงกัน');
+  DB.users=DB.users.filter(u=>u.code!==code);DB.users.push({code,name,roles:['admin'],grade:'',position:'',pin:hashPin(code,p),active:true,mustChange:false,fails:0,locked:false,created:new Date().toISOString(),lastLogin:''});
+  logLogin(code,true,'สร้างผู้ดูแลระบบคนแรก');lgMsg='';afterLogin='users';finishLogin(DB.users.find(u=>u.code===code));};}
+function loginView(){
+ const u=DB.users.find(x=>x.code===lgCode);
+ const dots=n=>`<div class="pdots">${Array.from({length:6},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>`;
+ const kp=`<div class="kpad">${[1,2,3,4,5,6,7,8,9,'C',0,'⌫'].map(k=>`<button type="button" data-k="${k}">${k}</button>`).join('')}</div>`;
+ let body='';
+ if(lgStage==='code')body=`<input id="lgCode" inputmode="numeric" autocomplete="off" placeholder="รหัสพนักงาน" value="${esc(lgCode)}" class="bigin"><button type="button" class="btn pri wide" id="lgNext">ถัดไป</button>`;
+ if(lgStage==='pin')body=`<p class="lhi">สวัสดี <b>${esc(u?u.name:'')}</b> · <a href="#" id="lgBack">ไม่ใช่ฉัน</a></p>${dots(lgPin.length)}${kp}<button type="button" class="btn pri wide" id="lgGo">เข้าสู่ระบบ</button>`;
+ if(lgStage==='new'||lgStage==='confirm')body=`<p class="lhi">${lgStage==='new'?'ตั้ง PIN ใหม่':'ยืนยัน PIN ใหม่อีกครั้ง'}</p>${dots(lgPin.length)}${kp}<button type="button" class="btn pri wide" id="lgGo">${lgStage==='new'?'ถัดไป':'ยืนยัน'}</button>`;
+ return `<div class="login"><div class="lbox">
+  <img src="assets/logo.png" alt="Orbray" class="llogo">
+  <div class="lname">PT Job Request<br>Machine Repair</div>
+  <div class="lsub">สำหรับทีมซ่อมบำรุง หัวหน้างาน และผู้ดูแลระบบ</div>
+  ${body}${lgMsg?`<div class="lerr">${lgMsg}</div>`:''}
+  <button type="button" class="ldemo-t" id="lgHome" style="margin-top:14px">← กลับไปหน้าแจ้งซ่อม</button>
+ </div></div>`;}
+function bindLogin(){
+ const set=()=>renderShell();
+ $('#lgHome').onclick=()=>{showLogin=false;lgStage='code';lgPin='';lgMsg='';curView='new';set();};
+ if($('#lgCode')){$('#lgCode').focus();$('#lgCode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('#lgNext').click();}};
+  $('#lgNext').onclick=()=>{lgCode=$('#lgCode').value.trim();const u=DB.users.find(x=>x.code===lgCode);
+   if(!u){lgMsg='ไม่พบรหัสพนักงานนี้';logLogin(lgCode,false,'ไม่พบรหัส');save();return set();}
+   if(!u.active){lgMsg='บัญชีนี้ถูกปิดใช้งาน ติดต่อผู้ดูแลระบบ';return set();}
+   if(u.locked){lgMsg='บัญชีถูกล็อกเพราะกรอก PIN ผิดหลายครั้ง ติดต่อผู้ดูแลระบบเพื่อปลดล็อก';return set();}
+   lgMsg='';lgPin='';lgStage='pin';set();};}
+ if($('#lgBack'))$('#lgBack').onclick=e=>{e.preventDefault();lgStage='code';lgPin='';lgMsg='';set();};
+ const press=k=>{if(k==='C')lgPin='';else if(k==='⌫')lgPin=lgPin.slice(0,-1);else if(lgPin.length<6)lgPin+=k;lgMsg='';
+  document.querySelectorAll('.pdots i').forEach((d,i)=>d.classList.toggle('on',i<lgPin.length));const n=document.querySelector('.lerr');if(n)n.remove();};
+ document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>press(String(b.dataset.k)));
+ document.onkeydown=e=>{if(ME||lgStage==='code'||!showLogin)return;if(/^\d$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('⌫');else if(e.key==='Enter'&&$('#lgGo')){e.preventDefault();$('#lgGo').click();}};
+ if($('#lgGo'))$('#lgGo').onclick=()=>{const u=DB.users.find(x=>x.code===lgCode);if(!u)return;const mf=DB.cfg.maxFail||5;
+  if(lgStage==='pin'){
+   if(lgPin.length<4){lgMsg='กรอก PIN อย่างน้อย 4 หลัก';return set();}
+   if(hashPin(u.code,lgPin)!==u.pin){u.fails=(u.fails||0)+1;logLogin(u.code,false,'PIN ผิด');
+    if(u.fails>=mf){u.locked=true;lgStage='code';lgMsg=`กรอก PIN ผิด ${mf} ครั้ง บัญชีถูกล็อกแล้ว ติดต่อผู้ดูแลระบบ`;logLogin(u.code,false,'บัญชีถูกล็อก');}
+    else lgMsg=`PIN ไม่ถูกต้อง (เหลืออีก ${mf-u.fails} ครั้งก่อนบัญชีถูกล็อก)`;lgPin='';save();return set();}
+   u.fails=0;if(u.mustChange&&DB.cfg.forceChange!==false){lgStage='new';lgPin='';lgMsg='';save();return set();}
+   return finishLogin(u);}
+  if(lgStage==='new'){const w=weakPin(lgPin,u.code);if(w){lgMsg=w;lgPin='';return set();}lgNew=lgPin;lgPin='';lgStage='confirm';lgMsg='';return set();}
+  if(lgStage==='confirm'){if(lgPin!==lgNew){lgMsg='PIN ไม่ตรงกัน กรุณาตั้งใหม่';lgPin='';lgStage='new';return set();}
+   u.pin=hashPin(u.code,lgPin);u.mustChange=false;logLogin(u.code,true,'ตั้ง PIN ใหม่');finishLogin(u);}};}
+function finishLogin(u){u.lastLogin=new Date().toISOString();logLogin(u.code,true,'เข้าสู่ระบบ');save();startSession(u.code);lgStage='code';lgCode='';lgPin='';lgMsg='';showLogin=false;
+ curView=afterLogin&&canView(afterLogin)?afterLogin:((has('tech')||isSup())?'mine':'home');afterLogin=null;renderShell();toast(`ยินดีต้อนรับ ${u.name}`);
+ try{if('Notification' in window&&Notification.permission==='default'&&(has('tech')||isSup()))Notification.requestPermission();}catch(e){}checkNew(true);}
+function pinDialog(){const u=meUser();const d=document.createElement('div');d.className='dlg';
+ d.innerHTML=`<div class="box"><h3 style="margin:0 0 8px">เปลี่ยน PIN</h3><div style="display:grid;gap:8px"><label>PIN ปัจจุบัน<input type="password" inputmode="numeric" id="p0"></label><label>PIN ใหม่ (4–6 หลัก)<input type="password" inputmode="numeric" id="p1"></label><label>ยืนยัน PIN ใหม่<input type="password" inputmode="numeric" id="p2"></label></div><div id="pm"></div><div class="actions"><button class="btn" data-a="0">ยกเลิก</button><button class="btn pri" data-a="1">บันทึก PIN</button></div></div>`;
+ document.body.appendChild(d);d.querySelector('#p0').focus();
+ d.onclick=e=>{const a=e.target.dataset.a;if(a==='0')d.remove();if(a==='1'){const p0=d.querySelector('#p0').value,p1=d.querySelector('#p1').value,p2=d.querySelector('#p2').value;const msg=t=>d.querySelector('#pm').innerHTML=`<div class="note bad mt">${t}</div>`;
+  if(hashPin(u.code,p0)!==u.pin)return msg('PIN ปัจจุบันไม่ถูกต้อง');const w=weakPin(p1,u.code);if(w)return msg(w);if(p1!==p2)return msg('PIN ใหม่ไม่ตรงกัน');
+  u.pin=hashPin(u.code,p1);u.demo=false;logLogin(u.code,true,'เปลี่ยน PIN');save();d.remove();toast('เปลี่ยน PIN แล้ว');}};}
+
+/* ================= shell / router ================= */
+let curView='new';
+const VIEWS={new:vNew,mine:vMine,home:vHome,list:vList,tpm:vTpm,data:vData,users:vUsers,settings:vSettings};
+const AFTER={new:bindNew,mine:bindMine,home:bindHome,list:bindList,tpm:bindTpm,data:bindData,users:bindUsers,settings:bindSettings};
+function renderShell(){
+ const app=document.querySelector('.app'),top=document.querySelector('.top');
+ if(showLogin&&!ME){app.hidden=true;top.hidden=true;$('#loginBox').hidden=false;if(needSetup()){$('#loginBox').innerHTML=setupView();bindSetup();}else{$('#loginBox').innerHTML=loginView();bindLogin();}return;}
+ top.hidden=false;$('#loginBox').hidden=true;$('#loginBox').innerHTML='';document.onkeydown=null;app.hidden=false;
+ const u=meUser();
+ $('#nav').innerHTML=NAV.map(n=>{if(n.g)return `<div class="grp">${n.g}</div>`;const lock=!ME&&!n.pub;if(ME&&!canView(n.v))return '';
+  return `<a href="#${n.v}" data-v="${n.v}" class="${lock?'lock':''}"><span class="ic">${n.ic}</span>${n.t}${n.badge?'<span class="badge" id="poolBadge" hidden>0</span>':''}</a>`;}).join('')+(ME?'':'<button type="button" class="btn pri nlogin" id="navLogin">เข้าสู่ระบบ (ทีมซ่อมบำรุง)</button>');
+ document.querySelectorAll('#nav .grp').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('grp')){if(n.tagName==='A')any=true;n=n.nextElementSibling;}g.hidden=!any;});
+ if($('#navLogin'))$('#navLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
+ $('#who').innerHTML=u?`<button class="bell" id="bell" title="การแจ้งเตือน">🔔<span id="bellN" hidden></span></button>
+  <span class="uchip"><b>${esc(u.name)}</b><small>${u.code} · ${u.roles.map(r=>ROLES[r]).join(', ')}</small></span>
+  <button class="btn sm" id="myPin">เปลี่ยน PIN</button><button class="btn sm" id="lgOut">ออกจากระบบ</button>`
+  :`<button class="btn sm" id="topLogin">เข้าสู่ระบบ</button>`;
+ if(u){$('#lgOut').onclick=()=>logout('ออกจากระบบแล้ว');$('#myPin').onclick=pinDialog;$('#bell').onclick=e=>{e.stopPropagation();toggleNotif();};}
+ else $('#topLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
+ if(!canView(curView))curView=ME?'home':'new';
+ route();}
+function route(){document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
+ $('#main').innerHTML=VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();}
+function go(v){if(!canView(v)){if(!ME){afterLogin=v;showLogin=true;renderShell();return;}v='home';}curView=v;try{history.replaceState(null,'','#'+v);}catch(e){}route();window.scrollTo(0,0);}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#nav a[data-v]');if(!a)return;e.preventDefault();go(a.dataset.v);});
+
+/* ================= tooltip ================= */
+const tip=$('#gTip');tip.className='tip';
+document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.closest('[data-tip]');if(!t){tip.hidden=true;return;}
+ tip.textContent=t.getAttribute('data-tip');tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+14,y=e.clientY+14;if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+h>innerHeight-8)y=e.clientY-h-14;tip.style.left=x+'px';tip.style.top=y+'px';});
+
+/* ================= หน้า: แจ้งซ่อม (สาธารณะ) ================= */
+let lastDone=null;
+function vNew(){
+ if(lastDone){const j=DB.jobs.find(x=>x.id===lastDone);if(j){const a=AMAP[j.m]||{};
+  return `<div class="card done-card"><div class="ok-ic">✓</div><h1 style="margin:0">บันทึกใบแจ้งซ่อมแล้ว</h1><p class="m" style="margin:4px 0 6px">เลขที่ใบแจ้งซ่อม</p>
+   <div class="bigno" id="dNo">${esc(j.id)}</div><div><button class="btn sm" id="dCopy" type="button">คัดลอกเลขที่</button></div>
+   <div class="info"><div><small>เครื่อง</small>${esc(j.m)} ${esc(a.name||'')}</div><div><small>พื้นที่ / แผนก</small>${esc(ZSHORT[j.z]||'')} · ${esc(j.dept)}</div><div><small>ผู้แจ้ง</small>${esc(j.reqName)}</div><div><small>วันเวลาที่แจ้ง</small>${thDT(j.repAt)}</div><div class="wide"><small>สภาพและอาการ</small>${esc(j.reqNeed)}</div></div>
+   <p class="m" style="margin:0 0 16px">เขียนเลขนี้ลงบนใบแจ้งซ่อมกระดาษ เพื่อใช้อ้างอิงและติดตามงาน · ระบบแจ้งเตือนช่างทุกคนแล้ว</p>
+   <button class="btn pri" id="dNew" type="button">แจ้งซ่อมใบใหม่</button></div>`;}}
+ return `<h1>แจ้งซ่อมเครื่องจักร</h1><p class="sub">กรอกจากใบแจ้งซ่อม · ไม่ต้องเข้าสู่ระบบ · บันทึกแล้วระบบจะรันเลขที่และแจ้งเตือนช่างทุกคน</p>
+ <form class="card" id="frm" novalidate style="max-width:980px">
+  <div class="sec" style="margin-top:0"><h4><span class="sn">1</span>ข้อมูลผู้แจ้ง (จากใบแจ้งซ่อม)</h4><div class="g2">
+   <label><span>ชื่อผู้แจ้ง <b class="req">*</b></span><input type="text" name="reqName" autocomplete="off"><em class="ferr"></em></label>
+   <label><span>วันเวลาที่แจ้ง <b class="req">*</b></span><input type="datetime-local" name="repAt" value="${now()}"><em class="ferr"></em></label></div></div>
+  <div class="sec"><h4><span class="sn">2</span>เครื่องจักร</h4><div class="g2">
+   <label class="full"><span>รหัส / ชื่อเครื่อง <b class="req">*</b></span><input type="search" name="machine" list="mlist" placeholder="พิมพ์รหัสหรือชื่อเครื่อง เช่น AVP-001" autocomplete="off"><em class="ferr"></em></label>
+   <label>พื้นที่ (กรอกอัตโนมัติ)<input type="text" name="zoneTxt" readonly tabindex="-1" class="auto" placeholder="เลือกเครื่องก่อน"></label>
+   <label>แผนก (กรอกอัตโนมัติ)<input type="text" name="dept" readonly tabindex="-1" class="auto" placeholder="เลือกเครื่องก่อน"></label></div>
+   <datalist id="mlist">${ASSETS.map(a=>`<option value="${esc(a.id)}">${esc(a.name)} · ${esc(ZSHORT[a.z])}</option>`).join('')}</datalist>
+   <div class="note mt" id="minfo">ยังไม่ได้เลือกเครื่อง</div></div>
+  <div class="sec"><h4><span class="sn">3</span>สภาพและอาการ</h4>
+   <label><span>รายละเอียดสภาพเครื่องและอาการที่พบ <b class="req">*</b></span><textarea name="reqNeed" placeholder="เขียนตามที่ผู้แจ้งระบุในใบแจ้งซ่อม เช่น เครื่องหยุด ขึ้น Alarm ที่หน้าจอ มีเสียงดังที่ Spindle"></textarea><em class="ferr"></em></label></div>
+  <div class="sec"><h4><span class="sn">4</span>ความเร่งด่วนเบื้องต้น (ผู้แจ้งประเมิน)</h4>
+   <div class="choice" id="urgChoice">${Object.entries(IURG).map(([k,[t,l]])=>`<label><input type="radio" name="iurg" value="${k}"><span>${esc(t)}<small>Job Level เริ่มต้น ${esc(l)}</small></span></label>`).join('')}</div><em class="ferr" data-for="iurg"></em>
+   <p class="m" style="margin:8px 0 0">ช่างจะระบุประเภทสภาพเครื่องและประเมินซ้ำตอนตรวจสอบ</p></div>
+  <div class="actions"><button type="button" class="btn" id="frmReset">ล้างฟอร์ม</button><button type="button" class="btn pri" id="frmGo">บันทึกใบแจ้งซ่อม</button></div>
+ </form>`;}
+function bindNew(){
+ if($('#dNew')){$('#dNew').onclick=()=>{lastDone=null;route();setTimeout(()=>{const f=$('#frm');if(f)f.reqName.focus();},0);};
+  $('#dCopy').onclick=()=>{const t=$('#dNo').textContent,ok=()=>toast('คัดลอก '+t+' แล้ว');try{navigator.clipboard.writeText(t).then(ok,()=>{});}catch(e){}};return;}
+ const frm=$('#frm');frm.onsubmit=e=>e.preventDefault();
+ const mFrom=()=>{const v=frm.machine.value.trim().toUpperCase();return AMAP[v]||ASSETS.find(a=>a.id.toUpperCase()===v.split(' ')[0])||null;};
+ const sync=()=>{const a=mFrom();$('#minfo').innerHTML=a?`<b>${esc(a.id)}</b> ${esc(a.name)} · รุ่น ${esc(a.model||'–')}`:(frm.machine.value?'<span style="color:var(--bad)">ไม่พบรหัสเครื่องนี้ในทะเบียน</span>':'ยังไม่ได้เลือกเครื่อง');
+  frm.zoneTxt.value=a?ZONES[a.z]||'':'';frm.dept.value=a?ZDEPT[a.z]||'':'';};
+ frm.addEventListener('input',e=>{sync();const l=e.target.closest('label');if(l){const er=l.querySelector('.ferr');if(er)er.textContent='';}e.target.classList.remove('err');if(e.target.name==='iurg'){frm.querySelector('[data-for=iurg]').textContent='';$('#urgChoice').classList.remove('err');}});
+ $('#frmReset').onclick=()=>{route();};
+ $('#frmGo').onclick=()=>{let ok=true;const er=(n,m)=>{ok=false;const el=frm.querySelector(`[name=${n}]`);if(n==='iurg'){frm.querySelector('[data-for=iurg]').textContent=m;$('#urgChoice').classList.add('err');return;}el.classList.add('err');el.closest('label').querySelector('.ferr').textContent=m;};
+  const a=mFrom(),iurg=(frm.querySelector('[name=iurg]:checked')||{}).value,nw=now();
+  if(!frm.reqName.value.trim())er('reqName','กรุณากรอกชื่อผู้แจ้ง');
+  if(!frm.repAt.value)er('repAt','กรุณาระบุวันเวลา');else if(frm.repAt.value>addH(nw,.1))er('repAt','วันเวลาที่แจ้งต้องไม่เป็นอนาคต');
+  if(!a)er('machine',frm.machine.value?'ไม่พบรหัสเครื่องนี้ในทะเบียน':'กรุณาเลือกเครื่อง');
+  if(!frm.reqNeed.value.trim())er('reqNeed','กรุณากรอกสภาพและอาการ');
+  if(!iurg)er('iurg','กรุณาเลือกความเร่งด่วน');
+  if(!ok){const f=frm.querySelector('.err');if(f)f.scrollIntoView({behavior:'smooth',block:'center'});return;}
+  const t=frm.reqNeed.value.trim();
+  const j={id:newId(frm.repAt.value),m:a.id,z:a.z,dept:ZDEPT[a.z]||'',reqName:frm.reqName.value.trim(),repAt:frm.repAt.value,downAt:'',cat:'',syms:[],reqNeed:t,need:t,
+   iurg,recAt:nw,recBy:ME||'',techs:[],route:'fix',done:{},log:[{t:nw,x:'บันทึกใบแจ้งซ่อม'+(ME?' [บันทึกโดย '+(meUser()||{}).name+']':'')}],rcause:'',fix:''};
+  DB.jobs.push(j);save();lastDone=j.id;route();window.scrollTo(0,0);updateBell();};
+ sync();}
+
+/* ================= หน้า: งานของฉัน ================= */
+function poolCard(j,mode){const a=AMAP[j.m]||{},nw=now(),over=canAssign(j);
+ return `<div class="pi ${j.iurg==='S'?'urg':''} ${over?'over':''}"><div><div class="row"><b class="mono">${esc(j.id)}</b>${urgChip(j)}${over?'<span class="chip warn">เกินเวลา · หัวหน้ามอบหมายได้</span>':''}</div>
+  <div>${esc(j.m)} ${esc(a.name||'')} <span class="m">· ${esc(ZSHORT[j.z]||'')}</span></div><div class="m">${esc(j.reqNeed||'')} · แจ้งเมื่อ ${age(hrs(j.repAt,nw))}ที่แล้ว</div></div>
+  <div class="row">${mode==='tech'?`<button class="btn pri sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}<button class="btn sm" data-open="${esc(j.id)}">${mode==='sup'&&over?'มอบหมาย':'ดู'}</button></div></div>`;}
+function jobTable(L,empty){if(!L.length)return `<p class="empty">${empty}</p>`;const nw=now();
+ return `<div class="tw"><table><thead><tr><th>เลขที่</th><th>เครื่อง</th><th>อาการ</th><th>ทีมช่าง</th><th>ขั้นตอน</th><th class="num">อายุงาน</th></tr></thead><tbody>${L.map(j=>{const a=AMAP[j.m]||{},k=curStep(j);
+  return `<tr class="click" data-open="${esc(j.id)}"><td class="id mono">${esc(j.id)}<div class="m">${thDT(j.repAt)}</div></td><td>${esc(j.m)}<div class="m">${esc(a.name||'')} · ${esc(ZSHORT[j.z]||'')}</div></td><td><div class="clamp">${esc(j.need||j.reqNeed||'')}</div>${catChip(j)}</td><td>${j.techs.length?esc(j.techs.join(', ')):'<span class="m">ยังไม่มีช่างรับ</span>'}</td><td>${stChip(j)}<div class="pw" style="margin-top:4px"><div class="prog"><i style="width:${pct(j)}%"></i></div></div></td><td class="num">${age(hrs(j.repAt,k?nw:closedAt(j)||nw))}</td></tr>`;}).join('')}</tbody></table></div>`;}
+function vMine(){const u=meUser(),P=pool(),parts=[];
+ if(has('tech')){const mine=DB.jobs.filter(j=>isOpen(j)&&j.techs.includes(tName(u))).sort((a,b)=>a.repAt.localeCompare(b.repAt));
+  parts.push(`<div class="card"><div class="chd"><div><h3>งานแจ้งซ่อมรอช่างรับ (${P.length})</h3><p class="m">ถ้าว่างกดรับได้เลย รับคนเดียวเริ่มงานได้ทันที แล้วค่อยเพิ่มสมาชิกเข้าทีม · ตอนนี้คุณมีงานที่ทำอยู่ ${mine.length} งาน</p></div></div>
+   ${P.length?`<div class="pool">${P.map(j=>poolCard(j,'tech')).join('')}</div>`:'<p class="empty">ไม่มีงานรอรับ</p>'}</div>`);
+  parts.push(`<div class="card mt"><h3>งานที่ฉันอยู่ในทีม (${mine.length})</h3>${jobTable(mine,'ยังไม่มีงานที่กำลังทำ')}</div>`);
+  const done=DB.jobs.filter(j=>!isOpen(j)&&j.techs.includes(tName(u))).sort((a,b)=>closedAt(b).localeCompare(closedAt(a))).slice(0,10);
+  parts.push(`<div class="card mt"><h3>ปิดงานล่าสุดของฉัน</h3>${jobTable(done,'ยังไม่มีงานที่ปิด')}</div>`);}
+ if(isSup()){const over=P.filter(canAssign),uns=DB.jobs.filter(j=>j.tpmChk&&j.tpmChk.rel==='unsure');
+  parts.push(`<div class="card ${parts.length?'mt':''}"><h3>หัวหน้างาน: งานเกินเวลาที่ยังไม่มีช่างรับ (${over.length})</h3>${over.length?`<div class="pool">${over.map(j=>poolCard(j,'sup')).join('')}</div>`:'<p class="empty">ไม่มีงานเกินเวลา</p>'}
+   ${P.length>over.length?`<p class="m">งานรอช่างสมัครใจรับ (ยังไม่ถึงเวลามอบหมาย) ${P.length-over.length} งาน</p>`:''}</div>`);
+  parts.push(`<div class="card mt"><h3>รอหัวหน้าทบทวน TPM (${uns.length})</h3>${jobTable(uns,'ไม่มีงานรอทบทวน')}</div>`);}
+ return `<h1>งานของฉัน</h1><p class="sub">${esc(u.name)} · ${u.roles.map(r=>ROLES[r]).join(', ')}</p>${parts.join('')}`;}
+function bindMine(){}
+
+/* ================= หน้า: ภาพรวม ================= */
+let HF={p:'month',z:'',c:''};
+function inPeriod(t){if(!t)return false;const d=new Date(),y=d.getFullYear(),m=d.getMonth();if(HF.p==='all')return true;if(HF.p==='year')return t.startsWith(String(y));if(HF.p==='month')return t.startsWith(y+'-'+pad(m+1));return new Date(t)>=new Date(y,m-2,1);}
+const pLabel=()=>({month:'เดือนนี้',m3:'3 เดือนล่าสุด',year:'ปีนี้',all:'ทั้งหมด'})[HF.p];
+const segP=()=>`<span class="seg">${[['month','เดือนนี้'],['m3','3 เดือน'],['year','ปีนี้'],['all','ทั้งหมด']].map(([k,t])=>`<button type="button" data-p="${k}" class="${HF.p===k?'on':''}">${t}</button>`).join('')}</span>`;
+function hbars(rows,max,empty){if(!rows.length||rows.every(r=>!r.v))return `<p class="empty">${empty||'ไม่มีข้อมูลในช่วงที่เลือก'}</p>`;const M=Math.max(1,max||Math.max(...rows.map(r=>r.v)));
+ return rows.map(r=>`<div class="hbar" data-tip="${esc(r.tip||'')}" ${r.go?`data-golist='${JSON.stringify(r.go)}'`:''}><span class="cl">${esc(r.l)}</span><div class="bar">${(r.segs||[{v:r.v,c:r.c||PAL[0]}]).filter(s=>s.v>0).map(s=>`<i style="width:${s.v/M*100}%;background:${s.c}"></i>`).join('')}</div><b>${r.v}</b></div>`).join('');}
+function monthChart(ins,outs){const W=640,H=230,l=30,r=6,t=12,b=26,n=ins.length,M0=Math.max(1,...ins,...outs);const step=M0<=4?1:M0<=10?2:M0<=25?5:M0<=50?10:20,M=Math.ceil(M0/step)*step;
+ const cw=(W-l-r)/n,bw=Math.min(16,(cw-8)/2),Y=v=>H-b-(H-t-b)*v/M;let g='';
+ for(let v=0;v<=M;v+=step)g+=`<line class="gl" x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${l-5}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+ for(let i=0;i<n;i++){const cx=l+cw*i+cw/2,y=new Date().getFullYear();g+=`<g class="g" data-tip="${TH_M[i]} ${y+543}\nงานเข้า ${ins[i]} งาน\nปิดงาน ${outs[i]} งาน"><rect class="hit" x="${l+cw*i}" y="${t}" width="${cw}" height="${H-t-b}"/>
+  <rect x="${cx-bw-1}" y="${Y(ins[i])}" width="${bw}" height="${H-b-Y(ins[i])}" rx="2" fill="${PAL[0]}"/><rect x="${cx+1}" y="${Y(outs[i])}" width="${bw}" height="${H-b-Y(outs[i])}" rx="2" fill="${PAL[2]}"/>
+  <text x="${cx}" y="${H-8}" text-anchor="middle">${TH_M[i]}</text></g>`;}
+ return `<div class="legend"><span><b style="background:${PAL[0]}"></b>งานเข้า</span><span><b style="background:${PAL[2]}"></b>ปิดงาน</span></div><svg class="mchart" viewBox="0 0 ${W} ${H}">${g}</svg>`;}
+function vHome(){
+ const nw=now(),base=DB.jobs.filter(j=>(!HF.z||j.z===HF.z)&&(!HF.c||j.cat===HF.c));
+ const open=base.filter(isOpen),inP=base.filter(j=>inPeriod(j.repAt)),clP=base.filter(j=>!isOpen(j)&&inPeriod(closedAt(j)));
+ const bdOpen=open.filter(j=>j.cat==='01 Breakdown'),wait=open.filter(j=>curStep(j)==='M1'),waitOver=wait.filter(canAssign),parts=open.filter(j=>['M3','M4'].includes(curStep(j)));
+ const bdCl=clP.filter(j=>j.cat==='01 Breakdown'&&!j.cancelled&&j.done.M5),mttr=bdCl.length?bdCl.reduce((a,j)=>a+hrs(j.downAt||j.repAt,j.done.M5.t),0)/bdCl.length:null;
+ const T=(v,l,s,c,go,al)=>`<button class="kt ${al&&v>0?'al':''} ${v===0||v==='–'?'zero':''}" style="--c:${c}" ${go?`data-golist='${JSON.stringify(go)}'`:''}><span class="kl">${l}</span><span class="kv">${v}</span><span class="ks">${s}</span></button>`;
+ const stRows=Object.keys(MSTEPS).map(k=>{const n=open.filter(j=>curStep(j)===k).length;return {l:k+' '+MSTEPS[k][1],v:n,c:PAL[0],tip:`${k} ${MSTEPS[k][0]}: ${n} งาน`,go:{st:k}};});
+ const TE=TECHS(),tRows=TE.map(t=>{const o=open.filter(j=>j.techs.includes(t)).length,c=clP.filter(j=>j.techs.includes(t)).length;return {l:t,v:o,c:PAL[6],tip:`${t}\nงานที่ยังเปิด ${o} งาน\nปิดงาน (${pLabel()}) ${c} งาน`,go:{q:t}};});
+ const Y=new Date().getFullYear(),mN=new Date().getMonth()+1,mc=[...Array(mN).keys()];
+ const ins=mc.map(m=>base.filter(j=>j.repAt.startsWith(Y+'-'+pad(m+1))).length),outs=mc.map(m=>base.filter(j=>!isOpen(j)&&closedAt(j).startsWith(Y+'-'+pad(m+1))).length);
+ const zRows=Object.keys(ZONES).filter(z=>!HF.z||z===HF.z).map(z=>{const js=inP.filter(j=>j.z===z),segs=[...CATK,''].map(c=>({v:js.filter(j=>(j.cat||'')===c).length,c:CC[c],n:c}));return {l:ZSHORT[z],v:js.length,segs,tip:`${ZONES[z]} · ${pLabel()}\n`+segs.map(s=>`${CSHORT[s.n]} ${s.v}`).join('\n'),go:{z}};});
+ const cnt={};inP.forEach(j=>cnt[j.m]=(cnt[j.m]||0)+1);
+ const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
+ const aging=open.slice().sort((a,b)=>a.repAt.localeCompare(b.repAt)).slice(0,8);
+ const tj=clP.filter(j=>j.tpmChk),rel=tj.filter(j=>['item','new'].includes(j.tpmChk.rel)).length,uns=base.filter(j=>j.tpmChk&&j.tpmChk.rel==='unsure').length;
+ return `<h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร · ข้อมูล ณ ${thDT(nw)}</p>
+ ${storageOK?'':'<div class="note bad">เบราว์เซอร์นี้เก็บข้อมูลไม่ได้ – ข้อมูลจะหายเมื่อปิดหน้า</div>'}
+ <div class="card hfil"><b style="font-size:13.5px">ช่วงเวลา</b>${segP()}<select id="hZ"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),HF.z)}</select><select id="hC"><option value="">ทุกหมวดงาน</option>${opt(CATK.map(c=>[c,c]),HF.c)}</select></div>
+ <div class="kgrid mt"><div class="kgrp"><h4>สถานะตอนนี้</h4><div class="krow">
+   ${T(open.length,'งานที่ยังเปิด','ทุกขั้นตอน','#2a78d6',{st:'open'})}${T(bdOpen.length,'Breakdown ยังไม่ปิด','เครื่องหยุด / ผลิตไม่ได้','#d03b3b',{st:'bd'},1)}
+   ${T(wait.length,'รอช่างรับงาน',`เกินเวลา ${waitOver.length} งาน`,'#eda100',{st:'M1'},waitOver.length)}${T(parts.length,'รออนุมัติ / อะไหล่','ขั้น M3–M4','#6250d6',{st:'parts'})}</div></div>
+  <div class="kgrp"><h4>${pLabel()}</h4><div class="krow">
+   ${T(inP.length,'งานเข้า',`Breakdown ${inP.filter(j=>j.cat==='01 Breakdown').length} งาน`,'#2a78d6',{st:''})}${T(clP.length,'ปิดงาน',inP.length?`เทียบงานเข้า ${Math.round(clP.length/inP.length*100)}%`:'','#1baf7a',{st:'closed'})}
+   ${T(mttr==null?'–':mttr.toFixed(1),'MTTR Breakdown (ชม.)',`${bdCl.length} งาน`,'#eb6834')}</div></div></div>
+ <div class="cols2 mt">
+  <div class="card"><div class="chd"><div><h3>งานที่ยังเปิด แยกตามขั้นตอน</h3><p class="m">ณ ตอนนี้ · คลิกแถบเพื่อดูรายการ</p></div></div>${hbars(stRows,0,'ไม่มีงานค้าง')}</div>
+  <div class="card"><div class="chd"><div><h3>ภาระงานช่าง</h3><p class="m">งานที่ยังเปิดของแต่ละคน (นับทุกคนในทีม) · ยังไม่มีช่างรับ ${wait.length} งาน</p></div></div>${hbars(tRows,0,'ไม่มีงานค้าง')}</div>
+  <div class="card"><div class="chd"><div><h3>งานเข้า และปิดงาน รายเดือน ปี ${Y+543}</h3><p class="m">ทั้งปี · ใช้ดูว่าปิดงานทันงานที่เข้ามาหรือไม่</p></div></div>${monthChart(ins,outs)}</div>
+  <div class="card"><div class="chd"><div><h3>งานเข้า แยกพื้นที่และหมวดงาน</h3><p class="m">${pLabel()}</p></div></div><div class="legend">${[...CATK,''].map(c=>`<span><b style="background:${CC[c]}"></b>${CSHORT[c]}</span>`).join('')}</div>${hbars(zRows)}</div>
+  <div class="card"><div class="chd"><div><h3>10 เครื่องที่แจ้งซ่อมบ่อยที่สุด</h3><p class="m">${pLabel()} · เป้าหมายแรกของการทำ PM / แก้ปัญหาเสียซ้ำ</p></div></div>${hbars(top)}</div>
+  <div class="card"><div class="chd"><div><h3>งานที่ค้างนานที่สุด</h3><p class="m">งานที่ยังเปิด เรียงจากแจ้งก่อน</p></div></div>
+   ${aging.length?`<div class="tw"><table><tbody>${aging.map(j=>`<tr class="click" data-open="${esc(j.id)}"><td class="id mono">${esc(j.id)}</td><td>${esc(j.m)}<div class="m">${esc((AMAP[j.m]||{}).name||'')}</div></td><td>${stChip(j)}</td><td class="num ${hrs(j.repAt,nw)>72?'age-bad':''}">${age(hrs(j.repAt,nw))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">ไม่มีงานค้าง</p>'}</div>
+ </div>
+ <div class="card mt"><div class="row between"><div><h3 style="margin:0">TPM จากสาเหตุการซ่อม · ${pLabel()}</h3><p class="m" style="margin:2px 0 0">ปิดงานที่ตอบเรื่อง TPM ${tj.length} งาน · เกี่ยวข้องกับ TPM ${rel} งาน · รอหัวหน้าทบทวน ${uns} งาน</p></div><button class="btn sm" id="toTpm">ดูรายละเอียด</button></div></div>`;}
+function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onclick=()=>{HF.p=b.dataset.p;route();});
+ $('#hZ').onchange=e=>{HF.z=e.target.value;route();};$('#hC').onchange=e=>{HF.c=e.target.value;route();};$('#toTpm').onclick=()=>go('tpm');
+ document.querySelectorAll('[data-golist]').forEach(el=>el.onclick=()=>{const g=JSON.parse(el.dataset.golist);LF={q:g.q||'',st:g.st===undefined?'open':g.st,z:g.z||HF.z,c:HF.c};go('list');});}
+
+/* ================= หน้า: รายการงาน ================= */
+let LF={q:'',st:'open',z:'',c:''},page=0;const PAGE=50;
+function filtered(){const q=LF.q.trim().toLowerCase();return DB.jobs.filter(j=>{const k=curStep(j);
+ if(LF.st==='open'&&!k)return false;if(LF.st==='closed'&&k)return false;if(LF.st==='bd'&&!(k&&j.cat==='01 Breakdown'))return false;if(LF.st==='parts'&&!['M3','M4'].includes(k))return false;
+ if(/^M\d$/.test(LF.st)&&k!==LF.st)return false;if(LF.z&&j.z!==LF.z)return false;if(LF.c&&j.cat!==LF.c)return false;
+ if(q){const a=AMAP[j.m]||{};if(![j.id,j.m,a.name,j.need,j.reqNeed,j.reqName,...j.techs].join(' ').toLowerCase().includes(q))return false;}return true;}).sort((a,b)=>b.repAt.localeCompare(a.repAt));}
+function vList(){const L=filtered(),P=L.slice(page*PAGE,page*PAGE+PAGE),pages=Math.max(1,Math.ceil(L.length/PAGE));
+ return `<h1>รายการงาน</h1><p class="sub">${L.length} งาน · คลิกแถวเพื่อเปิดรายละเอียดและอัปเดตขั้นตอน</p>
+ <div class="filters"><label class="q">ค้นหา<input type="search" id="lQ" value="${esc(LF.q)}" placeholder="เลขที่ เครื่อง อาการ ผู้แจ้ง ช่าง"></label>
+  <label>สถานะ<select id="lSt">${opt([['open','ยังไม่ปิด'],['','ทั้งหมด'],['bd','Breakdown ที่ยังไม่ปิด'],['parts','รออนุมัติ / รออะไหล่'],...Object.keys(MSTEPS).map(k=>[k,k+' '+MSTEPS[k][1]]),['closed','ปิดงานแล้ว']],LF.st)}</select></label>
+  <label>พื้นที่<select id="lZ"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),LF.z)}</select></label>
+  <label>หมวดงาน<select id="lC"><option value="">ทุกหมวด</option>${opt(CATK.map(c=>[c,c]),LF.c)}</select></label></div>
+ <div class="card" style="padding:4px 6px">${jobTable(P,'ไม่พบงาน')}</div>
+ ${pages>1?`<div class="pager">หน้า ${page+1}/${pages} <button class="btn sm" id="pgP" ${page?'':'disabled'}>‹</button><button class="btn sm" id="pgN" ${page<pages-1?'':'disabled'}>›</button></div>`:''}`;}
+function bindList(){const re=()=>{page=0;const p=$('#lQ').selectionStart;route();const q=$('#lQ');q.focus();try{q.setSelectionRange(p,p);}catch(e){}};
+ $('#lQ').oninput=e=>{LF.q=e.target.value;re();};[['lSt','st'],['lZ','z'],['lC','c']].forEach(([id,k])=>$('#'+id).onchange=e=>{LF[k]=e.target.value;page=0;route();});
+ if($('#pgP'))$('#pgP').onclick=()=>{page--;route();};if($('#pgN'))$('#pgN').onclick=()=>{page++;route();};}
+
+/* ================= หน้า: ทบทวน TPM ================= */
+let TF='year';
+function vTpm(){const p0=HF.p;HF.p=TF;const clP=DB.jobs.filter(j=>!isOpen(j)&&inPeriod(closedAt(j))),pl=pLabel();HF.p=p0;
+ const tj=clP.filter(j=>j.tpmChk),rel=tj.filter(j=>['item','new'].includes(j.tpmChk.rel)).sort((a,b)=>closedAt(b).localeCompare(closedAt(a))),uns=DB.jobs.filter(j=>j.tpmChk&&j.tpmChk.rel==='unsure');
+ const bySheet={};rel.forEach(j=>{const k=(j.tpmChk.sheet||'(ยังไม่มีใบ)')+' · '+j.tpmChk.part;bySheet[k]=(bySheet[k]||0)+1;});
+ const rep=Object.entries(bySheet).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([l,v])=>({l,v,c:PAL[3],tip:`${l}: ${v} ครั้ง`}));
+ return `<h1>ทบทวน TPM</h1><p class="sub">สาเหตุการซ่อมที่ป้องกันได้ด้วยการตรวจ TPM · ใช้ทบทวนจุดตรวจและรอบตรวจในใบ WI-TPM</p>
+ <div class="card hfil"><b style="font-size:13.5px">ช่วงเวลา (วันปิดงาน)</b><span class="seg">${[['month','เดือนนี้'],['m3','3 เดือน'],['year','ปีนี้'],['all','ทั้งหมด']].map(([k,t])=>`<button type="button" data-tp="${k}" class="${TF===k?'on':''}">${t}</button>`).join('')}</span>
+  <span class="m">${pl} · ตอบเรื่อง TPM ${tj.length} งาน · เกี่ยวข้อง ${rel.length} งาน${tj.length?` (${Math.round(rel.length/tj.length*100)}%)`:''}</span></div>
+ ${uns.length?`<div class="card mt" style="border-left:4px solid var(--warn)"><h3>รอหัวหน้าทบทวน (${uns.length})</h3><p class="m" style="margin-top:-8px">ช่างไม่แน่ใจว่าสาเหตุเกี่ยวกับ TPM หรือไม่ · หัวหน้าเปิดงานแล้วตอบในกล่อง "ทบทวน TPM"</p>${jobTable(uns,'')}</div>`:''}
+ <div class="cols2 mt"><div class="card"><h3>จุดตรวจที่เกี่ยวกับสาเหตุซ่อมบ่อย</h3>${hbars(rep,0,'ยังไม่มีข้อมูล')}</div>
+  <div class="card"><h3>สรุป</h3><div class="info"><div><small>เกี่ยว – มีจุดตรวจอยู่แล้ว</small><b>${rel.filter(j=>j.tpmChk.rel==='item').length}</b> งาน · ควรทบทวนรอบตรวจ</div><div><small>เกี่ยว – ยังไม่มีจุดตรวจ</small><b>${rel.filter(j=>j.tpmChk.rel==='new').length}</b> งาน · ควรเพิ่มจุดตรวจ</div><div><small>ไม่เกี่ยวกับ TPM</small><b>${tj.filter(j=>j.tpmChk.rel==='no').length}</b> งาน</div></div></div></div>
+ <div class="card mt"><h3>รายการข้อเสนอ</h3>${rel.length?`<div class="tw"><table><thead><tr><th>เลขที่</th><th>เครื่อง</th><th>ใบตรวจ</th><th>จุดตรวจ</th><th>ข้อเสนอ</th><th>ผู้ตรวจ</th></tr></thead><tbody>${rel.map(j=>{const tp=j.tpmChk;return `<tr class="click" data-open="${esc(j.id)}"><td class="id mono">${esc(j.id)}<div class="m">${thD(closedAt(j))}</div></td><td>${esc(j.m)}<div class="m">${esc((AMAP[j.m]||{}).name||'')}</div></td><td>${esc(tp.sheet||'ยังไม่มีใบ')}</td><td>${esc(tp.part)}${tp.chk?`<div class="m">${esc(tp.chk)}</div>`:''}</td><td>${tp.rel==='item'?`<span class="chip warn">ทบทวนรอบตรวจ</span><div class="m">ปัจจุบันทุก ${tp.cur} วัน</div>`:`<span class="chip info">เพิ่มจุดตรวจ</span><div class="m">เสนอทุก ${tp.freq} วัน</div>`}</td><td>${whoT(tp.who)}</td></tr>`;}).join('')}</tbody></table></div>`:'<p class="empty">ยังไม่มีงานที่สาเหตุเกี่ยวข้องกับ TPM ในช่วงที่เลือก</p>'}</div>`;}
+function bindTpm(){document.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{TF=b.dataset.tp;route();});}
+
+/* ================= รายละเอียดงาน (modal) ================= */
+let curJob=null;
+document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('[data-open]');if(r&&!e.target.closest('[data-claim]')){openJob(r.dataset.open);}});
+function openJob(id){if(!ME){afterLogin=curView;showLogin=true;renderShell();return;}curJob=id;renderJob();$('#modal').hidden=false;}
+function closeJob(){$('#modal').hidden=true;curJob=null;}
+$('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeJob();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeJob();});
+const tpmText=tp=>tp.rel==='no'?'ไม่เกี่ยวข้องกับ TPM':tp.rel==='unsure'?'ไม่แน่ใจ – รอหัวหน้าทบทวน':tp.rel==='item'?`เกี่ยวข้อง – มีจุดตรวจอยู่แล้ว: ${tp.part} – ${tp.chk} (${whoT(tp.who)} ทุก ${tp.cur} วัน) ควรทบทวนรอบตรวจ`:`เกี่ยวข้อง – เสนอเพิ่มจุดตรวจใหม่: ${tp.part} ทุก ${tp.freq} วัน (${whoT(tp.who)})`;
+function renderJob(){const j=DB.jobs.find(x=>x.id===curJob);if(!j){closeJob();return;}const a=AMAP[j.m]||{},k=curStep(j),r=jRoute(j),keepY=$('#modal').scrollTop;
+ const steps=MROUTES.buy.map((s,i)=>{const inR=r.includes(s),d=j.done[s];const passed=!inR&&j.done.M5;return `<li class="${d?'d':s===k?'c':''} ${inR?'':'off'} ${passed?'skipd':''}" style="${inR?'':'opacity:.55'}"><span>${i+1}</span><em>${MSTEPS[s][0]}${d?`<small class="sdt">${thDT(d.t)}</small>`:inR?'':'<small class="sdt" style="color:var(--muted)">ไม่ต้องทำ</small>'}</em></li>`;}).join('');
+ $('#mbox').innerHTML=`<button class="x" data-x aria-label="ปิด">×</button>
+ <h2 class="mono">${esc(j.id)}</h2>
+ <div class="row">${stChip(j)} ${urgChip(j)} ${j.cat?catChip(j):''} <span class="m">${esc(j.m)} ${esc(a.name||'')} · ${esc(ZONES[j.z]||'')}</span></div>
+ <div class="info mt"><div><small>ผู้แจ้ง / แผนก</small>${esc(j.reqName)} · ${esc(j.dept)}</div><div><small>วันเวลาที่แจ้ง</small>${thDT(j.repAt)}</div><div><small>หมวดงาน</small>${esc(j.cat||'รอช่างระบุตอนตรวจสอบ')}</div><div><small>รุ่นเครื่อง</small>${esc(a.model||'–')}</div>
+  <div><small>ทีมช่าง</small>${j.techs.length?esc(j.techs[0])+' (หลัก)'+(j.techs.length>1?', '+esc(j.techs.slice(1).join(', ')):''):'ยังไม่มีช่างรับ'}</div><div><small>ใบตรวจ TPM</small>${esc(a.tpm||'ยังไม่มี')}</div>
+  <div class="wide"><small>สภาพและอาการ</small>${j.reqNeed?`<div>ผู้แจ้ง: ${esc(j.reqNeed)}</div>`:''}${j.need&&j.need!==j.reqNeed?`<div>ช่าง: ${esc(j.need)}</div>`:''}${j.syms&&j.syms.length?`<div class="m">${j.syms.map(s=>esc(SYM[s]||s)).join(' · ')}</div>`:''}</div></div>
+ <div class="sec" style="border-color:var(--accent-line)"><h4>ขั้นตอนงาน</h4><ol class="steps">${steps}</ol></div>
+ ${k&&k!=='M1'?teamSec(j):''}
+ ${k?actionSec(j,k):closedSec(j)}
+ <div class="sec"><h4>ประวัติ</h4><ol class="log">${j.log.slice().sort((x,y)=>x.t.localeCompare(y.t)).map(l=>`<li>${thDT(l.t)} – ${esc(l.x)}</li>`).join('')}</ol></div>`;
+ $('#mbox').querySelector('[data-x]').onclick=closeJob;
+ bindJob(j,k);$('#modal').scrollTop=keepY;}
+const techSel=(n,sel=[])=>[...Array(n).keys()].map(i=>`<label><span>ช่างคนที่ ${i+1}${i?' (ถ้ามี)':' <b class="req">*</b>'}</span><select name="tech"><option value="">– เลือกช่าง –</option>${TECHS().map(t=>`<option ${sel[i]===t?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`).join('');
+function teamSec(j){const u=meUser(),inT=j.techs.includes(tName(u)),canAdd=inT||isSup(),rest=TECHS().filter(t=>!j.techs.includes(t));
+ return `<div class="sec"><h4>ทีมช่าง (${j.techs.length} คน)</h4><div class="row between"><div class="team">${j.techs.map((t,i)=>`<span class="chip ${i?'':'lead'}">${esc(t)}${i?'':' · หลัก'}</span>`).join('')}</div>
+  <div class="row">${isTech()&&!inT?`<button class="btn sm pri" data-join>ร่วมงานนี้</button>`:''}${inT&&j.techs[0]!==tName(u)?`<button class="btn sm bad" data-quit>ออกจากทีม</button>`:''}
+  ${canAdd&&rest.length?`<select id="addM" style="width:auto"><option value="">– เพิ่มสมาชิก –</option>${rest.map(t=>`<option>${esc(t)}</option>`).join('')}</select><button class="btn sm" data-addm>เพิ่ม</button>`:''}</div></div></div>`;}
+function canEdit(j){const u=meUser();return isSup()||(isTech()&&j.techs.includes(tName(u)));}
+function actionSec(j,k){const u=meUser();
+ if(k==='M1'){return `<div class="sec"><h4>ขั้นปัจจุบัน: M1 รอช่างกดรับงาน</h4><p class="m" style="margin:0 0 8px">ช่างที่ว่างกดรับได้เลย รับคนเดียวก็เริ่มงานได้ทันที แล้วค่อยเพิ่มสมาชิกเข้าทีมทีหลัง</p>
+  ${isTech()?`<div class="actions" style="margin-top:0"><button class="btn pri" data-claim="${esc(j.id)}">รับงานนี้</button></div>`:'<div class="note">ปุ่ม <b>รับงานนี้</b> จะขึ้นเฉพาะตอนช่าง login ด้วยรหัสของตัวเอง ช่างกดรับได้ที่หน้านี้ ที่หน้า "งานของฉัน" หรือที่กระดิ่ง 🔔</div>'}
+  ${isSup()?(canAssign(j)?`<form id="act" novalidate class="mt" style="border-top:1px dashed var(--line);padding-top:10px"><div class="note warn">ยังไม่มีช่างรับงานตามเวลา – หัวหน้างานมอบหมายได้</div><div class="g2 mt">${techSel(2)}</div><div class="ferr" id="actErr"></div><div class="actions"><button class="btn pri" type="button" data-act>มอบหมาย</button></div></form>`
+   :`<p class="m mt">ถ้าถึง ${thDT(assignAt(j))} ยังไม่มีช่างรับ หัวหน้างานจะมอบหมายได้ (รอ ${DB.cfg.assignAfter[j.iurg]||60} นาที ตามความเร่งด่วน)</p>`):''}</div>`;}
+ if(!canEdit(j))return `<div class="sec"><h4>ขั้นปัจจุบัน: ${k} ${MSTEPS[k][0]}</h4><div class="note">🔒 อัปเดตได้เฉพาะช่างในทีมของงานนี้และหัวหน้างาน${isTech()?' · กด "ร่วมงานนี้" ด้านบนเพื่อเข้าทีม':''}</div></div>`;
+ const by=`<label><span>ผู้ดำเนินการ <b class="req">*</b></span><select name="by">${opt(TECHS().map(t=>[t,t]),j.techs.includes(tName(u))?tName(u):j.techs[0])}</select></label>`;
+ const tm=`<label><span>วันเวลาที่เสร็จขั้นนี้ <b class="req">*</b></span><input type="datetime-local" name="t" value="${now()}"></label>`;
+ let body='',btn='บันทึก';
+ const cls=`<label><span>สภาพเครื่อง (ช่างระบุ) <b class="req">*</b></span></label><div class="choice">${CATS.map(([v,t,s])=>`<label><input type="radio" name="cat" value="${v}" ${j.cat===v?'checked':''}><span>${esc(t)}<small>${esc(v)}</small></span></label>`).join('')}</div>
+  <label class="mt">อาการที่พบ (เลือกได้หลายข้อ)</label><div class="checks">${SYMS.map(([s,t])=>`<label><input type="checkbox" name="syms" value="${s}" ${(j.syms||[]).includes(s)?'checked':''}> ${esc(t)}</label>`).join('')}</div>
+  <label class="mt"><span>รายละเอียดอาการ (แก้ไขเพิ่มเติมได้) <b class="req">*</b></span><textarea name="need">${esc(j.need)}</textarea></label>`;
+ if(k==='M2'){body=`${cls}<label class="mt"><span>ผลการตรวจสอบ <b class="req">*</b></span></label><div class="choice"><label><input type="radio" name="route" value="fix" ${j.route!=='buy'?'checked':''}><span>แก้ไขได้ทันที<small>ไม่ต้องซื้ออะไหล่ ไปขั้นซ่อมและปิดงาน</small></span></label><label><input type="radio" name="route" value="buy" ${j.route==='buy'?'checked':''}><span>ต้องซื้ออะไหล่ / มีค่าใช้จ่าย<small>ไปขั้นใบเสนอราคาและอนุมัติ</small></span></label></div>
+  <label class="mt">บันทึกการตรวจสอบ<textarea name="note"></textarea></label><div class="g2 mt">${by}${tm}</div>`;btn='บันทึกผลตรวจสอบ';}
+ if(k==='M3'){body=`<label><span>ผลการพิจารณาของผู้แจ้ง <b class="req">*</b></span></label><div class="choice"><label><input type="radio" name="dec" value="ok" checked><span>อนุมัติ<small>ไปขั้นสั่งซื้อ</small></span></label><label><input type="radio" name="dec" value="no"><span>ไม่อนุมัติ<small>ปิดงานโดยไม่ดำเนินการ</small></span></label></div><label class="mt">หมายเหตุ / เหตุผล<textarea name="note"></textarea></label><div class="g2 mt">${by}${tm}</div>`;}
+ if(k==='M4'){body=`<label>หมายเหตุ (เลข PR / ผู้ขาย)<input type="text" name="note"></label><div class="g2 mt">${by}${tm}</div>`;btn='ได้รับอะไหล่แล้ว';}
+ if(k==='M5'){body=`<label><span>สาเหตุที่พบ <b class="req">*</b></span><textarea name="rcause"></textarea></label><label class="mt"><span>วิธีแก้ไข <b class="req">*</b></span><textarea name="fix"></textarea></label><div class="mt">${tpmForm(j,true)}</div><div class="g2 mt">${by}${tm}</div>`;btn='ซ่อมเสร็จ ปิดงาน';}
+ return `<form class="sec" id="act" novalidate><h4>ขั้นปัจจุบัน: ${k} ${MSTEPS[k][0]}</h4>${body}<div class="ferr mt" id="actErr"></div><div class="actions"><button class="btn pri" type="button" data-act>${btn}</button></div></form>`;}
+function closedSec(j){const tp=j.tpmChk;
+ return `<div class="sec" style="border-left:4px solid var(--ok)"><h4>${j.cancelled?'ปิดงานโดยไม่ดำเนินการ':'ปิดงานแล้ว'} · ${thDT(closedAt(j))} · ใช้เวลารวม ${age(hrs(j.repAt,closedAt(j)))}</h4>
+  ${j.rcause?`<div><span class="m">สาเหตุที่พบ:</span> ${esc(j.rcause)}</div>`:''}${j.fix?`<div><span class="m">การแก้ไข:</span> ${esc(j.fix)}</div>`:''}${tp?`<div><span class="m">TPM:</span> ${esc(tpmText(tp))}${tp.reviewBy?` <span class="m">(ทบทวนโดย ${esc(tp.reviewBy)})</span>`:''}</div>`:''}</div>
+  ${tp&&tp.rel==='unsure'&&isSup()?`<form class="sec" id="tpmRev" novalidate><h4>ทบทวน TPM (หัวหน้างาน)</h4>${tpmForm(j,false)}<div class="ferr mt" id="revErr"></div><div class="actions"><button class="btn pri" type="button" data-rev>บันทึกผลทบทวน</button></div></form>`:''}`;}
+
+/* ---- TPM ---- */
+const TSTEM=['เสียง','สั่น','รั่ว','ร้อน','สึก','หลวม','แตก','ขาด','หัก','สกปรก','ฝุ่น','สนิม','ชำรุด','บิ่น','ร้าว','อุดตัน','ตัน','ซึม','คลอน','ไหม้','ขีดข่วน','ขีดขวน','บุบ','งอ','คด','ตึง','หย่อน','ลื่น','ไม่ทำงาน','ไม่หมุน','ไม่ติด','ค้าง','ช็อต','แรงดัน','ระดับ','น้ำมัน','จาระบี','ลม','น้ำ','ไฟ','สาย','ลูกปืน','สายพาน','ซีล','โซ่','เฟือง','กรอง','ใบมีด','หัวจับ'];
+function tpmSuggest(items,text){const T=String(text||'').toLowerCase();if(!T.trim())return [];
+ return items.map((it,i)=>{let sc=0;const part=String(it[1]).toLowerCase();part.split(/[^a-z0-9ก-๙]+/).filter(w=>w.length>=3).forEach(w=>{if(T.includes(w))sc+=3;});
+  TSTEM.forEach(st=>{if(T.includes(st)&&(String(it[2]).includes(st)||part.includes(st)))sc+=1;});return {i,sc};}).filter(x=>x.sc>0).sort((a,b)=>b.sc-a.sc).slice(0,3);}
+function tpmForm(j,withUnsure){const a=AMAP[j.m]||{},items=tpmItems(a);
+ return `<div class="tpmbox"><b>ตรวจสอบความเกี่ยวข้องกับ TPM</b><div class="m">${items.length?`ใบตรวจของเครื่องนี้: <b>${esc(a.tpm)}</b> (${items.length} จุดตรวจ)`:'เครื่องนี้ยังไม่มีใบตรวจ WI-TPM ในระบบ'}</div>
+  ${items.length?`<div id="tpmSug" class="sug"></div><details><summary>เปิดดูจุดตรวจทั้งหมดในใบ ${esc(a.tpm)}</summary><div class="tw" style="max-height:260px;margin-top:6px"><table><thead><tr><th>อุปกรณ์</th><th>สิ่งที่ตรวจ</th><th>ผู้ตรวจ</th><th class="num">รอบ (วัน)</th><th></th></tr></thead><tbody>${items.map((it,i)=>`<tr><td>${esc(it[1])}</td><td>${esc(it[2])}</td><td>${whoT(it[0])}</td><td class="num">${it[3]}</td><td><button type="button" class="btn sm" data-pick="${i}">เลือก</button></td></tr>`).join('')}</tbody></table></div></details>`:''}
+  <label><span>สาเหตุนี้ป้องกันได้ด้วยการตรวจ TPM หรือไม่ <b class="req">*</b></span></label><div class="choice">
+   <label><input type="radio" name="tpmRel" value="item" ${items.length?'':'disabled'}><span>เกี่ยว – มีจุดตรวจนี้อยู่แล้ว<small>ตรวจไม่ถี่พอ หรือตรวจแล้วไม่พบ</small></span></label>
+   <label><input type="radio" name="tpmRel" value="new"><span>เกี่ยว – ยังไม่มีจุดตรวจนี้<small>ควรเพิ่มจุดตรวจใหม่${items.length?'ในใบ TPM':' / ทำใบ TPM ให้เครื่องนี้'}</small></span></label>
+   <label><input type="radio" name="tpmRel" value="no"><span>ไม่เกี่ยวกับ TPM<small>เช่น อุบัติเหตุ ใช้งานผิดวิธี อะไหล่หมดอายุตามรอบ</small></span></label>
+   ${withUnsure?`<label><input type="radio" name="tpmRel" value="unsure"><span>ไม่แน่ใจ – ให้หัวหน้าทบทวน<small>ปิดงานได้เลย งานจะไปอยู่ในรายการรอทบทวน TPM</small></span></label>`:''}</div>
+  <div data-tp="item" hidden><label><span>จุดตรวจที่เกี่ยวข้อง <b class="req">*</b></span><select name="tpmItem"><option value="">– เลือกจุดตรวจ –</option>${items.map((it,i)=>`<option value="${i}">${esc(it[1])} – ${esc(it[2])} · ${whoT(it[0])} ทุก ${it[3]} วัน</option>`).join('')}</select></label></div>
+  <div data-tp="new" hidden class="g2"><label class="full"><span>จุดตรวจที่ควรเพิ่ม (อุปกรณ์ / สิ่งที่ต้องตรวจ) <b class="req">*</b></span><input type="text" name="tpmNew" placeholder="เช่น สายพาน Spindle – ตรวจรอยแตกและความตึง"></label>
+   <label><span>รอบตรวจที่เสนอ (ทุกกี่วัน) <b class="req">*</b></span><input type="text" inputmode="numeric" name="tpmFreqN" placeholder="เช่น 30"></label>
+   <label>ผู้ตรวจ<select name="tpmWho"><option value="1">ช่าง</option><option value="0">Operator</option></select></label></div></div>`;}
+function readTpm(fd,j){const rel=fd.get('tpmRel'),num=v=>{const n=parseInt(String(v||'').trim(),10);return n>0?n:0;};if(!rel)return {err:'กรุณาเลือกว่าสาเหตุเกี่ยวข้องกับ TPM หรือไม่'};const items=tpmItems(AMAP[j.m]);
+ if(rel==='item'){const i=fd.get('tpmItem');if(i===''||i==null)return {err:'กรุณาเลือกจุดตรวจที่เกี่ยวข้อง'};const it=items[+i];return {tp:{rel,sheet:AMAP[j.m].tpm,part:it[1],chk:it[2],who:it[0],cur:it[3]}};}
+ if(rel==='new'){const nm=(fd.get('tpmNew')||'').trim(),fq=num(fd.get('tpmFreqN'));if(!nm)return {err:'กรุณาระบุจุดตรวจที่ควรเพิ่ม'};if(!fq)return {err:'กรุณาระบุรอบตรวจเป็นจำนวนวัน'};return {tp:{rel,sheet:(AMAP[j.m]||{}).tpm||'',part:nm,chk:'',who:+fd.get('tpmWho'),cur:0,freq:fq}};}
+ return {tp:{rel}};}
+function wireTpm(j,form){const box=form&&form.querySelector('.tpmbox');if(!box)return;
+ const showSub=v=>box.querySelectorAll('[data-tp]').forEach(d=>d.hidden=d.dataset.tp!==v);box.querySelectorAll('[name=tpmRel]').forEach(r=>r.onchange=()=>showSub(r.value));
+ const pick=i=>{const r=box.querySelector('[name=tpmRel][value=item]');r.checked=true;showSub('item');box.querySelector('[name=tpmItem]').value=String(i);const d=box.querySelector('details');if(d)d.open=false;};
+ box.onclick=e=>{const b=e.target.closest('[data-pick]');if(b)pick(+b.dataset.pick);};
+ const items=tpmItems(AMAP[j.m]),sug=box.querySelector('#tpmSug');
+ const upd=()=>{if(!sug)return;const txt=[form.rcause?form.rcause.value:j.rcause,form.fix?form.fix.value:j.fix,j.need,j.reqNeed].join(' '),S2=tpmSuggest(items,txt);
+  sug.innerHTML=S2.length?`<div class="m">จุดตรวจในใบนี้ที่อาจเกี่ยวกับสาเหตุ (เดาจากคำที่พิมพ์ ต้องให้ช่างยืนยัน):</div>${S2.map(x=>{const it=items[x.i];return `<button type="button" class="sugi" data-pick="${x.i}"><b>${esc(it[1])}</b> – ${esc(it[2])} <span class="m">· ${whoT(it[0])} ทุก ${it[3]} วัน</span></button>`;}).join('')}`
+   :`<div class="m">${txt.trim()?'ไม่พบจุดตรวจที่ใกล้เคียงกับคำที่พิมพ์ ลองเปิดดูรายการทั้งหมดด้านล่าง':'พิมพ์สาเหตุที่พบก่อน ระบบจะช่วยหาจุดตรวจที่อาจเกี่ยวข้อง'}</div>`;};
+ ['rcause','fix'].forEach(n=>form[n]&&form[n].addEventListener('input',upd));upd();}
+
+function bindJob(j,k){const mb=$('#mbox');
+ const f=mb.querySelector('#act');if(f){f.onsubmit=e=>e.preventDefault();f.querySelector('[data-act]').onclick=()=>doAct(j,k,f);wireTpm(j,f);}
+ const rv=mb.querySelector('#tpmRev');if(rv){rv.onsubmit=e=>e.preventDefault();wireTpm(j,rv);rv.querySelector('[data-rev]').onclick=()=>{const rt=readTpm(new FormData(rv),j);if(rt.err){$('#revErr').textContent=rt.err;return;}
+  j.tpmChk={...rt.tp,reviewBy:meUser().name};j.log.push({t:now(),x:'ทบทวน TPM: '+tpmText(rt.tp)+' [บันทึกโดย '+meUser().name+']'});save();renderJob();refreshView();};}
+ if(mb.querySelector('[data-join]'))mb.querySelector('[data-join]').onclick=()=>teamEdit(j,'','join');
+ if(mb.querySelector('[data-quit]'))mb.querySelector('[data-quit]').onclick=()=>teamEdit(j,'','quit');
+ if(mb.querySelector('[data-addm]'))mb.querySelector('[data-addm]').onclick=()=>{const v=$('#addM').value;if(!v)return toast('เลือกช่างที่จะเพิ่มก่อน');teamEdit(j,v,'add');};}
+function doAct(j,k,f){const u=meUser();if(!u)return;const fd=new FormData(f),t=fd.get('t')||now(),err=f.querySelector('#actErr'),L0=j.log.length;err.textContent='';
+ if(t<j.repAt){err.textContent='เวลาต้องไม่ก่อนเวลาที่แจ้งซ่อม';return;}
+ const prev=jRoute(j).filter(s=>j.done[s]).map(s=>j.done[s].t).sort().pop();if(prev&&t<prev){err.textContent='เวลาต้องไม่ก่อนขั้นตอนที่แล้ว ('+thDT(prev)+')';return;}
+ if(k==='M1'){if(!canAssign(j)){err.textContent='ยังไม่ถึงเวลามอบหมาย ให้ช่างสมัครใจรับก่อน';return;}const v=fd.getAll('tech').filter(Boolean);if(!v.length){err.textContent='เลือกช่างอย่างน้อย 1 คน';return;}if(new Set(v).size!==v.length){err.textContent='เลือกช่างคนเดียวกันซ้ำ';return;}
+  j.techs=v;j.done.M1={t,by:v[0]};j.log.push({t,x:'ไม่มีช่างรับงานตามเวลา หัวหน้างานมอบหมาย '+v.join(', ')});}
+ if(k==='M2'){if(!fd.get('cat')){err.textContent='กรุณาเลือกสภาพเครื่อง';return;}if(!(fd.get('need')||'').trim()){err.textContent='กรุณากรอกรายละเอียดอาการ';return;}
+  j.cat=fd.get('cat');j.syms=fd.getAll('syms');j.need=fd.get('need').trim();j.route=fd.get('route')||'fix';j.done.M2={t,by:fd.get('by')};j.log.push({t,x:'ตรวจสอบแล้ว: '+CSHORT[j.cat]+' · '+(j.route==='buy'?'ต้องซื้ออะไหล่':'แก้ไขได้ทันที')+(fd.get('note')?' – '+fd.get('note'):'')});}
+ if(k==='M3'){if(fd.get('dec')==='no'){if(!(fd.get('note')||'').trim()){err.textContent='กรุณาระบุเหตุผลที่ไม่อนุมัติ';return;}j.cancelled=true;j.cancelAt=t;j.fix='ไม่ดำเนินการ: '+fd.get('note');j.log.push({t,x:'ผู้แจ้งไม่อนุมัติ ปิดงาน – '+fd.get('note')});}
+  else{j.done.M3={t,by:fd.get('by')};j.log.push({t,x:'ผู้แจ้งอนุมัติค่าใช้จ่าย'+(fd.get('note')?' – '+fd.get('note'):'')});}}
+ if(k==='M4'){j.done.M4={t,by:fd.get('by')};j.log.push({t,x:'ได้รับอะไหล่'+(fd.get('note')?' – '+fd.get('note'):'')});}
+ if(k==='M5'){const rc=(fd.get('rcause')||'').trim(),fx=(fd.get('fix')||'').trim();if(!rc||!fx){err.textContent='กรุณากรอกสาเหตุที่พบและวิธีแก้ไข';return;}
+  const rt=readTpm(fd,j);if(rt.err){err.textContent=rt.err;return;}j.tpmChk=rt.tp;j.log.push({t,x:'TPM: '+tpmText(rt.tp)});
+  j.rcause=rc;j.fix=fx;j.done.M5={t,by:fd.get('by')};j.log.push({t,x:'ซ่อมเสร็จ ปิดงาน'});}
+ j.log.slice(L0).forEach(l=>l.x+=' [บันทึกโดย '+u.name+']');save();renderJob();refreshView();toast('บันทึกแล้ว');}
+function claim(id){const u=meUser();if(!u||!isTech())return;const j=DB.jobs.find(x=>x.id===id);if(!j||curStep(j)!=='M1'||j.techs.length){toast('งานนี้มีช่างรับไปแล้ว');refreshView();return;}
+ const t=now(),tn=tName(u);j.techs=[tn];j.done.M1={t,by:tn};j.log.push({t,x:tn+' กดรับงาน เริ่มตรวจสอบ'});save();toast(`รับงาน ${j.id} แล้ว เพิ่มสมาชิกเข้าทีมได้ทีหลัง`);
+ const p=$('#npanel');if(p)p.remove();curJob=j.id;renderJob();$('#modal').hidden=false;refreshView();}
+function teamEdit(j,name,act){const u=meUser();if(!u||!isOpen(j))return;const t=now();
+ const tn=tName(u);if(act==='join'){if(j.techs.includes(tn))return;j.techs.push(tn);j.log.push({t,x:tn+' เข้าร่วมทีม'});}
+ if(act==='add'){if(!name||j.techs.includes(name))return;j.techs.push(name);j.log.push({t,x:tn+' เพิ่ม '+name+' เข้าทีม'});}
+ if(act==='quit'){if(j.techs[0]===tn)return;j.techs=j.techs.filter(x=>x!==tn);j.log.push({t,x:tn+' ออกจากทีม'});}
+ save();renderJob();refreshView();}
+document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-claim]');if(c){e.stopPropagation();claim(c.dataset.claim);}});
+function refreshView(){const ae=document.activeElement;if(curView==='new'||($('#main').contains(ae)&&ae.matches('input,textarea,select'))){updateBell();return;}route();}
+
+/* ================= แจ้งเตือน ================= */
+function notifs(){const u=meUser();if(!u)return [];const out=[],nw=now();
+ if(isTech())pool().forEach(j=>{const a=AMAP[j.m]||{};out.push({key:'new:'+j.id,icon:j.iurg==='S'?'🚨':'🔧',t:`แจ้งซ่อมใหม่ ${j.id} รอช่างรับ`,s:`${j.m} ${a.name||''} · ${j.reqNeed||''}`.slice(0,70),id:j.id,claim:true,urgent:j.iurg==='S'?2:0});});
+ if(isSup()){pool().filter(canAssign).forEach(j=>out.push({key:'over:'+j.id,icon:'⚠',t:`ไม่มีช่างรับ ${j.id} เกินเวลาแล้ว`,s:`รอมา ${age(hrs(j.repAt,nw))} – หัวหน้ามอบหมายได้`,id:j.id,urgent:2}));
+  DB.jobs.filter(j=>j.tpmChk&&j.tpmChk.rel==='unsure').forEach(j=>out.push({key:'tpm:'+j.id,icon:'🧰',t:`รอทบทวน TPM ${j.id}`,s:'ช่างไม่แน่ใจว่าเกี่ยวกับ TPM หรือไม่',id:j.id}));}
+ if(isTech())DB.jobs.filter(j=>isOpen(j)&&j.techs.includes(tName(u))&&j.techs[0]!==tName(u)).forEach(j=>{const l=[...j.log].reverse().find(x=>x.x.includes('เพิ่ม '+tName(u)+' เข้าทีม'));if(l)out.push({key:'add:'+j.id,icon:'👷',t:`คุณถูกเพิ่มเข้าทีม ${j.id}`,s:l.x,id:j.id});});
+ const seen=new Set(u.seen||[]);out.forEach(n=>n.unseen=!seen.has(n.key));return out.sort((a,b)=>(b.unseen-a.unseen)||((b.urgent||0)-(a.urgent||0)));}
+function updateBell(){const b=$('#bellN');if(b){const n=notifs().filter(x=>x.unseen).length;b.textContent=n>99?'99+':n;b.hidden=!n;}
+ const pb=$('#poolBadge');if(pb){const n=isTech()?pool().length:isSup()?pool().filter(canAssign).length:0;pb.textContent=n;pb.hidden=!n;}}
+function markSeen(keys){const u=meUser();if(!u)return;u.seen=[...new Set([...(u.seen||[]),...keys])].slice(-2000);save();updateBell();}
+function toggleNotif(){let p=$('#npanel');if(p){p.remove();return;}const L=notifs();p=document.createElement('div');p.id='npanel';p.className='npanel';
+ p.innerHTML=`<div class="row between"><b>การแจ้งเตือน</b>${L.some(n=>n.unseen)?'<button class="btn sm" id="nAll">อ่านทั้งหมด</button>':''}</div>
+  ${L.length?L.slice(0,40).map(n=>`<div class="row" style="gap:4px;align-items:stretch"><button class="ni ${n.unseen?'new':''} ${n.urgent?'urg':''}" data-n="${esc(n.key)}" data-id="${esc(n.id)}" style="flex:1"><span>${n.icon}</span><span><b>${esc(n.t)}</b><small>${esc(n.s)}</small></span></button>${n.claim?`<button class="btn pri sm" data-claim="${esc(n.id)}" style="align-self:center">รับงาน</button>`:''}</div>`).join(''):'<p class="empty">ไม่มีการแจ้งเตือน</p>'}
+  <p class="m" style="margin:6px 0 0">แจ้งเตือนถึงกันได้เฉพาะหน้าที่เปิดในเบราว์เซอร์เครื่องเดียวกัน · ระบบจริงส่งเข้า Teams ได้</p>`;
+ document.body.appendChild(p);
+ if($('#nAll'))$('#nAll').onclick=e=>{e.stopPropagation();markSeen(L.map(n=>n.key));p.remove();toggleNotif();};
+ p.querySelectorAll('[data-n]').forEach(b=>b.onclick=e=>{e.stopPropagation();markSeen([b.dataset.n]);p.remove();openJob(b.dataset.id);});
+ p.onclick=e=>{if(!e.target.closest('[data-claim]'))e.stopPropagation();};}
+document.addEventListener('click',e=>{const p=$('#npanel');if(p&&!p.contains(e.target))p.remove();});
+let knownPool=null;
+function checkNew(silent){if(!ME)return;const ids=pool().map(j=>j.id);if(knownPool===null||silent){knownPool=new Set(ids);updateBell();return;}
+ const fresh=ids.filter(id=>!knownPool.has(id));knownPool=new Set(ids);
+ if(fresh.length&&isTech()){const j=DB.jobs.find(x=>x.id===fresh[0]),a=AMAP[j.m]||{},msg=`แจ้งซ่อมใหม่ ${j.id}: ${j.m} ${a.name||''}`+(fresh.length>1?` และอีก ${fresh.length-1} งาน`:'');toast(msg);
+  try{if('Notification' in window&&Notification.permission==='granted'){const n=new Notification('Machine Repair – แจ้งซ่อมใหม่',{body:msg,tag:j.id});n.onclick=()=>{window.focus();openJob(j.id);};}}catch(e){}}
+ updateBell();}
+window.addEventListener('storage',e=>{if(e.key!==KEY)return;const me=ME;load();ME=me;if(curJob)renderJob();refreshView();checkNew(false);});
+setInterval(()=>{if(!ME)return;try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&x.jobs&&JSON.stringify(x.jobs).length!==JSON.stringify(DB.jobs).length){load();if(curJob)renderJob();refreshView();}}catch(e){}checkNew(false);},20000);
+
+/* ================= นำเข้า / นำออก ================= */
+const XCOLS=[['เลขที่','id'],['วันเวลาที่แจ้ง',j=>j.repAt.replace('T',' ')],['ผู้แจ้ง','reqName'],['แผนก','dept'],['พื้นที่',j=>ZSHORT[j.z]||''],['รหัสเครื่อง','m'],['ชื่อเครื่อง',j=>(AMAP[j.m]||{}).name||''],
+ ['สภาพและอาการ (ผู้แจ้ง)','reqNeed'],['ความเร่งด่วน',j=>(IURG[j.iurg]||[])[1]||''],['หมวดงาน','cat'],['อาการ (ช่าง)','need'],['ทีมช่าง',j=>j.techs.join(', ')],['ขั้นตอนปัจจุบัน',j=>{const k=curStep(j);return j.cancelled?'ปิดงาน (ไม่ดำเนินการ)':k?k+' '+MSTEPS[k][1]:'ปิดงาน';}],
+ ['เส้นทาง',j=>j.route==='buy'?'ซื้ออะไหล่':'แก้ไขทันที'],...Object.keys(MSTEPS).map(s=>[s+' เสร็จ',j=>j.done[s]?j.done[s].t.replace('T',' '):'']),['วันปิดงาน',j=>closedAt(j).replace('T',' ')],
+ ['ใช้เวลารวม (ชม.)',j=>closedAt(j)?Math.round(hrs(j.repAt,closedAt(j))*10)/10:''],['สาเหตุที่พบ','rcause'],['วิธีแก้ไข','fix'],['TPM',j=>j.tpmChk?tpmText(j.tpmChk):'']];
+const stamp=()=>{const d=new Date();return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;};
+function download(blob,name){try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);toast('กำลังดาวน์โหลด '+name);}catch(e){toast('ดาวน์โหลดไม่ได้ – เปิดไฟล์ HTML ในเบราว์เซอร์โดยตรง');}}
+function exportX(rows){const data=[XCOLS.map(c=>c[0]),...rows.map(j=>XCOLS.map(([,f])=>typeof f==='function'?f(j):(j[f]??'')))];
+ if(window.XLSX){const ws=XLSX.utils.aoa_to_sheet(data),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'RepairRequests');const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});download(new Blob([out],{type:'application/octet-stream'}),`MachineRepair-${stamp()}.xlsx`);}
+ else{const csv='﻿'+data.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');download(new Blob([csv],{type:'text/csv'}),`MachineRepair-${stamp()}.csv`);toast('ไม่มีการเชื่อมต่ออินเทอร์เน็ต – บันทึกเป็น CSV แทน');}}
+function vData(){return `<h1>นำเข้า / นำออก</h1><p class="sub">งานทั้งหมด ${DB.jobs.length} งาน · ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้ ควรสำรองเป็นประจำ</p>
+ ${storageOK?'':'<div class="note bad">เบราว์เซอร์นี้เก็บข้อมูลไม่ได้ – ข้อมูลจะหายเมื่อปิดหน้า</div>'}
+ <div class="cols"><div class="card"><h3>นำออกเป็น Excel</h3><p class="m" style="margin-top:-6px">1 แถวต่อ 1 ใบแจ้งซ่อม · เวลาแต่ละขั้น สาเหตุ วิธีแก้ และผล TPM</p>
+   <div class="row"><button class="btn pri" id="xAll">📄 งานทั้งหมด (.xlsx)</button><button class="btn" id="xFil">ตามตัวกรองในหน้ารายการ</button></div></div>
+  <div class="card"><h3>สำรอง / กู้คืน</h3><p class="m" style="margin-top:-6px">ไฟล์ .json เก็บทุกอย่างรวมประวัติ ผู้ใช้ และการตั้งค่า ใช้ย้ายเครื่องหรือกู้คืน</p>
+   <div class="row"><button class="btn pri" id="bJ">💾 สำรอง (.json)</button><label class="btn" style="flex-direction:row;font-size:14px;color:var(--ink)">📂 กู้คืน<input type="file" id="rJ" accept=".json" hidden></label></div>
+   <p class="m">สำรองล่าสุด: ${DB.backupAt?thDT(DB.backupAt):'ยังไม่เคย'}</p></div>
+  ${has('admin')?`<div class="card"><h3>ล้างข้อมูลงานทั้งหมด</h3><p class="m" style="margin-top:-6px">ลบใบแจ้งซ่อมทุกใบ (ผู้ใช้และการตั้งค่ายังอยู่) เลขที่จะเริ่ม 0001 ใหม่</p><button class="btn bad" id="rS">ล้างข้อมูลงาน</button></div>`:''}</div>`;}
+function bindData(){$('#xAll').onclick=()=>exportX(DB.jobs.slice().sort((a,b)=>a.id.localeCompare(b.id)));$('#xFil').onclick=()=>exportX(filtered());
+ $('#bJ').onclick=()=>{DB.backupAt=now();save();download(new Blob([JSON.stringify(DB)],{type:'application/json'}),`MachineRepair-backup-${stamp()}.json`);route();};
+ $('#rJ').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const x=JSON.parse(r.result);if(!Array.isArray(x.jobs))throw 0;
+  if(!await askDialog(`<h3 style="margin:0 0 8px">กู้คืนข้อมูล?</h3><p>ข้อมูลปัจจุบันจะถูกแทนที่ด้วยไฟล์ ${esc(f.name)} (${x.jobs.length} งาน)</p>`,'กู้คืน'))return;
+  const me=ME;localStorage.setItem(KEY,JSON.stringify(x));load();ME=DB.users.some(u=>u.code===me)?me:null;renderShell();toast('กู้คืนแล้ว');}catch(err){toast('ไฟล์ไม่ถูกต้อง');}};r.readAsText(f);};
+ if($('#rS'))$('#rS').onclick=async()=>{if(!await askDialog(`<h3 style="margin:0 0 8px">ล้างข้อมูลงานทั้งหมด?</h3><p>ใบแจ้งซ่อม ${DB.jobs.length} ใบจะถูกลบ และกู้คืนไม่ได้ ถ้าไม่ได้สำรองไว้</p>`,'ล้างข้อมูล'))return;DB.jobs=[];save();route();toast('ล้างข้อมูลงานแล้ว');};}
+
+/* ================= จัดการผู้ใช้ ================= */
+let uEdit=null,uQ='';
+function vUsers(){
+ const A=DB.cfg,GR=A.gradeRoles||DEF_GRADE_ROLES;
+ const q=uQ.toLowerCase();const L=DB.users.filter(x=>!q||`${x.code} ${x.name} ${x.team||''} ${x.position||''} ${x.grade||''}`.toLowerCase().includes(q)).sort((a,b)=>(GRADES.indexOf(a.grade)<0?99:GRADES.indexOf(a.grade))-(GRADES.indexOf(b.grade)<0?99:GRADES.indexOf(b.grade))||a.name.localeCompare(b.name));
+ return `<h1>จัดการผู้ใช้</h1><p class="sub">ลงทะเบียนผู้ใช้ กำหนดระดับ ตำแหน่ง และสิทธิ์ · รีเซ็ต PIN · ปลดล็อก · ประวัติการเข้าใช้</p>
+ <div class="card" id="uForm"><h3>${uEdit?'แก้ไขผู้ใช้ '+esc(uEdit):'เพิ่มผู้ใช้'}</h3>
+  <div class="g4">
+   <label>รหัสพนักงาน<input id="uCode" inputmode="numeric" placeholder="เช่น 10234"></label>
+   <label class="span2">ชื่อที่แสดง<input id="uName" placeholder="เช่น สมชาย ใจดี"></label>
+   <label>PIN เริ่มต้น (${A.pinLen==='6'?'6':'4–6'} หลัก)<input id="uPin" inputmode="numeric" type="password" placeholder="เว้นว่าง = สุ่มให้"></label>
+   <label>ระดับ<select id="uGrade"><option value="">— เลือก —</option>${GRADES.map(g=>`<option>${g}</option>`).join('')}</select></label>
+   <label class="span2">ชื่อตำแหน่ง<input id="uPos" placeholder="เช่น PRO TECHNOLOGY TECHNICIAN"></label>
+   <label>ชื่อในทีม (ช่างซ่อมบำรุง)<input id="uTeam" placeholder="เว้นว่าง = ไม่ใช่ช่าง"></label>
+   <label class="full">สิทธิ์ <span class="m" style="font-weight:400">(เลือกระดับแล้วระบบติ๊กให้ตามตั้งค่าด้านล่าง แก้เองได้)</span><span class="checks" id="uRoles">${Object.entries(ROLES).map(([k,t])=>`<label><input type="checkbox" value="${k}">${t}</label>`).join('')}</span></label>
+  </div>
+  <div id="uMsg" class="mt"></div>
+  <div class="actions">${uEdit?'<button class="btn" id="uCancel">ยกเลิกการแก้ไข</button>':''}<button class="btn pri" id="uSave">${uEdit?'บันทึกการแก้ไข':'สร้างบัญชี'}</button></div></div>
+
+ <div class="card mt"><div class="row between"><h3 style="margin:0">รายชื่อผู้ใช้ (${DB.users.length})</h3><input id="uQ" placeholder="ค้นหารหัส / ชื่อ / ตำแหน่ง" value="${esc(uQ)}" style="max-width:260px"></div>
+ <div class="tw mt"><table class="utab"><thead><tr><th>รหัสพนักงาน</th><th>ชื่อ</th><th>ระดับ</th><th>ชื่อตำแหน่ง</th><th>ชื่อในทีม</th><th>สิทธิ์</th><th>สถานะ</th><th>เข้าใช้ล่าสุด</th><th></th></tr></thead><tbody>
+ ${L.map(x=>`<tr>
+  <td class="id">${esc(x.code)}</td>
+  <td>${esc(x.name)}${x.code===ME?' <span class="chip">คุณ</span>':''}</td>
+  <td><select data-ug="${esc(x.code)}" style="width:auto;padding:4px 6px">${['',...GRADES].map(g=>`<option value="${g}" ${(x.grade||'')===g?'selected':''}>${g?g+(GR[g]&&GR[g].includes('admin')?' · แอดมิน':''):'— เลือก —'}</option>`).join('')}</select></td>
+  <td><input data-up="${esc(x.code)}" value="${esc(x.position||'')}" style="min-width:150px;padding:5px 8px;font-size:13px"></td>
+  <td><input data-ut="${esc(x.code)}" value="${esc(x.team||'')}" placeholder="–" style="min-width:110px;max-width:150px;padding:5px 8px;font-size:13px"></td>
+  <td>${x.roles.map(r=>`<span class="chip ${r==='admin'?'ok':r==='supervisor'?'warn':'info'}">${ROLES[r]}</span>`).join(' ')}</td>
+  <td>${x.locked?`<button class="btn sm bad" data-uu="${esc(x.code)}">ล็อก · กดเพื่อปลด</button>`:x.code===ME?'<span class="chip ok">ใช้งาน</span>':`<button class="btn sm" data-ua="${esc(x.code)}">${x.active?'ใช้งาน · กดเพื่อปิด':'ปิดอยู่ · กดเพื่อเปิด'}</button>`}${x.mustChange&&!x.locked?'<div class="m">รอตั้ง PIN ใหม่</div>':''}</td>
+  <td class="m" style="white-space:nowrap">${x.lastLogin?thDT(loc(new Date(x.lastLogin))):'ยังไม่เคย'}</td>
+  <td style="white-space:nowrap"><button class="btn sm" data-ue="${esc(x.code)}">แก้ไข</button> <button class="btn sm" data-ur="${esc(x.code)}">รีเซ็ต PIN</button> ${x.code!==ME?`<button class="btn sm bad" data-ux="${esc(x.code)}" ${x.lastLogin?'title="เคยเข้าใช้แล้ว – ใช้ปิดใช้งานแทน"':''}>ลบ</button>`:''}</td></tr>`).join('')||'<tr><td colspan="9" class="m">ไม่พบผู้ใช้</td></tr>'}
+ </tbody></table></div>
+ <p class="m">เปลี่ยนระดับ ตำแหน่ง หรือชื่อในทีมในตารางได้เลย ระบบบันทึกทันที · ลบได้เฉพาะบัญชีที่ยังไม่เคยเข้าใช้ บัญชีที่เคยใช้แล้วให้ปิดใช้งานแทน เพื่อให้ประวัติงานเก่ายังแสดงชื่อคนนั้น</p></div>
+
+ <div class="cols2 mt">
+ <div class="card"><h3>ตั้งค่าการลงทะเบียนและความปลอดภัย</h3>
+  <div class="g2">
+   <label>ความยาว PIN<select id="cPinLen"><option value="4-6" ${A.pinLen!=='6'?'selected':''}>4–6 หลัก</option><option value="6" ${A.pinLen==='6'?'selected':''}>6 หลักเท่านั้น</option></select></label>
+   <label>กรอก PIN ผิดกี่ครั้งจึงล็อก<select id="cFail">${[3,5,10].map(n=>`<option ${A.maxFail===n?'selected':''}>${n}</option>`).join('')}</select></label>
+   <label>ออกจากระบบอัตโนมัติเมื่อไม่ใช้งาน<select id="idle">${[1,5,15,30,60].map(n=>`<option value="${n}" ${A.idleMin===n?'selected':''}>${n} นาที</option>`).join('')}</select></label>
+   <label>ผู้ใช้ใหม่ / ถูกรีเซ็ต PIN<select id="cForce"><option value="1" ${A.forceChange!==false?'selected':''}>บังคับตั้ง PIN ใหม่ตอนเข้าครั้งแรก</option><option value="0" ${A.forceChange===false?'selected':''}>ไม่บังคับ</option></select></label>
+  </div>
+  <h4 class="h4">สิทธิ์เริ่มต้นตามระดับ</h4>
+  <div class="tw"><table class="qt"><thead><tr><th>ระดับ</th>${Object.entries(ROLES).map(([k,t])=>`<th style="text-align:center">${t}</th>`).join('')}</tr></thead><tbody>
+  ${GRADES.map(g=>`<tr><td><b>${g}</b></td>${Object.keys(ROLES).map(k=>`<td style="text-align:center"><input type="checkbox" data-gr="${g}:${k}" ${(GR[g]||[]).includes(k)?'checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="m">ใช้ติ๊กให้อัตโนมัติตอนเพิ่มผู้ใช้หรือเปลี่ยนระดับ · ใครมีชื่อในทีมจะได้สิทธิ์ "ช่างซ่อมบำรุง" เพิ่มเอง</p>
+  <div class="actions"><button class="btn pri" id="cSave">บันทึกการตั้งค่า</button></div></div>
+ <div class="card"><h3>ประวัติการเข้าใช้ (ล่าสุด 30 ครั้ง)</h3><div class="tw" style="max-height:420px;overflow:auto"><table><tbody>${DB.loginLog.slice(0,30).map(l=>{const x=DB.users.find(u=>u.code===l.code);return `<tr><td class="m" style="white-space:nowrap">${thDT(loc(new Date(l.at)))}</td><td>${esc(l.code)} ${x?esc(x.name):''}</td><td>${l.ok?'<span class="chip ok">สำเร็จ</span>':'<span class="chip bad">ไม่สำเร็จ</span>'}</td><td class="m">${esc(l.why)}</td></tr>`;}).join('')||'<tr><td class="m">ยังไม่มีประวัติ</td></tr>'}</tbody></table></div></div>
+ </div>`;}
+const activeAdmins=()=>DB.users.filter(u=>u.active&&u.roles.includes('admin'));
+function renameTech(oldN,newN){if(!oldN||!newN||oldN===newN)return;DB.jobs.forEach(j=>{j.techs=j.techs.map(t=>t===oldN?newN:t);Object.values(j.done).forEach(d=>{if(d&&d.by===oldN)d.by=newN;});});}
+function bindUsers(){
+ const A=DB.cfg;
+ const genPin=()=>{let p;do{p=String(Math.floor(100000+Math.random()*900000));}while(weakPin(p,'x'));return p;};
+ const showPin=(x,p,what)=>askDialog(`<h3 style="margin:0 0 6px">${what}</h3><p>รหัส <b>${esc(x.code)}</b> ${esc(x.name)}</p><p>PIN เริ่มต้น: <b style="font-size:26px;letter-spacing:4px">${p}</b></p><p class="m">แจ้ง PIN นี้กับผู้ใช้${A.forceChange!==false?' ระบบจะให้ตั้ง PIN ใหม่ตอนเข้าครั้งแรก':''} · ปิดหน้าต่างนี้แล้วจะดู PIN นี้อีกไม่ได้</p>`,'รับทราบ');
+ const fill=()=>{const g=$('#uGrade').value,t=$('#uTeam').value.trim();if(!g&&!t)return;const r=gradeRoles(g,t);$('#uRoles').querySelectorAll('input').forEach(c=>c.checked=r.includes(c.value));};
+ $('#uGrade').onchange=fill;$('#uTeam').onchange=fill;
+ if(uEdit){const x=DB.users.find(u=>u.code===uEdit);if(x){$('#uCode').value=x.code;$('#uCode').disabled=true;$('#uName').value=x.name;$('#uGrade').value=x.grade||'';$('#uPos').value=x.position||'';$('#uTeam').value=x.team||'';$('#uPin').placeholder='เว้นว่าง = ไม่เปลี่ยน';$('#uRoles').querySelectorAll('input').forEach(c=>c.checked=x.roles.includes(c.value));}}
+ if($('#uCancel'))$('#uCancel').onclick=()=>{uEdit=null;route();};
+ $('#uQ').oninput=e=>{uQ=e.target.value;const p=e.target.selectionStart;route();const i=$('#uQ');i.focus();try{i.setSelectionRange(p,p);}catch(err){}};
+ const teamTaken=(t,code)=>t&&DB.users.some(u=>u.code!==code&&tName(u).toLowerCase()===t.toLowerCase());
+ $('#uSave').onclick=()=>{
+  const code=$('#uCode').value.trim(),name=$('#uName').value.trim(),pin=$('#uPin').value.trim(),grade=$('#uGrade').value,position=$('#uPos').value.trim(),team=$('#uTeam').value.trim(),roles=[...$('#uRoles').querySelectorAll('input:checked')].map(c=>c.value);
+  const msg=t=>$('#uMsg').innerHTML=`<div class="note bad">${t}</div>`;
+  if(!/^\d{3,10}$/.test(code))return msg('รหัสพนักงานต้องเป็นตัวเลข 3–10 หลัก');if(!name)return msg('กรอกชื่อที่แสดง');if(!roles.length)return msg('เลือกสิทธิ์อย่างน้อย 1 อย่าง');
+  if(teamTaken(team||name,uEdit||code)&&roles.includes('tech'))return msg('ชื่อในทีมนี้ซ้ำกับช่างคนอื่น ใช้ชื่อที่ไม่ซ้ำกัน');
+  if(pin){const w=weakPin(pin,code);if(w)return msg(w);}
+  if(uEdit){const x=DB.users.find(u=>u.code===uEdit);if(uEdit===ME&&!roles.includes('admin'))return msg('เอาสิทธิ์ผู้ดูแลระบบออกจากตัวเองไม่ได้');
+   if(x.roles.includes('admin')&&!roles.includes('admin')&&activeAdmins().length<2)return msg('ต้องมีผู้ดูแลระบบอย่างน้อย 1 คน');
+   const oldT=tName(x);Object.assign(x,{name,grade,position,team,roles});renameTech(oldT,tName(x));
+   if(pin){x.pin=hashPin(x.code,pin);x.mustChange=A.forceChange!==false&&x.code!==ME;logLogin(x.code,true,'ผู้ดูแลตั้ง PIN ใหม่');}
+   save();uEdit=null;renderShell();toast('บันทึกแล้ว');return;}
+  if(DB.users.some(u=>u.code===code))return msg('มีรหัสพนักงานนี้แล้ว');
+  const p=pin||genPin();const x={code,name,grade,position,team,roles,pin:hashPin(code,p),active:true,mustChange:A.forceChange!==false,fails:0,locked:false,created:new Date().toISOString(),lastLogin:''};
+  DB.users.push(x);logLogin(code,true,'ลงทะเบียนผู้ใช้ใหม่');save();route();toast('สร้างบัญชีแล้ว');if(!pin)showPin(x,p,'สร้างบัญชีแล้ว');};
+ document.querySelectorAll('[data-ug]').forEach(s=>s.onchange=async()=>{const x=DB.users.find(u=>u.code===s.dataset.ug);x.grade=s.value;
+  const r=gradeRoles(x.grade,x.team);const same=r.slice().sort().join()===x.roles.slice().sort().join();
+  if(!same&&x.grade&&(await askDialog(`<p>ปรับสิทธิ์ของ <b>${esc(x.name)}</b> ตามระดับ ${x.grade} เป็น: ${r.map(k=>ROLES[k]).join(', ')}?</p>`,'ปรับสิทธิ์'))){
+   if(x.code===ME&&!r.includes('admin'))toast('คงสิทธิ์ผู้ดูแลระบบของตัวเองไว้');else if(x.roles.includes('admin')&&!r.includes('admin')&&activeAdmins().length<2)toast('ต้องมีผู้ดูแลระบบอย่างน้อย 1 คน');else x.roles=r;}
+  save();route();toast('บันทึกระดับแล้ว');});
+ document.querySelectorAll('[data-up]').forEach(i=>i.onchange=()=>{const x=DB.users.find(u=>u.code===i.dataset.up);x.position=i.value.trim();save();toast('บันทึกตำแหน่งแล้ว');});
+ document.querySelectorAll('[data-ut]').forEach(i=>i.onchange=()=>{const x=DB.users.find(u=>u.code===i.dataset.ut),v=i.value.trim();if(teamTaken(v,x.code)){toast('ชื่อในทีมนี้ซ้ำกับช่างคนอื่น');i.value=x.team||'';return;}
+  const oldT=tName(x);x.team=v;if(x.team&&!x.roles.includes('tech'))x.roles.push('tech');if(!x.team&&!(DB.cfg.gradeRoles[x.grade]||[]).includes('tech'))x.roles=x.roles.filter(r=>r!=='tech');if(!x.roles.length)x.roles=['viewer'];
+  renameTech(oldT,tName(x));save();route();toast('บันทึกแล้ว');});
+ document.querySelectorAll('[data-ur]').forEach(b=>b.onclick=async()=>{const x=DB.users.find(u=>u.code===b.dataset.ur);if(!(await askDialog(`<p>รีเซ็ต PIN ของ <b>${esc(x.name)}</b>?</p>`,'รีเซ็ต')))return;const p=genPin();x.pin=hashPin(x.code,p);x.mustChange=A.forceChange!==false;x.locked=false;x.fails=0;logLogin(x.code,true,'ผู้ดูแลรีเซ็ต PIN');save();route();showPin(x,p,'รีเซ็ต PIN แล้ว');});
+ document.querySelectorAll('[data-uu]').forEach(b=>b.onclick=()=>{const x=DB.users.find(u=>u.code===b.dataset.uu);x.locked=false;x.fails=0;logLogin(x.code,true,'ผู้ดูแลปลดล็อก');save();route();toast('ปลดล็อกแล้ว');});
+ document.querySelectorAll('[data-ua]').forEach(b=>b.onclick=()=>{const x=DB.users.find(u=>u.code===b.dataset.ua);if(x.active&&x.roles.includes('admin')&&activeAdmins().length<2)return toast('ต้องมีผู้ดูแลระบบอย่างน้อย 1 คน');
+  x.active=!x.active;logLogin(x.code,true,x.active?'เปิดใช้งาน':'ปิดใช้งาน');save();route();toast(x.active?'เปิดใช้งานแล้ว':'ปิดใช้งานแล้ว');});
+ document.querySelectorAll('[data-ue]').forEach(b=>b.onclick=()=>{uEdit=b.dataset.ue;route();$('#uForm').scrollIntoView({behavior:'smooth'});});
+ document.querySelectorAll('[data-ux]').forEach(b=>b.onclick=async()=>{const x=DB.users.find(u=>u.code===b.dataset.ux);
+  if(x.lastLogin||DB.jobs.some(j=>j.techs.includes(tName(x)))){askDialog(`<p><b>${esc(x.name)}</b> เคยเข้าใช้ระบบหรือมีชื่ออยู่ในงานแล้ว จึงลบไม่ได้ เพื่อให้ประวัติงานยังแสดงชื่อ</p><p>ต้องการปิดใช้งานแทนหรือไม่?</p>`,'ปิดใช้งาน').then(ok=>{if(ok){if(x.roles.includes('admin')&&activeAdmins().length<2)return toast('ต้องมีผู้ดูแลระบบอย่างน้อย 1 คน');x.active=false;save();route();toast('ปิดใช้งานแล้ว');}});return;}
+  if(x.roles.includes('admin')&&activeAdmins().length<2)return toast('ต้องมีผู้ดูแลระบบอย่างน้อย 1 คน');
+  if(!(await askDialog(`<p>ลบบัญชี <b>${esc(x.code)} ${esc(x.name)}</b>?</p>`,'ลบ')))return;DB.users=DB.users.filter(u=>u.code!==x.code);logLogin(x.code,true,'ลบผู้ใช้');save();route();toast('ลบแล้ว');});
+ $('#cSave').onclick=()=>{A.pinLen=$('#cPinLen').value;A.maxFail=+$('#cFail').value;A.idleMin=+$('#idle').value;A.forceChange=$('#cForce').value==='1';
+  const GR={};GRADES.forEach(g=>GR[g]=[]);document.querySelectorAll('[data-gr]').forEach(c=>{if(c.checked){const [g,k]=c.dataset.gr.split(':');GR[g].push(k);}});A.gradeRoles=GR;save();route();toast('บันทึกการตั้งค่าแล้ว');};}
+
+/* ================= ตั้งค่า ================= */
+function vSettings(){const A=DB.cfg.assignAfter;
+ return `<h1>ตั้งค่า</h1><p class="sub">กติกาการรับงาน</p>
+ <div class="card"><h3>เวลารอให้ช่างสมัครใจรับงาน ก่อนหัวหน้ามอบหมายได้ (นาที)</h3><div class="g4">${Object.entries(IURG).map(([k,[t,l]])=>`<label>${l}<small class="m" style="font-weight:400">${esc(t)}</small><input type="number" min="1" data-aa="${k}" value="${A[k]}"></label>`).join('')}</div></div>
+ <p class="m">ตั้งค่าการเข้าสู่ระบบ ความยาว PIN และสิทธิ์ตามระดับ อยู่ที่หน้า "จัดการผู้ใช้"</p>
+ <div class="actions"><button class="btn" id="sDef">คืนค่าเริ่มต้น</button><button class="btn pri" id="sSave">บันทึกการตั้งค่า</button></div>`;}
+function bindSettings(){$('#sSave').onclick=()=>{document.querySelectorAll('[data-aa]').forEach(i=>{const v=parseInt(i.value,10);if(v>0)DB.cfg.assignAfter[i.dataset.aa]=v;});
+  save();route();toast('บันทึกการตั้งค่าแล้ว');};
+ $('#sDef').onclick=()=>{DB.cfg.assignAfter={...DEF_CFG.assignAfter};save();route();toast('คืนค่าเริ่มต้นแล้ว');};}
+
+/* ================= start ================= */
+load();try{const sc=sessionStorage.getItem('mr-session');if(sc&&DB.users.some(u=>u.code===sc&&u.active&&!u.locked))ME=sc;}catch(e){}
+{const h=(location.hash||'').slice(1);if(VIEWS[h])curView=h;}
+renderShell();checkNew(true);
+function setTheme(d){document.documentElement.classList.toggle('dark',d);const b=document.getElementById('thm');if(b){b.textContent=d?'☀️':'🌙';b.title=d?'เปลี่ยนเป็นโหมดกลางวัน':'เปลี่ยนเป็นโหมดกลางคืน';}try{localStorage.setItem('pt-theme',d?'dark':'light');}catch(e){}}
+(function(){let t=null;try{t=localStorage.getItem('pt-theme');}catch(e){}setTheme(t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches));const b=document.getElementById('thm');if(b)b.onclick=()=>setTheme(!document.documentElement.classList.contains('dark'));})();

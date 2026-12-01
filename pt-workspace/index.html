@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PT Job Request – Workspace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="plate">PT</span>
+    <div><b>PT Job Request</b><small>ต้นแบบระบบติดตามงานและซ่อมบำรุง (ข้อมูลตัวอย่าง)</small></div>
+  </div>
+  <div class="rolebox">
+    <label for="role">มุมมอง</label>
+    <select id="role" onchange="setRole(this.value)">
+      <optgroup label="มุมที่ 1 ผู้ใช้งาน"><option value="prod">ผู้แจ้งงาน (ฝ่ายผลิต)</option></optgroup>
+      <optgroup label="มุมที่ 2 ผู้รับงาน"><option value="maint">ทีม Machine (ซ่อมบำรุง)</option><option value="pt">ทีม Design (ออกแบบและผลิต)</option></optgroup>
+    </select>
+    <button onclick="goHome()" title="กลับหน้าหลัก">⌂ หน้าหลัก</button>
+    <button onclick="resetData()" title="ล้างข้อมูลที่แก้ไข กลับเป็นข้อมูลตัวอย่าง">รีเซ็ตข้อมูล</button>
+  </div>
+</header>
+<div class="app">
+  <nav id="nav" aria-label="เมนูหลัก"></nav>
+  <main id="main"></main>
+</div>
+<div id="modal" class="modal" hidden onclick="if(event.target===this)closeModal()">
+  <div class="mbox" role="dialog" aria-modal="true"><button class="x" onclick="closeModal()" aria-label="ปิด">✕</button><div id="mbody"></div></div>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
