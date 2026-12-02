@@ -1,0 +1,122 @@
+/* Hallmark · built: machine-dashboard overview + top bar · refine: Horizon UI layout, Orbray navy palette · scope: app · genre: modern-minimal · theme: brand (Orbray navy, kept) · v2.0.0
+ * critique: soft page, white rounded cards, one navy accent; status colour only where a figure needs attention
+ */
+/* Machine Repair – compact top bar, admin phone preview, and the Overview dashboard. Loaded last. Colours come from shared/tokens.css. */
+body{background:var(--hz-bg)!important}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:16px;min-height:64px;padding:10px 24px!important}
+.top .brand{display:flex;align-items:center;gap:14px;min-width:0}
+.top .brand .logo{height:30px}
+.top .bdiv{width:1px;height:30px;background:var(--line2);flex:none}
+.top .brand>div{display:flex;flex-direction:column;justify-content:center;min-width:0}
+.top .brand b{max-width:none;overflow:visible;text-overflow:clip;white-space:normal;font-size:15.5px;line-height:1.3}
+.top .brand small{max-width:none;white-space:normal;line-height:1.35;margin-top:1px}
+
+.tools{display:flex;align-items:center;gap:2px;flex:none;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px -10px var(--hz-shadow)}
+.who{display:flex;align-items:center;gap:2px}
+.tools .ib,.tools .bell,.tools .thm{position:relative;width:36px;height:36px;padding:0;display:grid;place-items:center;border:0!important;border-radius:50%;
+  background:transparent!important;color:var(--hz-label)!important;cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.tools .ib:hover,.tools .bell:hover,.tools .thm:hover{background:var(--hz-icon)!important;color:var(--accent)!important}
+.tools .ib:focus-visible,.avatar:focus-visible,.udrop button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;transition:none}
+.tools svg.i{width:19px;height:19px;margin:0}
+.tools .bell span{position:absolute;top:2px;right:2px;min-width:17px;line-height:17px;padding:0 4px;font-size:10.5px;border-radius:9px;background:var(--dot-bad);color:var(--panel)}
+.tools #topLogin{border-radius:999px;margin-left:2px}
+
+.umenu{position:relative}
+.avatar{width:36px;height:36px;border-radius:50%;border:0;margin-left:2px;display:grid;place-items:center;cursor:pointer;
+  background:var(--accent);color:var(--accent-ink);font:600 13px/1 "IBM Plex Sans Thai",system-ui,sans-serif}
+.avatar:hover{background:var(--brand-2)}
+.udrop{position:absolute;right:0;top:calc(100% + 10px);z-index:80;width:240px;padding:6px;background:var(--panel);border:1px solid var(--line);
+  border-radius:14px;box-shadow:0 18px 40px -12px var(--hz-shadow)}
+.udrop[hidden]{display:none}
+.uhead{padding:8px 10px 10px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.uhead b{display:block;font-size:14px;color:var(--ink)}
+.uhead small{display:block;font-size:12.5px;color:var(--muted);line-height:1.45}
+.udrop button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.udrop button:hover{background:var(--panel2)}
+.udrop button svg.i{width:17px;height:17px;margin:0;color:var(--muted)}
+.udrop button.danger,.udrop button.danger svg.i{color:var(--bad)}
+
+/* ---------- admin phone preview ---------- */
+.mprev{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--scrim)}
+.mpbox{display:flex;flex-direction:column;align-items:center;gap:10px}
+.mphd{display:flex;align-items:center;gap:10px;padding:4px 4px 4px 16px;background:var(--panel);border-radius:999px;color:var(--ink);font-size:13.5px}
+.mphd span{color:var(--muted);font-family:var(--mono);font-size:12px}
+.mphd .ib{width:32px;height:32px;border:0;border-radius:50%;background:var(--panel2);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.mphd .ib:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mphd svg.i{width:16px;height:16px;margin:0}
+.phone{--s:1;box-sizing:content-box;width:calc(390px*var(--s));height:calc(844px*var(--s));padding:10px;border-radius:calc(48px*var(--s) + 10px);background:var(--steel);overflow:hidden}
+.phone iframe{display:block;width:390px;height:844px;border:0;border-radius:calc(40px);background:var(--bg);transform:scale(var(--s));transform-origin:0 0}
+
+/* ---------- Overview (Horizon UI layout) ---------- */
+.hz .hzhead{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;margin-bottom:22px}
+.hz .crumb{margin:0;font-size:13px;color:var(--hz-label)}
+.hz h1{margin:2px 0 0;font-size:30px;font-weight:700;line-height:1.2;color:var(--hz-ink)!important}
+.hz .hzhead .sub{margin:4px 0 0;color:var(--hz-label)}
+.hz .hfil{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px;background:var(--hz-card);border:0;border-radius:999px;box-shadow:0 8px 24px -10px var(--hz-shadow)}
+.hz .hfil .seg{border:0;background:var(--hz-bg);border-radius:999px;padding:3px}
+.hz .hfil .seg button{border-radius:999px;padding:5px 14px}
+.hz .hfil .seg button.on{background:var(--accent)!important;color:var(--accent-ink)!important;box-shadow:none}
+.hz .hfil select{min-width:150px;border:0;border-radius:999px;background-color:var(--hz-bg);color:var(--hz-ink);padding:7px 30px 7px 14px;font-size:14px}
+
+.hz .card,.hz .kt{background:var(--hz-card)!important;border:0!important;border-radius:20px;box-shadow:0 18px 40px -16px var(--hz-shadow)!important}
+.hz .card{padding:24px}
+.hz .mt{margin-top:20px}
+.hz .cols2{gap:20px}
+
+.hz .kgrid{grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:1500px){.hz .kgrid{grid-template-columns:minmax(0,4fr) minmax(0,3fr)}}
+.hz .kgrp h4{margin:0 0 8px;font-size:13px;font-weight:500;color:var(--hz-label)}
+.hz .krow{gap:20px;grid-auto-columns:minmax(0,1fr)}
+.hz .kt{flex-direction:row;align-items:center;gap:14px;padding:18px 20px;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+.hz .kt:hover{transform:translateY(-2px);box-shadow:0 22px 44px -16px var(--hz-shadow)!important}
+.hz .kt:focus-visible{outline:2px solid var(--accent);outline-offset:3px;transition:none}
+.hz .kic{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--hz-icon);color:var(--accent)}
+.hz .kic svg.i{width:24px;height:24px;margin:0}
+.hz .kt.al .kic{background:var(--c);color:var(--hz-card)}
+.hz .kb{display:flex;flex-direction:column;min-width:0}
+.hz .kt .kl{display:block;font-size:13px;font-weight:500;line-height:1.35;color:var(--hz-label)}
+.hz .kt .kl::before{display:none}
+.hz .kt .kv{font-family:inherit;font-size:26px;font-weight:700;line-height:1.2;letter-spacing:0;color:var(--hz-ink);font-variant-numeric:tabular-nums}
+.hz .kt.al .kv{color:var(--c)}
+.hz .kt.zero .kv{color:var(--hz-label)}
+.hz .kt .ks{font-size:12.5px;line-height:1.4;color:var(--hz-label)}
+
+.hz .chd{margin-bottom:14px}
+.hz .chd h3,.hz .card h3{font-size:18px;font-weight:700;color:var(--hz-ink)}
+.hz .chd p,.hz .card p.m{color:var(--hz-label);font-size:13px}
+.hz .hbar{grid-template-columns:minmax(0,170px) minmax(0,1fr) 48px;margin:10px 0}
+.hz .hbar .cl{color:var(--hz-ink)}
+.hz .hbar .bar{height:10px;border-radius:999px;background:var(--hz-track)}
+.hz .hbar b{font-family:inherit;font-weight:700;color:var(--hz-ink)}
+.hz .legend span{color:var(--hz-label)}
+.hz .legend b{border-radius:50%}
+.hz .mchart .gl{stroke:var(--hz-track);stroke-dasharray:3 4}
+.hz .mchart text{fill:var(--hz-label)}
+.hz .empty{border:0;border-radius:14px;background:var(--hz-bg);color:var(--hz-label)}
+.hz .tw table td{border-color:var(--hz-track)}
+.hz .tw table td.id{color:var(--hz-ink)}
+
+@media (max-width:880px){
+  .top{padding:8px 12px!important;gap:10px}
+  .top .brand{gap:10px}
+  .top .brand .logo{height:22px}
+  .top .brand b{font-size:12.5px;line-height:1.3}
+  .tools{padding:3px}
+  .tools .ib,.tools .bell,.tools .thm,.avatar{width:34px;height:34px}
+  #mobPrev{display:none}
+  .hz h1{font-size:24px}
+  .hz .hfil{border-radius:16px;width:100%}
+  .hz .hfil .seg{flex:1 1 100%;display:flex}
+  .hz .hfil .seg button{flex:1;padding:5px 6px}
+  .hz .hfil select{flex:1 1 40%;min-width:0}
+  .hz .krow{gap:12px}
+  .hz .kt{flex-direction:column;align-items:flex-start;padding:14px;gap:8px}
+  .hz .kic{width:38px;height:38px}
+  .hz .kic svg.i{width:20px;height:20px}
+  .hz .kt .kv{font-size:22px}
+  .hz .card{padding:18px}
+  .hz .hbar{grid-template-columns:minmax(0,110px) minmax(0,1fr) 36px}
+}
+@media (prefers-reduced-motion: reduce){.hz .kt,.tools .ib,.tools .bell,.tools .thm{transition:none}.hz .kt:hover{transform:none}}

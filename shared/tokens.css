@@ -15,6 +15,7 @@
   --r-sm:6px; --r:8px; --r-card:12px; --r-panel:16px;
   --ease:cubic-bezier(.22,1,.36,1);
   --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --hz-bg:#f4f6fb; --hz-card:#ffffff; --hz-ink:#15264a; --hz-label:#7d879b; --hz-shadow:rgba(21,54,111,.07); --hz-icon:#eef2f9; --hz-track:#edf0f6;
   color-scheme:light;
 }
 html.dark,:root[data-theme="dark"]{
@@ -30,6 +31,7 @@ html.dark,:root[data-theme="dark"]{
   --chart-1:#9db8ea; --chart-2:#3a4558; --chart-3:#6b7280;
   --t1:#ededed; --t2:#e8b04a; --t3:#9db8ea; --t4:#a1a1a6;
   --p0:#77777d; --p1:#9db8ea; --p2:#e8b04a; --p3:#a1a1a6; --p4:#4cc38a; --p5:#ededed;
+  --hz-bg:#111113; --hz-card:#1b1b1e; --hz-ink:#ededed; --hz-label:#a1a1a6; --hz-shadow:rgba(0,0,0,.35); --hz-icon:#1f2636; --hz-track:#26262a;
   color-scheme:dark;
 }
 /* pt-workspace follows the OS setting */
