@@ -1,7 +1,9 @@
 /* Page loader, recreated from the opening screen of orbray.co.th:
    solid slate grey, a 48px spinner, the white Orbray logo */
 #loadingpage{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  background:var(--loader-bg);overflow:hidden}
+  background:var(--loader-bg);overflow:hidden;
+  animation:loader-failsafe 0s linear 10s forwards} /* never trap the page if a script fails */
+@keyframes loader-failsafe{to{visibility:hidden;pointer-events:none}}
 #loadingpage[hidden]{display:none}
 #loadingpage .loader{width:48px;height:48px;margin-bottom:16px;border-radius:50%;border:4px solid var(--loader-ring);border-top-color:var(--loader-spin);
   animation:spinner 1.5s linear infinite}
