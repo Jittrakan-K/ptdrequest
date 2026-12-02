@@ -261,3 +261,9 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 .dash .mchart text{font-family:"IBM Plex Sans Thai",system-ui,sans-serif}
 .qempty.sm svg.i{width:28px;height:28px}
 @media (prefers-reduced-motion: reduce){.fc.flash{animation:none;background:var(--bad-soft)}}
+
+/* assign form: add technicians one by one */
+.trow i{font-style:normal}
+.tsel{display:flex;align-items:center;gap:6px}
+.tsel select{flex:1;min-width:0}
+[data-addtech] svg.i{width:16px;height:16px;margin:0 4px 0 0;vertical-align:-3px}

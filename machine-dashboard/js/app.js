@@ -482,7 +482,12 @@ function renderJob(){const j=DB.jobs.find(x=>x.id===curJob);if(!j){closeJob();re
  ${has('admin')?adminSec(j):''}`;
  $('#mbox').querySelector('[data-x]').onclick=closeJob;
  bindJob(j,k);$('#modal').scrollTop=keepY;}
-const techSel=(n,sel=[])=>[...Array(n).keys()].map(i=>`<label><span>ช่างคนที่ ${i+1}${i?' (ถ้ามี)':' <b class="req">*</b>'}</span><select name="tech"><option value="">– เลือกช่าง –</option>${TECHS().map(t=>`<option ${sel[i]===t?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`).join('');
+const techRow=(i,v='')=>`<label class="trow"><span>ช่างคนที่ <i>${i+1}</i>${i?'':' <b class="req">*</b>'}</span><span class="tsel"><select name="tech"><option value="">– เลือกช่าง –</option>${TECHS().map(t=>`<option ${v===t?'selected':''}>${esc(t)}</option>`).join('')}</select>${i?`<button type="button" class="ib2" data-deltech aria-label="เอาช่างคนนี้ออก">${ico('x')}</button>`:''}</span></label>`;
+const techSel=(n,sel=[])=>[...Array(n).keys()].map(i=>techRow(i,sel[i])).join('');
+/* assign form: one technician to start, '+ เพิ่มช่าง' adds more (up to the whole team) */
+function wireTechs(f){const box=f.querySelector('.techs');if(!box)return;const add=f.querySelector('[data-addtech]'),renum=()=>{box.querySelectorAll('.trow i').forEach((e,i)=>e.textContent=i+1);add.hidden=box.children.length>=TECHS().length;};
+ add.onclick=()=>{box.insertAdjacentHTML('beforeend',techRow(box.children.length));renum();box.lastElementChild.querySelector('select').focus();};
+ box.onclick=e=>{const b=e.target.closest('[data-deltech]');if(b){b.closest('.trow').remove();renum();}};renum();}
 function teamSec(j){const u=meUser(),inT=j.techs.includes(tName(u)),canAdd=inT||isSup(),rest=TECHS().filter(t=>!j.techs.includes(t));
  return `<div class="sec"><h4>ทีมช่าง (${j.techs.length} คน)</h4><div class="row between"><div class="team">${j.techs.map((t,i)=>`<span class="chip ${i?'':'lead'}">${esc(t)}${i?'':' · หลัก'}</span>`).join('')}</div>
   <div class="row">${isTech()&&!inT?`<button class="btn sm pri" data-join>ร่วมงานนี้</button>`:''}${inT&&j.techs[0]!==tName(u)?`<button class="btn sm bad" data-quit>ออกจากทีม</button>`:''}
@@ -518,7 +523,7 @@ function canEdit(j){const u=meUser();return isSup()||(isTech()&&j.techs.includes
 function actionSec(j,k){const u=meUser();
  if(k==='M1'){return `<div class="sec"><h4>ขั้นปัจจุบัน: M1 รอช่างกดรับงาน</h4><p class="m" style="margin:0 0 8px">ช่างที่ว่างกดรับได้เลย รับคนเดียวก็เริ่มงานได้ทันที แล้วค่อยเพิ่มสมาชิกเข้าทีมทีหลัง</p>
   ${isTech()?`<div class="actions" style="margin-top:0"><button class="btn pri" data-claim="${esc(j.id)}">รับงานนี้</button></div>`:'<div class="note">ปุ่ม <b>รับงานนี้</b> จะขึ้นเฉพาะตอนช่าง login ด้วยรหัสของตัวเอง ช่างกดรับได้ที่หน้านี้ ที่หน้า "งานของฉัน" หรือที่กระดิ่ง 🔔</div>'}
-  ${isSup()?(canAssign(j)?`<form id="act" novalidate class="mt" style="border-top:1px dashed var(--line);padding-top:10px"><div class="note warn">ยังไม่มีช่างรับงานตามเวลา – หัวหน้างานมอบหมายได้</div><div class="g2 mt">${techSel(2)}</div><div class="ferr" id="actErr"></div><div class="actions"><button class="btn pri" type="button" data-act>มอบหมาย</button></div></form>`
+  ${isSup()?(canAssign(j)?`<form id="act" novalidate class="mt" style="border-top:1px dashed var(--line);padding-top:10px"><div class="note warn">ยังไม่มีช่างรับงานตามเวลา – หัวหน้างานมอบหมายได้</div><div class="g2 techs mt">${techSel(1)}</div><div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-addtech>${ico('plus')}เพิ่มช่าง</button></div><div class="ferr" id="actErr"></div><div class="actions"><button class="btn pri" type="button" data-act>มอบหมาย</button></div></form>`
    :`<p class="m mt">ถ้าถึง ${thDT(assignAt(j))} ยังไม่มีช่างรับ หัวหน้างานจะมอบหมายได้ (รอ ${DB.cfg.assignAfter[j.iurg]||60} นาที ตามความเร่งด่วน)</p>`):''}</div>`;}
  if(!canEdit(j))return `<div class="sec"><h4>ขั้นปัจจุบัน: ${k} ${MSTEPS[k][0]}</h4><div class="note">🔒 อัปเดตได้เฉพาะช่างในทีมของงานนี้และหัวหน้างาน${isTech()?' · กด "ร่วมงานนี้" ด้านบนเพื่อเข้าทีม':''}</div></div>`;
  const by=`<label><span>ผู้ดำเนินการ <b class="req">*</b></span><select name="by">${opt(TECHS().map(t=>[t,t]),j.techs.includes(tName(u))?tName(u):j.techs[0])}</select></label>`;
@@ -570,7 +575,7 @@ function wireTpm(j,form){const box=form&&form.querySelector('.tpmbox');if(!box)r
  ['rcause','fix'].forEach(n=>form[n]&&form[n].addEventListener('input',upd));upd();}
 
 function bindJob(j,k){const mb=$('#mbox');bindAdmin(j);
- const f=mb.querySelector('#act');if(f){f.onsubmit=e=>e.preventDefault();f.querySelector('[data-act]').onclick=()=>doAct(j,k,f);wireTpm(j,f);}
+ const f=mb.querySelector('#act');if(f){f.onsubmit=e=>e.preventDefault();wireTechs(f);f.querySelector('[data-act]').onclick=()=>doAct(j,k,f);wireTpm(j,f);}
  const rv=mb.querySelector('#tpmRev');if(rv){rv.onsubmit=e=>e.preventDefault();wireTpm(j,rv);rv.querySelector('[data-rev]').onclick=()=>{const rt=readTpm(new FormData(rv),j);if(rt.err){$('#revErr').textContent=rt.err;return;}
   j.tpmChk={...rt.tp,reviewBy:meUser().name};j.log.push({t:now(),x:'ทบทวน TPM: '+tpmText(rt.tp)+' [บันทึกโดย '+meUser().name+']'});save();renderJob();refreshView();};}
  if(mb.querySelector('[data-join]'))mb.querySelector('[data-join]').onclick=()=>teamEdit(j,'','join');
