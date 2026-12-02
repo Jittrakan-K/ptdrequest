@@ -546,6 +546,12 @@ function vHome(){
    <span class="qid">${j.iurg==='S'?`<em>${ico('siren')}Super High</em>`:''}${esc(j.id)}<small>${shortDT(j.repAt)}</small></span><span class="qm"><b>${esc(j.m)}</b><small>${esc(a.name||'')}</small></span>
    <span class="qs">${stChip(j)}<small>${j.techs.length?teamL(j.techs):'ยังไม่มีช่างรับ'}</small></span>
    <span class="qt">${tmr(on?j.arrive.t:j.repAt)}<small>${on?'กำลังซ่อม':'รอช่าง'}</small></span></button>`;};
+ // recently closed: same row shape, the right column is the repair time (arrival to close)
+ const DA=base.filter(j=>!isOpen(j)&&closedAt(j)&&(!HF.u||j.iurg===HF.u)).sort((a,b)=>closedAt(b).localeCompare(closedAt(a))),DN=8;
+ const dRow=j=>{const a=AMAP[j.m]||{},fx=!j.cancelled&&arrived(j)&&j.done.M5;return `<button class="qr" data-open="${esc(j.id)}">
+   <span class="qid">${esc(j.id)}<small>ปิด ${shortDT(closedAt(j))}</small></span><span class="qm"><b>${esc(j.m)}</b><small>${esc(a.name||'')}</small></span>
+   <span class="qs">${stChip(j)}<small>${j.techs.length?teamL(j.techs):'ไม่มีทีมช่าง'}</small></span>
+   <span class="qt"><b class="tdur">${fx?dur(hrs(j.arrive.t,j.done.M5.t)):'–'}</b><small>${j.cancelled?'ไม่ดำเนินการ':'เวลาซ่อม'}</small></span></button>`;};
  const TE=[...new Set([...TECHS(),...open.flatMap(j=>j.techs)])],tRows=TE.map(t=>{const o=open.filter(j=>j.techs.includes(t)).length,c=clP.filter(j=>j.techs.includes(t)).length;return {l:t,v:o,c:PAL[6],tip:`${t}\nงานที่ยังเปิด ${o} งาน\nปิดงาน (${pLabel()}) ${c} งาน`,go:{q:t}};}).sort((a,b)=>b.v-a.v).slice(0,3);
  const P=pool().slice().sort((a,b)=>b.repAt.localeCompare(a.repAt));
  const feed=j=>{const a=AMAP[j.m]||{};return `<div class="fc ${freshIds.has(j.id)?'flash':''}"><span class="adot"></span><div class="popb"><small>รอช่าง ${tmr(j.repAt)}</small><b>${esc(j.id)} ${esc(j.m)}</b><span>${esc(a.name||'')}</span>${j.reqNeed?`<span class="popn">${esc(j.reqNeed)}</span>`:''}
@@ -566,7 +572,9 @@ function vHome(){
    ${T(fixC.length?dur(fixT):'–','','เวลาซ่อมรวม',fixC.length?`จาก ${fixC.length} งานที่ปิดแล้ว`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0)}</div></section></div>
  <div class="cols2 mt dgrid">
   <div class="card qcard"><div class="chd"><div><h2>งานที่ยังเปิด (${QA.length})</h2><p class="m">เรียงจากเวลานานที่สุด นับเวลาสดทุก 20 วินาที</p></div><div class="row qtools"><select id="hU" aria-label="ระดับความเร่งด่วน"><option value="">ทุกระดับ</option>${opt(Object.entries(IURG).map(([k,v])=>[k,v[1]]),HF.u)}</select>${QA.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div></div>
-   ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${QA.length>QN?`<p class="m qmore">และอีก ${QA.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>${HF.u?'ไม่มีงานค้างในระดับนี้':'ไม่มีงานค้าง'}</b><span>${HF.u?`ไม่มีงานระดับ ${IURG[HF.u][1]} ที่เปิดอยู่`:'เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่'}</span></div>`}</div>
+   ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${QA.length>QN?`<p class="m qmore">และอีก ${QA.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>${HF.u?'ไม่มีงานค้างในระดับนี้':'ไม่มีงานค้าง'}</b><span>${HF.u?`ไม่มีงานระดับ ${IURG[HF.u][1]} ที่เปิดอยู่`:'เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่'}</span></div>`}
+   <section class="qsec" aria-label="ปิดงานล่าสุด"><div class="chd"><div><h2>ปิดงานล่าสุด</h2><p class="m">${DA.length?`${Math.min(DN,DA.length)} งานที่ปิดล่าสุด`:'ยังไม่มีงานที่ปิด'}</p></div>${DA.length>DN?`<button class="btn sm" data-golist='{"st":"closed"}'>ดูทั้งหมด</button>`:''}</div>
+   ${DA.length?`<div class="q">${DA.slice(0,DN).map(dRow).join('')}</div>`:`<div class="qempty sm"><span>${HF.u?`ยังไม่มีงานระดับ ${IURG[HF.u][1]} ที่ปิด`:'งานที่ปิดแล้วจะแสดงที่นี่'}</span></div>`}</section></div>
   <div class="card fcard ${P.length?'on':''}" aria-live="polite"><div class="chd"><div><h2>${P.length?'<span class="adot"></span>':''}แจ้งซ่อมใหม่ (${P.length})</h2><p class="m">งานที่ยังไม่มีช่างรับ ใหม่สุดขึ้นก่อน</p></div></div>
    ${P.length?`<div class="feed">${P.slice(0,4).map(feed).join('')}</div>${P.length>4?`<p class="m qmore">และอีก ${P.length-4} งาน ดูได้ในงานที่ยังเปิด</p>`:''}`:`<div class="qempty sm">${ico('done')}<b>ไม่มีงานรอช่างรับ</b></div>`}</div>
   <div class="card dcard"><div class="chd"><div><h2>งานเข้า แยกแผนก</h2><p class="m">${pLabel()} แยกตามประเภทงาน</p></div></div>${deptBars(inP)}</div>
