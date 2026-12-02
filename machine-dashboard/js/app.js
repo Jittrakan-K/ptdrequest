@@ -250,7 +250,9 @@ function renderShell(){
  if(!canView(curView))curView=ME?'home':'new';
  route();}
 const crumb=v=>{let g='';for(const n of NAV){if(n.g)g=n.g;else if(n.v===v)return `<p class="crumb">${g} / ${n.t}</p>`;}return '';};
-function route(){document.body.classList.toggle('v-home',curView==='home');if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
+function fitZoom(){const nav=document.getElementById('nav'),nw=nav&&nav.offsetParent?nav.offsetWidth:0,z=Math.max(.62,Math.min(1.2,(innerWidth-nw)/1500,(innerHeight-64)/860));document.documentElement.style.setProperty('--fz',z.toFixed(3));}
+addEventListener('resize',fitZoom);
+function route(){document.body.classList.toggle('v-home',curView==='home');fitZoom();if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
  if(ME&&!dataReady&&curView!=='new'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';return;}
  $('#main').innerHTML=(curView==='home'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();}
 function go(v){if(!canView(v)){if(!ME){afterLogin=v;showLogin=true;renderShell();return;}v='home';}curView=v;try{history.replaceState(null,'','#'+(v==='scan'?'m='+encodeURIComponent(scanM):v));}catch(e){}route();window.scrollTo(0,0);}
@@ -508,7 +510,7 @@ function vHome(){
   <div class="card qcard"><div class="chd"><div><h3>งานที่ยังเปิด (${open.length})</h3><p class="m">งานที่ยังไม่มีช่างรับขึ้นก่อน เวลานับสดทุก 20 วินาที</p></div>${open.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div>
    ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${open.length>QN?`<p class="m qmore">และอีก ${open.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>ไม่มีงานค้าง</b><span>เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่</span></div>`}</div>
   <div class="card fcard ${P.length?'on':''}" aria-live="polite"><div class="chd"><div><h3>${P.length?'<span class="adot"></span>':''}แจ้งซ่อมใหม่ (${P.length})</h3><p class="m">งานที่ยังไม่มีช่างรับ ใหม่สุดขึ้นก่อน</p></div></div>
-   ${P.length?`<div class="feed">${P.map(feed).join('')}</div>`:`<div class="qempty sm">${ico('done')}<b>ไม่มีงานรอช่างรับ</b></div>`}</div>
+   ${P.length?`<div class="feed">${P.slice(0,4).map(feed).join('')}</div>${P.length>4?`<p class="m qmore">และอีก ${P.length-4} งาน ดูได้ที่รายการด้านซ้าย</p>`:''}`:`<div class="qempty sm">${ico('done')}<b>ไม่มีงานรอช่างรับ</b></div>`}</div>
   <div class="card"><div class="chd"><div><h3>งานเข้า แยกแผนก</h3><p class="m">${pLabel()} แยกตามประเภทงาน</p></div></div>${deptBars(inP)}</div>
   <div class="card duo"><div><div class="chd"><div><h3>ภาระงานช่าง</h3><p class="m">3 อันดับ งานที่ยังเปิดของแต่ละคน</p></div></div>${TE.length?hbars(tRows,0,'ช่างทุกคนว่าง'):'<p class="empty">ยังไม่มีช่างในระบบ</p>'}</div>
    <div><div class="chd"><div><h3>เครื่องที่แจ้งซ่อมบ่อย</h3><p class="m">3 อันดับ ${pLabel()}</p></div></div>${hbars(top,0,'ยังไม่มีการแจ้งซ่อมในช่วงนี้')}</div></div>
@@ -913,7 +915,7 @@ FB.auth.onAuthStateChanged(async user=>{if(loggingIn)return;
   DB.users=[u];startSession(code);startData();curView=startView&&canView(startView)?startView:'home';renderShell();checkNew(true);}
  catch(e){FB.ready();fbErr(e);}});
 /* left menu: hide or show, remembered on this device */
-function setNav(hide){document.documentElement.classList.toggle('nav-off',hide);const b=document.getElementById('navTg');if(b){b.innerHTML=ico('panel');const t=hide?'แสดงเมนูด้านซ้าย':'ซ่อนเมนูด้านซ้าย';b.title=t;b.setAttribute('aria-label',t);b.setAttribute('aria-expanded',String(!hide));}try{localStorage.setItem('md-nav',hide?'off':'on');}catch(e){}}
+function setNav(hide){document.documentElement.classList.toggle('nav-off',hide);const b=document.getElementById('navTg');if(b){b.innerHTML=ico('panel');const t=hide?'แสดงเมนูด้านซ้าย':'ซ่อนเมนูด้านซ้าย';b.title=t;b.setAttribute('aria-label',t);b.setAttribute('aria-expanded',String(!hide));}try{localStorage.setItem('md-nav',hide?'off':'on');}catch(e){}if(typeof fitZoom==='function')fitZoom();}
 (function(){let v=null;try{v=localStorage.getItem('md-nav');}catch(e){}setNav(v==='off');const b=document.getElementById('navTg');if(b)b.onclick=()=>setNav(!document.documentElement.classList.contains('nav-off'));})();
 function setTheme(d){document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.theme=d?'dark':'light';const b=document.getElementById('thm');if(b){b.innerHTML=ico(d?'sun':'moon');b.title=d?'เปลี่ยนเป็นโหมดกลางวัน':'เปลี่ยนเป็นโหมดกลางคืน';}try{localStorage.setItem('pt-theme',d?'dark':'light');}catch(e){}}
 (function(){let t=null;try{t=localStorage.getItem('pt-theme');}catch(e){}setTheme(t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches));const b=document.getElementById('thm');if(b)b.onclick=()=>setTheme(!document.documentElement.classList.contains('dark'));})();
