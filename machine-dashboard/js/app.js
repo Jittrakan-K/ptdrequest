@@ -232,15 +232,24 @@ function pinDialog(){const u=meUser();const d=document.createElement('div');d.cl
 let curView='new';
 const VIEWS={report:vReport,scan:vScan,qr:vQr,new:vNew,mine:vMine,home:vHome,list:vList,tpm:vTpm,data:vData,users:vUsers,settings:vSettings};
 const AFTER={report:bindReport,scan:bindScan,qr:bindQr,new:bindNew,home:bindHome,list:bindList,tpm:bindTpm,data:bindData,users:bindUsers,settings:bindSettings};
+/* phones: the bottom bar keeps 4 main pages; the rest open from 'เพิ่มเติม' */
+const MAIN_TABS=['home','list','new','mine'];
+function moreSheet(){let m=$('#moreSheet');const b=$('#navMore');if(m){m.remove();b.setAttribute('aria-expanded','false');return;}
+ m=document.createElement('div');m.id='moreSheet';m.className='moresheet';m.setAttribute('role','menu');
+ m.innerHTML=NAV.filter(n=>n.v&&!MAIN_TABS.includes(n.v)&&canView(n.v)).map(n=>`<button role="menuitem" data-go="${n.v}" class="${curView===n.v?'on':''}">${ico(n.ic)}<span>${n.t}</span></button>`).join('');
+ document.body.appendChild(m);b.setAttribute('aria-expanded','true');
+ m.onclick=e=>{const x=e.target.closest('[data-go]');if(x){m.remove();b.setAttribute('aria-expanded','false');go(x.dataset.go);}};}
+document.addEventListener('click',e=>{const m=$('#moreSheet');if(m&&!m.contains(e.target)&&!(e.target.closest&&e.target.closest('#navMore'))){m.remove();const b=$('#navMore');if(b)b.setAttribute('aria-expanded','false');}});
 function renderShell(){
  const app=document.querySelector('.app'),top=document.querySelector('.top');
  if(showLogin&&!ME){app.hidden=true;top.hidden=true;$('#loginBox').hidden=false;if(needSetup()){$('#loginBox').innerHTML=setupView();bindSetup();}else{$('#loginBox').innerHTML=loginView();bindLogin();}return;}
  top.hidden=false;$('#loginBox').hidden=true;$('#loginBox').innerHTML='';document.onkeydown=null;app.hidden=false;
  const u=meUser();
  $('#nav').innerHTML=NAV.map(n=>{if(n.g)return `<div class="grp">${n.g}</div>`;const lock=!ME&&!n.pub;if(ME&&!canView(n.v))return '';
-  return `<a href="#${n.v}" data-v="${n.v}" class="${lock?'lock':''}"><span class="ic">${ico(n.ic)}</span><span class="tl">${n.t}</span><span class="ts">${n.s||n.t}</span>${n.badge?'<span class="badge" id="poolBadge" hidden>0</span>':''}</a>`;}).join('')+(ME?'':'<button type="button" class="btn pri nlogin" id="navLogin">เข้าสู่ระบบ (ทีมซ่อมบำรุง)</button>');
+  return `<a href="#${n.v}" data-v="${n.v}" class="${lock?'lock':''}"><span class="ic">${ico(n.ic)}</span><span class="tl">${n.t}</span><span class="ts">${n.s||n.t}</span>${n.badge?'<span class="badge" id="poolBadge" hidden>0</span>':''}</a>`;}).join('')+(ME?`<button type="button" class="nmore" id="navMore" aria-haspopup="menu" aria-expanded="false"><span class="ic">${ico('menu')}</span><span class="ts">เพิ่มเติม</span></button>`:'<button type="button" class="btn pri nlogin" id="navLogin">เข้าสู่ระบบ (ทีมซ่อมบำรุง)</button>');
  document.querySelectorAll('#nav .grp').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('grp')){if(n.tagName==='A')any=true;n=n.nextElementSibling;}g.hidden=!any;});
  if($('#navLogin'))$('#navLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
+ if($('#navMore'))$('#navMore').onclick=e=>{e.stopPropagation();moreSheet();};
  $('#who').innerHTML=u?`<button class="ib" id="qrScan" title="สแกน QR เครื่องจักร" aria-label="สแกน QR เครื่องจักร">${ico('scan')}</button>${has('admin')?Chrome.previewBtn():''}<button class="bell ib" id="bell" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">${ico('bell')}<span id="bellN" hidden></span></button>
   ${Chrome.userMenu(u,[{id:'myPin',ic:'key',t:'เปลี่ยน PIN'},{id:'lgOut',ic:'logout',t:'ออกจากระบบ',cls:'danger'}])}`
   :`<button class="btn sm pri" id="topLogin">เข้าสู่ระบบ</button>`;
@@ -335,7 +344,7 @@ function poolCard(j,mode){const a=AMAP[j.m]||{},nw=now(),over=canAssign(j);
   <div>${esc(j.m)} ${esc(a.name||'')} <span class="m">· ${esc(ZSHORT[j.z]||'')}</span></div><div class="m">${esc(j.reqNeed||'')}</div><div class="m">รอช่างมาแล้ว ${tmr(j.repAt)}</div></div>
   <div class="row">${mode==='tech'?`<button class="btn pri sm" data-claim="${esc(j.id)}">รับงาน</button><button class="btn sm" data-start="${esc(j.id)}" title="รับงานและเริ่มจับเวลาซ่อมทันที">เริ่มซ่อม</button>`:''}<button class="btn sm" data-open="${esc(j.id)}">${mode==='sup'&&over?'มอบหมาย':'ดู'}</button></div></div>`;}
 function jobTable(L,empty){if(!L.length)return `<p class="empty">${empty}</p>`;const nw=now();
- return `<div class="tw"><table><thead><tr><th>เลขที่</th><th>เครื่อง</th><th>อาการ</th><th>ทีมช่าง</th><th>ขั้นตอน</th><th class="num">อายุงาน</th></tr></thead><tbody>${L.map(j=>{const a=AMAP[j.m]||{},k=curStep(j);
+ return `<div class="tw"><table class="jtab"><thead><tr><th>เลขที่</th><th>เครื่อง</th><th>อาการ</th><th>ทีมช่าง</th><th>ขั้นตอน</th><th class="num">อายุงาน</th></tr></thead><tbody>${L.map(j=>{const a=AMAP[j.m]||{},k=curStep(j);
   return `<tr class="click" data-open="${esc(j.id)}"><td class="id mono">${esc(j.id)}<div class="m">${thDT(j.repAt)}</div></td><td>${esc(j.m)}<div class="m">${esc(a.name||'')}</div><div class="m">${esc(ZSHORT[j.z]||'')}</div></td><td><div class="clamp">${esc(j.need||j.reqNeed||'')}</div>${catChip(j)}</td><td>${j.techs.length?esc(j.techs.join(', ')):'<span class="m">ยังไม่มีช่างรับ</span>'}</td><td>${stChip(j)}<div class="pw" style="margin-top:4px"><div class="prog"><i style="width:${pct(j)}%"></i></div></div></td><td class="num">${k?(arrived(j)?tmr(j.arrive.t)+'<div class="m">กำลังซ่อม</div>':tmr(j.repAt)+'<div class="m">รอช่าง</div>'):age(hrs(j.repAt,closedAt(j)||nw))}</td></tr>`;}).join('')}</tbody></table></div>`;}
 function vMine(){const u=meUser(),P=pool(),parts=[];
  if(isTech()){const mine=DB.jobs.filter(j=>isOpen(j)&&j.techs.includes(tName(u))).sort((a,b)=>a.repAt.localeCompare(b.repAt));

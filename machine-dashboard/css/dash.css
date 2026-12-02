@@ -326,3 +326,71 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 @media (max-width:640px){:root:not(.pt-auto) nav a[data-v="report"]{display:none}}
 .info .span2{grid-column:span 2}
 @media (max-width:640px){.info .span2{grid-column:1/-1}}
+
+/* ---------- phones ---------- */
+@media (max-width:640px){
+  /* job window above the bottom menu, full-height sheet */
+  .modal{z-index:100;padding:0!important;align-items:stretch}
+  .mbox{min-height:100%;border-radius:0;padding:18px 14px calc(24px + env(safe-area-inset-bottom))!important}
+  .mbox .x{top:8px;right:8px}
+  .mbox h2{padding-right:40px}
+  .mbox .sec{padding:14px 12px}
+  .tsec .btn{margin-left:0;width:100%}
+  .info .span2{grid-column:1/-1}
+
+  /* job tables become cards */
+  .hz .jtab thead{display:none}
+  .hz .jtab,.hz .jtab tbody{display:block}
+  .hz .jtab tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 4px;border-bottom:1px solid var(--hz-track)}
+  .hz .jtab td{display:block;padding:0!important;border:0!important}
+  .hz .jtab td:nth-child(1){grid-column:1;grid-row:1}
+  .hz .jtab td:nth-child(6){grid-column:2;grid-row:1/3;text-align:right}
+  .hz .jtab td:nth-child(2){grid-column:1;grid-row:2}
+  .hz .jtab td:nth-child(3){grid-column:1/-1;margin-top:4px}
+  .hz .jtab td:nth-child(4){grid-column:1/-1;font-size:13px;color:var(--hz-label)}
+  .hz .jtab td:nth-child(5){grid-column:1/-1}
+  .hz .jtab td:nth-child(2) .m{display:inline;margin-left:6px}
+  .hz .jtab tr.click:hover td{background:transparent}
+  .hz .jtab tr.click:active{background:var(--hz-bg)}
+  .steps li{min-width:0}
+  .steps li em{font-size:10.5px;line-height:1.3;display:block;padding:0 2px}
+  .steps .sdt{font-size:9.5px}
+  .hz .jlist{padding:4px 14px}
+
+  /* open-job cards: actions in one row under the text */
+  .pi{grid-template-columns:minmax(0,1fr);padding:12px 12px 12px 28px}
+  .pi>.row:last-child{display:flex;gap:8px}
+  .pi>.row:last-child .btn{flex:1;min-height:40px}
+
+  /* wide tables (report, users): scroll inside the card, first column stays put */
+  .hz .tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}
+  .rtab{font-size:13px}
+  .rtab th,.rtab td{padding:8px 8px}
+  .rtab td:first-child,.rtab th:first-child,.utab td:first-child,.utab th:first-child{position:sticky;left:0;z-index:1;background:var(--hz-card)}
+  .rhead .row{width:100%}
+  .rhead select{flex:1}
+  .hz h1{font-size:24px}
+  .qrlink .btn{width:100%}
+}
+@media (max-width:640px){
+  /* bottom menu: every item fits, no sideways scroll */
+  :root:not(.pt-auto) nav{overflow-x:hidden}
+  :root:not(.pt-auto) nav a{flex:1 1 0;min-width:0;padding:6px 2px}
+  :root:not(.pt-auto) nav a .ts{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+  :root:not(.pt-auto) nav a:not([data-v="home"]):not([data-v="list"]):not([data-v="new"]):not([data-v="mine"]){display:none}
+  .nmore{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:6px 2px;border:0;border-radius:8px;background:transparent;color:var(--ink2);font:inherit;cursor:pointer}
+  .nmore .ic svg.i{width:20px;height:20px;margin:0}
+  .nmore .ts{font-size:11px}
+  .nmore[aria-expanded="true"]{background:var(--accent-soft);color:var(--accent)}
+  .moresheet{position:fixed;z-index:70;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px -12px var(--shadow)}
+  .moresheet button{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;border:0;border-radius:10px;background:var(--hz-bg);color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+  .moresheet button.on{background:var(--accent-soft);color:var(--accent)}
+  .moresheet svg.i{width:19px;height:19px;margin:0;flex:none;color:var(--accent)}
+}
+@media (min-width:641px){.nmore{display:none}}
+@media (max-width:400px){
+  .top .brand{gap:8px}
+  .top .brand .logo{height:19px}
+  .top .brand b{font-size:11.5px}
+  .tools .ib,.tools .bell,.tools .thm,.tools .avatar{width:32px!important;height:32px!important}
+}
