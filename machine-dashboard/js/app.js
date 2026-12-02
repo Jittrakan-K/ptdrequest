@@ -233,11 +233,11 @@ function renderShell(){
   return `<a href="#${n.v}" data-v="${n.v}" class="${lock?'lock':''}"><span class="ic">${ico(n.ic)}</span><span class="tl">${n.t}</span><span class="ts">${n.s||n.t}</span>${n.badge?'<span class="badge" id="poolBadge" hidden>0</span>':''}</a>`;}).join('')+(ME?'':'<button type="button" class="btn pri nlogin" id="navLogin">เข้าสู่ระบบ (ทีมซ่อมบำรุง)</button>');
  document.querySelectorAll('#nav .grp').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('grp')){if(n.tagName==='A')any=true;n=n.nextElementSibling;}g.hidden=!any;});
  if($('#navLogin'))$('#navLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
- $('#who').innerHTML=u?`${has('admin')?Chrome.previewBtn():''}<button class="bell ib" id="bell" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">${ico('bell')}<span id="bellN" hidden></span></button>
+ $('#who').innerHTML=u?`<button class="ib" id="qrScan" title="สแกน QR เครื่องจักร" aria-label="สแกน QR เครื่องจักร">${ico('scan')}</button>${has('admin')?Chrome.previewBtn():''}<button class="bell ib" id="bell" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">${ico('bell')}<span id="bellN" hidden></span></button>
   ${Chrome.userMenu(u,[{id:'myPin',ic:'key',t:'เปลี่ยน PIN'},{id:'lgOut',ic:'logout',t:'ออกจากระบบ',cls:'danger'}])}`
   :`<button class="btn sm pri" id="topLogin">เข้าสู่ระบบ</button>`;
  if(u){Chrome.bindMenu();$('#lgOut').onclick=()=>logout('ออกจากระบบแล้ว');$('#myPin').onclick=pinDialog;$('#bell').onclick=e=>{e.stopPropagation();toggleNotif();};
-  if($('#mobPrev'))$('#mobPrev').onclick=Chrome.mobilePreview;}
+  if($('#mobPrev'))$('#mobPrev').onclick=Chrome.mobilePreview;$('#qrScan').onclick=openScanner;}
  else $('#topLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
  if(!canView(curView))curView=ME?'home':'new';
  route();}
@@ -338,7 +338,7 @@ function vMine(){const u=meUser(),P=pool(),parts=[];
   parts.push(`<div class="card ${parts.length?'mt':''}"><h3>หัวหน้างาน: งานเกินเวลาที่ยังไม่มีช่างรับ (${over.length})</h3>${over.length?`<div class="pool">${over.map(j=>poolCard(j,'sup')).join('')}</div>`:'<p class="empty">ไม่มีงานเกินเวลา</p>'}
    ${P.length>over.length?`<p class="m">งานรอช่างสมัครใจรับ (ยังไม่ถึงเวลามอบหมาย) ${P.length-over.length} งาน</p>`:''}</div>`);
   parts.push(`<div class="card mt"><h3>รอหัวหน้าทบทวน TPM (${uns.length})</h3>${jobTable(uns,'ไม่มีงานรอทบทวน')}</div>`);}
- return `<h1>งานของฉัน</h1><p class="sub">${esc(u.name)} · ${u.roles.map(r=>ROLES[r]).join(', ')}</p>${parts.join('')}`;}
+ return `<button class="btn pri big scanbig" type="button" data-scanqr>${ico('scan')}สแกน QR ที่เครื่องจักร</button><h1>งานของฉัน</h1><p class="sub">${esc(u.name)} · ${u.roles.map(r=>ROLES[r]).join(', ')}</p>${parts.join('')}`;}
 
 /* ================= สแกน QR ที่เครื่อง ================= */
 let scanM='',prefillM='',qrZ='A',qrQ='';
@@ -354,6 +354,32 @@ function vScan(){const a=AMAP[scanM];
  <div class="card mt"><p class="m" style="margin:0 0 10px">เครื่องมีปัญหาใหม่?</p><button class="btn big" id="scNew">${ico('plus')}แจ้งซ่อมเครื่องนี้</button></div>`;}
 function bindScan(){if($('#scLogin'))$('#scLogin').onclick=()=>{afterLogin='scan';showLogin=true;renderShell();};
  if($('#scNew'))$('#scNew').onclick=()=>{prefillM=scanM;go('new');};}
+/* in-app QR scanner: opens the camera inside the web app, so a home-screen app never hands off to Safari */
+let jsqrLib=null,scanStop=null;
+const loadJsQR=()=>jsqrLib=jsqrLib||new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='../shared/vendor/jsQR.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc);});
+// a sticker holds ...#m=<id>; a bare machine id also works
+function machineFromQR(t){t=String(t||'').trim();const m=t.match(/#m=([^&#\s]+)/);const id=decodeURIComponent(m?m[1]:t).toUpperCase();return AMAP[id]?id:'';}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-scanqr]'))openScanner();});
+function openScanner(){if($('#qrs'))return;const d=document.createElement('div');d.id='qrs';d.className='qrscan';
+ d.innerHTML=`<div class="qsbox" role="dialog" aria-modal="true" aria-label="สแกน QR เครื่องจักร"><div class="qshd"><b>สแกน QR เครื่องจักร</b><button class="ib2" data-x aria-label="ปิด">${ico('x')}</button></div>
+  <div class="qsview"><video playsinline muted></video><span class="qsframe"></span></div><p class="qsmsg" role="status">กำลังเปิดกล้อง…</p>
+  <form class="qsman"><input name="mid" placeholder="หรือพิมพ์รหัสเครื่อง เช่น AVP-001" autocomplete="off" aria-label="รหัสเครื่อง"><button class="btn" type="submit">เปิด</button></form></div>`;
+ document.body.appendChild(d);const v=d.querySelector('video'),msg=t=>d.querySelector('.qsmsg').textContent=t;let stream=null,raf=0,done=false;
+ const close=()=>{done=true;cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());d.remove();document.removeEventListener('keydown',k);scanStop=null;};
+ const k=e=>{if(e.key==='Escape')close();};document.addEventListener('keydown',k);scanStop=close;
+ const hit=id=>{close();scanM=id;go('scan');};
+ d.querySelector('[data-x]').onclick=close;d.onclick=e=>{if(e.target===d)close();};
+ d.querySelector('.qsman').onsubmit=e=>{e.preventDefault();const id=machineFromQR(e.target.mid.value);if(id)hit(id);else msg('ไม่พบรหัสเครื่องนี้ในทะเบียน');};
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg('อุปกรณ์นี้เปิดกล้องจากเว็บไม่ได้ พิมพ์รหัสเครื่องด้านล่างแทน');return;}
+ navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(async s=>{if(done){s.getTracks().forEach(t=>t.stop());return;}stream=s;v.srcObject=s;await v.play();msg('ส่องกล้องไปที่ QR บนเครื่องจักร');
+  const det='BarcodeDetector' in window?new BarcodeDetector({formats:['qr_code']}):null;if(!det)await loadJsQR();
+  const c=document.createElement('canvas'),cx=c.getContext('2d',{willReadFrequently:true});let last=0,busy=false;
+  const tick=async ts=>{if(done)return;raf=requestAnimationFrame(tick);if(busy||ts-last<150||!v.videoWidth)return;last=ts;busy=true;
+   try{let txt='';if(det){const r=await det.detect(v);txt=r[0]&&r[0].rawValue;}
+    else{const sc=Math.min(1,640/v.videoWidth);c.width=v.videoWidth*sc;c.height=v.videoHeight*sc;cx.drawImage(v,0,0,c.width,c.height);const r=jsQR(cx.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:'dontInvert'});txt=r&&r.data;}
+    if(txt){const id=machineFromQR(txt);if(id){try{navigator.vibrate&&navigator.vibrate(60);}catch(e){}return hit(id);}msg('QR นี้ไม่ใช่สติกเกอร์เครื่องจักรของระบบ');}}catch(e){}busy=false;};
+  raf=requestAnimationFrame(tick);})
+ .catch(()=>msg('เปิดกล้องไม่ได้ อนุญาตการใช้กล้องในการตั้งค่าเบราว์เซอร์ หรือพิมพ์รหัสเครื่องด้านล่างแทน'));}
 let qrLib=null;
 const loadQR=()=>qrLib=qrLib||new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='../shared/vendor/qrcode.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc);});
 const scanURL=id=>location.origin+location.pathname+'#m='+encodeURIComponent(id);

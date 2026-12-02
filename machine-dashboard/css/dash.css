@@ -267,3 +267,19 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 .tsel{display:flex;align-items:center;gap:6px}
 .tsel select{flex:1;min-width:0}
 [data-addtech] svg.i{width:16px;height:16px;margin:0 4px 0 0;vertical-align:-3px}
+
+/* in-app QR scanner */
+.qrscan{position:fixed;inset:0;z-index:210;display:grid;place-items:center;padding:16px;background:var(--scrim)}
+.qsbox{width:min(420px,100%);display:flex;flex-direction:column;gap:12px;padding:16px;background:var(--panel);border-radius:20px;box-shadow:0 24px 60px -20px var(--shadow)}
+.qshd{display:flex;align-items:center;justify-content:space-between}
+.qshd b{font-size:16px;color:var(--ink)}
+.qsview{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--steel)}
+.qsview video{width:100%;height:100%;object-fit:cover;display:block}
+.qsframe{position:absolute;inset:18%;border:3px solid var(--on-accent);border-radius:16px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.qsmsg{margin:0;text-align:center;font-size:14px;color:var(--ink2)}
+.qsman{display:flex;gap:8px}
+.qsman input{flex:1;min-width:0;height:44px;margin:0}
+.qsman .btn{height:44px}
+.scanbig{display:none}
+.scanbig svg.i{width:20px;height:20px;margin:0 8px 0 0;vertical-align:-4px}
+@media (max-width:880px){.scanbig{display:block;width:100%;margin:0 0 16px}}
