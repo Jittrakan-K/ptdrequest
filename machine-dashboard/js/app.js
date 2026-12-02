@@ -326,9 +326,13 @@ function bindNew(){
  function suggest(){const a=mFrom(),q=frm.reqNeed.value.trim().toLowerCase(),sc={};
   const add=(t,w)=>{t=String(t||'').trim();if(t&&t.length<=160)sc[t]=(sc[t]||0)+w;};
   hist().forEach((t,i)=>add(t,30-i));DB.jobs.forEach(j=>add(j.reqNeed,a&&j.m===a.id?20:1));
-  const L=Object.keys(sc).filter(t=>t.toLowerCase()!==q&&(!q||t.toLowerCase().includes(q))).sort((x,y)=>sc[y]-sc[x]).slice(0,8);
-  $('#sugg').hidden=!L.length;$('#suggL').innerHTML=L.map(t=>`<button type="button" class="sgc">${esc(t)}</button>`).join('');}
- $('#suggL').onclick=e=>{const b=e.target.closest('.sgc');if(!b)return;frm.reqNeed.value=b.textContent;frm.reqNeed.dispatchEvent(new Event('input',{bubbles:true}));frm.reqNeed.focus();};
+  const off=new Set(DB.cfg.hideSugg||[]); // removed by the admin, hidden on every device
+  const L=Object.keys(sc).filter(t=>!off.has(t)&&t.toLowerCase()!==q&&(!q||t.toLowerCase().includes(q))).sort((x,y)=>sc[y]-sc[x]).slice(0,8),adm=has('admin');
+  $('#sugg').hidden=!L.length;$('#suggL').innerHTML=L.map(t=>adm?`<span class="sgw"><button type="button" class="sgc">${esc(t)}</button><button type="button" class="sgx" aria-label="ลบ &quot;${esc(t)}&quot; ออกจากรายการที่เคยแจ้ง" title="ลบออกจากรายการ">${ico('x')}</button></span>`:`<button type="button" class="sgc">${esc(t)}</button>`).join('');}
+ $('#suggL').onclick=e=>{const x=e.target.closest('.sgx');
+  if(x&&has('admin')){const t=x.previousElementSibling.textContent;DB.cfg.hideSugg=[t,...(DB.cfg.hideSugg||[]).filter(v=>v!==t)].slice(0,300);
+   try{localStorage.setItem('md-need-hist',JSON.stringify(hist().filter(v=>v!==t)));}catch(er){}save();suggest();toast('ลบ "'+t.slice(0,40)+'" ออกจากรายการแล้ว');return;}
+  const b=e.target.closest('.sgc');if(!b)return;frm.reqNeed.value=b.textContent;frm.reqNeed.dispatchEvent(new Event('input',{bubbles:true}));frm.reqNeed.focus();};
  fillM();if(prefillM){frm.machine.value=prefillM;prefillM='';sync();}
  frm.addEventListener('input',e=>{sync();const l=e.target.closest('label');if(l){const er=l.querySelector('.ferr');if(er)er.textContent='';}e.target.classList.remove('err');if(e.target.name==='iurg'){frm.querySelector('[data-for=iurg]').textContent='';$('#urgChoice').classList.remove('err');}});
  $('#frmReset').onclick=async()=>{const typed=frm.reqName.value.trim()||frm.reqNeed.value.trim()||frm.machine.value;if(typed&&!await askDialog('<p>ล้างข้อมูลที่กรอกไว้ทั้งหมด?</p>','ล้างฟอร์ม'))return;route();};

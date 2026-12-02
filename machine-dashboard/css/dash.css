@@ -449,3 +449,13 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 
 /* signed out on a phone there is only the request form: no bottom menu */
 @media (max-width:880px){body.anon #nav{display:none}body.anon main{padding-bottom:calc(32px + env(safe-area-inset-bottom))}}
+
+/* symptom suggestions: admin can remove one */
+.sgw{display:inline-flex;align-items:stretch;max-width:100%;border:1px solid var(--line2);border-radius:999px;background:var(--panel);transition:border-color .15s var(--ease)}
+.sgw:hover,.sgw:focus-within{border-color:var(--accent)}
+.sgw .sgc{border:0;background:transparent;border-radius:999px 0 0 999px;padding-right:6px;min-width:0}
+.sgx{display:grid;place-items:center;width:30px;border:0;border-radius:0 999px 999px 0;background:transparent;color:var(--muted);cursor:pointer;transition:color .15s var(--ease),background-color .15s var(--ease)}
+.sgx svg.i{width:14px;height:14px;margin:0}
+.sgx:hover{color:var(--bad);background:var(--bad-soft)}
+.sgx:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;transition:none}
+@media (pointer:coarse){.sgx{width:40px}}
