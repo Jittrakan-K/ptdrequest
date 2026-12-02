@@ -62,7 +62,7 @@ span.ust{cursor:default}
 .hz .hzhead .sub{margin:4px 0 0;color:var(--hz-label)}
 .hz .hfil{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px;background:var(--hz-card);border:0;border-radius:999px;box-shadow:0 8px 24px -10px var(--hz-shadow)}
 .hz .hfil .seg{border:0;background:var(--hz-bg);border-radius:999px;padding:3px}
-.hz .hfil .seg button{border-radius:999px;padding:5px 14px}
+.hz .hfil .seg button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 14px;border-radius:999px;line-height:1.2}
 .hz .hfil .seg button.on{background:var(--accent)!important;color:var(--accent-ink)!important;box-shadow:none}
 .hz .hfil select{min-width:150px;border:0;border-radius:999px;background-color:var(--hz-bg);color:var(--hz-ink);padding:7px 30px 7px 14px;font-size:14px}
 
@@ -112,7 +112,7 @@ span.ust{cursor:default}
   .hz h1{font-size:24px}
   .hz .hfil{border-radius:16px;width:100%}
   .hz .hfil .seg{flex:1 1 100%;display:flex}
-  .hz .hfil .seg button{flex:1;padding:5px 6px}
+  .hz .hfil .seg button{flex:1;padding:0 6px}
   .hz .hfil select{flex:1 1 40%;min-width:0}
   .hz .kgrp header{padding:10px 14px 8px}
   .hz .kt{padding:12px 14px 14px}
@@ -188,11 +188,17 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .dash .tw td{padding:7px 6px}
   .dash .qcard .q{flex:1;min-height:0;overflow:auto}
   /* workload + machines share one short card: tighter rhythm, and the two halves split whatever height there is */
-  .dash .duo{gap:8px;flex:1;min-height:0}
-  .dash .duo>div{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:flex-start}
-  .dash .duo>div+div{padding-top:8px}
-  .dash .duo .chd{margin-bottom:2px}
-  .dash .duo .hbar{margin:3px 0}
+  /* bar cards: rows share the card height evenly instead of bunching at the top */
+  .dash .hrows{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly}
+  .dash .hrows .hbar,.dash .hrows .hbar.drow{margin:0}
+  .dash .hbar{font-size:14px;gap:12px}
+  .dash .dcard .hbar.drow{grid-template-columns:minmax(0,132px) minmax(0,1fr) 28px}
+  .dash .drow .cl small{margin-top:2px}
+  .dash .dcard .legend{margin:2px 0 4px}
+  .dash .duo{gap:0;flex:1;min-height:0}
+  .dash .duo>div{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+  .dash .duo>div+div{margin-top:12px;padding-top:12px}
+  .dash .duo .chd{margin-bottom:4px}
 }
 @media (min-width:1100px) and (max-width:2099px) and (min-height:650px){
   .dash .kt{padding:9px 14px 11px}
@@ -226,6 +232,8 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 /* Overview: live queue of open jobs */
 .dash .dgrid>.qcard{grid-column:1/-1}
 .qcard .chd{align-items:center}
+.hz .qtools{gap:8px;flex-wrap:nowrap}
+.hz .qtools select{width:auto;min-width:128px;height:34px;margin:0;border:0;border-radius:999px;background-color:var(--hz-bg);color:var(--hz-ink);padding:0 30px 0 14px;font-size:13.5px}
 .q{display:flex;flex-direction:column}
 .qr{display:grid;grid-template-columns:minmax(96px,.8fr) minmax(0,2fr) minmax(0,1.6fr) minmax(88px,.9fr);align-items:center;gap:14px;width:100%;padding:11px 12px;
   border:0;border-bottom:1px solid var(--hz-track);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:10px;transition:background-color .15s var(--ease)}
