@@ -3,7 +3,7 @@
   var loader=document.getElementById('loadingpage'),clock=document.getElementById('clock');
   setTimeout(function(){loader.hidden=true;document.body.classList.add('in');},3000);
 
-  var fmt=new Intl.DateTimeFormat('th-TH',{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  var fmt=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
   function tick(){clock.textContent=fmt.format(new Date());}
   tick();setInterval(tick,1000);
 
