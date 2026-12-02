@@ -113,3 +113,10 @@
   .hz .hbar{grid-template-columns:minmax(0,110px) minmax(0,1fr) 36px}
 }
 @media (prefers-reduced-motion: reduce){.hz .kt{transition:none}.hz .kt:hover{transform:none}}
+
+/* repair form: symptom suggestions */
+.sugg:not([hidden]){display:flex;flex-direction:column;gap:6px;margin-top:10px}
+#suggL{display:flex;flex-wrap:wrap;gap:6px}
+.sgc{max-width:100%;padding:5px 12px;border:1px solid var(--line2);border-radius:999px;background:var(--panel);color:var(--ink);font:inherit;font-size:13.5px;text-align:left;cursor:pointer;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+.sgc:hover{border-color:var(--accent);background:var(--accent-soft)}
+.sgc:focus-visible{outline:2px solid var(--accent);outline-offset:2px;transition:none}

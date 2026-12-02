@@ -4,7 +4,8 @@ const tpmItems=a=>a&&a.tpm&&TPM[a.tpm]?TPM[a.tpm][1]:[];
 const whoT=w=>w?'ช่าง':'Operator';
 const ZONES={A:'Ferrule Production Area',B:'Optical (Fiber) Production Area',E:'Motor Production Area'};
 const ZSHORT={A:'Ferrule',B:'Optical',E:'Motor'};
-const ZDEPT={A:'01 Ferrule Production',B:'02 Optical Production',E:'04 Motor Production'};
+const ZDEPT={A:'Ferrule Production',B:'Optical Production',E:'Motor Production'};
+const deptName=d=>String(d||'').replace(/^\d+\s+/,''); // older jobs stored '01 Ferrule Production'
 const CATS=[['01 Breakdown','เครื่องเสีย / หยุดผลิต','เครื่องหยุด หรือผลิตต่อไม่ได้ (นับ Downtime)'],
             ['02 Abnormality','ยังทำงานได้ แต่ผิดปกติ','ยังผลิตได้ แต่พบสิ่งผิดปกติ'],
             ['03 Machine Modification','ดัดแปลง / ย้าย / ติดตั้ง','ไม่ได้เสีย แต่ต้องการดัดแปลง ย้าย ติดตั้ง หรือเปลี่ยนโปรแกรม']];
@@ -98,7 +99,7 @@ function catChip(j){return j.cat==='01 Breakdown'?'<span class="chip bad">Breakd
 const idPre=t=>'MR'+t.slice(2,4);
 
 const assignAt=j=>addH(j.repAt,(DB.cfg.assignAfter[j.iurg]||60)/60);
-const canAssign=j=>curStep(j)==='M1'&&!j.techs.length&&now()>=assignAt(j);
+const canAssign=j=>curStep(j)==='M1'&&!j.techs.length&&(now()>=assignAt(j)||has('admin'));
 const pool=()=>DB.jobs.filter(j=>!j.cancelled&&curStep(j)==='M1'&&!j.techs.length).sort((a,b)=>(a.iurg==='S'?0:1)-(b.iurg==='S'?0:1)||a.repAt.localeCompare(b.repAt));
 
 /* ================= ผู้ใช้ / login (จำลอง: รหัสพนักงาน + PIN) ================= */
@@ -106,9 +107,7 @@ const ROLES={admin:'ผู้ดูแลระบบ',supervisor:'หัวห�
 const GRADES=['G1','G2','G3','G4','G5','G6','G7'];
 const GROLES=()=>Object.keys(ROLES).filter(k=>k!=='admin');
 function gradeRoles(g,team){const r=((DB.cfg.gradeRoles||DEF_GRADE_ROLES)[g]||[]).filter(k=>k!=='admin');if(team&&!r.includes('tech'))r.push('tech');if(!r.length)r.push(team?'tech':'viewer');return r;}
-function weakPin(pin,code){if(!/^\d{6}$/.test(pin))return 'PIN ต้องเป็นตัวเลข 6 หลัก';if(/^(\d)\1+$/.test(pin))return 'ห้ามใช้เลขซ้ำกันทั้งหมด เช่น 000000';
- const asc='01234567890',desc='09876543210';if(asc.includes(pin)||desc.includes(pin))return 'ห้ามใช้เลขเรียง เช่น 1234 หรือ 4321';if(pin===code||code.includes(pin))return 'ห้ามใช้รหัสพนักงานเป็น PIN';
- if(['1212','2580','0852','6969','1122','112233','121212','2468','13579'].includes(pin))return 'PIN นี้เดาง่ายเกินไป';return '';}
+function weakPin(pin){return /^\d{6}$/.test(pin)?'':'PIN ต้องเป็นตัวเลข 6 หลัก';} // any 6 digits, repeats and runs allowed
 function ensureUsers(){if(!Array.isArray(DB.users))DB.users=[];}
 const needSetup=()=>!DB.cfg.setupDone;
 let ME=null,lastAct=Date.now();
@@ -254,7 +253,7 @@ function vNew(){
  if(lastDone){const j=DB.jobs.find(x=>x.id===lastDone);if(j){const a=AMAP[j.m]||{};
   return `<div class="card done-card"><div class="ok-ic">${ico('check')}</div><h1 style="margin:0">บันทึกใบแจ้งซ่อมแล้ว</h1><p class="m" style="margin:4px 0 6px">เลขที่ใบแจ้งซ่อม</p>
    <div class="bigno" id="dNo">${esc(j.id)}</div><div><button class="btn sm" id="dCopy" type="button">คัดลอกเลขที่</button></div>
-   <div class="info"><div><small>เครื่อง</small>${esc(j.m)} ${esc(a.name||'')}</div><div><small>พื้นที่ / แผนก</small>${esc(ZSHORT[j.z]||'')} · ${esc(j.dept)}</div><div><small>ผู้แจ้ง</small>${esc(j.reqName)}</div><div><small>วันเวลาที่แจ้ง</small>${thDT(j.repAt)}</div><div class="wide"><small>สภาพและอาการ</small>${esc(j.reqNeed)}</div></div>
+   <div class="info"><div><small>เครื่อง</small>${esc(j.m)} ${esc(a.name||'')}</div><div><small>พื้นที่ / แผนก</small>${esc(ZSHORT[j.z]||'')} · ${esc(deptName(j.dept))}</div><div><small>ผู้แจ้ง</small>${esc(j.reqName)}</div><div><small>วันเวลาที่แจ้ง</small>${thDT(j.repAt)}</div><div class="wide"><small>สภาพและอาการ</small>${esc(j.reqNeed)}</div></div>
    <p class="m" style="margin:0 0 16px">เขียนเลขนี้ลงบนใบแจ้งซ่อมกระดาษ เพื่อใช้อ้างอิงและติดตามงาน · ระบบแจ้งเตือนช่างทุกคนแล้ว</p>
    <button class="btn pri" id="dNew" type="button">แจ้งซ่อมใบใหม่</button></div>`;}}
  return `<h1>แจ้งซ่อมเครื่องจักร</h1><p class="sub">กรอกจากใบแจ้งซ่อม · ไม่ต้องเข้าสู่ระบบ · บันทึกแล้วระบบจะรันเลขที่และแจ้งเตือนช่างทุกคน</p>
@@ -263,13 +262,14 @@ function vNew(){
    <label><span>ชื่อผู้แจ้ง <b class="req">*</b></span><input type="text" name="reqName" autocomplete="off"><em class="ferr"></em></label>
    <label><span>วันเวลาที่แจ้ง <b class="req">*</b></span><input type="datetime-local" name="repAt" value="${now()}"><em class="ferr"></em></label></div></div>
   <div class="sec"><h4><span class="sn">2</span>เครื่องจักร</h4><div class="g2">
-   <label class="full"><span>รหัส / ชื่อเครื่อง <b class="req">*</b></span><input type="search" name="machine" list="mlist" placeholder="พิมพ์รหัสหรือชื่อเครื่อง เช่น AVP-001" autocomplete="off"><em class="ferr"></em></label>
-   <label>พื้นที่ (กรอกอัตโนมัติ)<input type="text" name="zoneTxt" readonly tabindex="-1" class="auto" placeholder="เลือกเครื่องก่อน"></label>
-   <label>แผนก (กรอกอัตโนมัติ)<input type="text" name="dept" readonly tabindex="-1" class="auto" placeholder="เลือกเครื่องก่อน"></label></div>
-   <datalist id="mlist">${ASSETS.map(a=>`<option value="${esc(a.id)}">${esc(a.name)} · ${esc(ZSHORT[a.z])}</option>`).join('')}</datalist>
+   <label><span>พื้นที่</span><select name="zone"><option value="">ทุกพื้นที่</option>${Object.entries(ZONES).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+   <label><span>แผนก</span><select name="dept"><option value="">เลือกแผนก</option>${[...new Set(Object.values(ZDEPT))].map(d=>`<option>${esc(d)}</option>`).join('')}</select></label>
+   <label class="full"><span>รหัส / ชื่อเครื่อง <b class="req">*</b></span><input type="search" name="machine" list="mlist" placeholder="พิมพ์หรือเลือกรหัสเครื่อง เช่น AVP-001" autocomplete="off"><em class="ferr"></em></label></div>
+   <datalist id="mlist"></datalist>
    <div class="note mt" id="minfo">ยังไม่ได้เลือกเครื่อง</div></div>
   <div class="sec"><h4><span class="sn">3</span>สภาพและอาการ</h4>
-   <label><span>รายละเอียดสภาพเครื่องและอาการที่พบ <b class="req">*</b></span><textarea name="reqNeed" placeholder="เขียนตามที่ผู้แจ้งระบุในใบแจ้งซ่อม เช่น เครื่องหยุด ขึ้น Alarm ที่หน้าจอ มีเสียงดังที่ Spindle"></textarea><em class="ferr"></em></label></div>
+   <label><span>รายละเอียดสภาพเครื่องและอาการที่พบ <b class="req">*</b></span><textarea name="reqNeed" placeholder="เขียนตามที่ผู้แจ้งระบุในใบแจ้งซ่อม เช่น เครื่องหยุด ขึ้น Alarm ที่หน้าจอ มีเสียงดังที่ Spindle"></textarea><em class="ferr"></em></label>
+   <div class="sugg" id="sugg" hidden><span class="m">เลือกจากที่เคยแจ้ง</span><div id="suggL"></div></div></div>
   <div class="sec"><h4><span class="sn">4</span>ความเร่งด่วนเบื้องต้น (ผู้แจ้งประเมิน)</h4>
    <div class="choice" id="urgChoice">${Object.entries(IURG).map(([k,[t,l]])=>`<label><input type="radio" name="iurg" value="${k}"><span>${esc(t)}<small>Job Level เริ่มต้น ${esc(l)}</small></span></label>`).join('')}</div><em class="ferr" data-for="iurg"></em>
    <p class="m" style="margin:8px 0 0">ช่างจะระบุประเภทสภาพเครื่องและประเมินซ้ำตอนตรวจสอบ</p></div>
@@ -280,8 +280,20 @@ function bindNew(){
   $('#dCopy').onclick=()=>{const t=$('#dNo').textContent,ok=()=>toast('คัดลอก '+t+' แล้ว');try{navigator.clipboard.writeText(t).then(ok,()=>{});}catch(e){}};return;}
  const frm=$('#frm');frm.onsubmit=e=>e.preventDefault();
  const mFrom=()=>{const v=frm.machine.value.trim().toUpperCase();return AMAP[v]||ASSETS.find(a=>a.id.toUpperCase()===v.split(' ')[0])||null;};
+ const fillM=()=>{const z=frm.zone.value;$('#mlist').innerHTML=ASSETS.filter(a=>!z||a.z===z).map(a=>`<option value="${esc(a.id)}">${esc(a.name)} (${esc(ZSHORT[a.z])})</option>`).join('');};
+ let lastM=null;
  const sync=()=>{const a=mFrom();$('#minfo').innerHTML=a?`<b>${esc(a.id)}</b> ${esc(a.name)} · รุ่น ${esc(a.model||'–')}`:(frm.machine.value?'<span style="color:var(--bad)">ไม่พบรหัสเครื่องนี้ในทะเบียน</span>':'ยังไม่ได้เลือกเครื่อง');
-  frm.zoneTxt.value=a?ZONES[a.z]||'':'';frm.dept.value=a?ZDEPT[a.z]||'':'';};
+  if(a&&a!==lastM){frm.zone.value=a.z;frm.dept.value=ZDEPT[a.z]||'';fillM();}lastM=a;suggest();};
+ frm.zone.addEventListener('change',()=>{const z=frm.zone.value,a=mFrom();if(z)frm.dept.value=ZDEPT[z]||frm.dept.value;if(a&&z&&a.z!==z){frm.machine.value='';lastM=null;}fillM();sync();});
+ /* symptom suggestions: what this device typed before, plus earlier jobs (same machine first) */
+ const hist=()=>{try{return JSON.parse(localStorage.getItem('md-need-hist')||'[]');}catch(e){return [];}};
+ function suggest(){const a=mFrom(),q=frm.reqNeed.value.trim().toLowerCase(),sc={};
+  const add=(t,w)=>{t=String(t||'').trim();if(t&&t.length<=160)sc[t]=(sc[t]||0)+w;};
+  hist().forEach((t,i)=>add(t,30-i));DB.jobs.forEach(j=>add(j.reqNeed,a&&j.m===a.id?20:1));
+  const L=Object.keys(sc).filter(t=>t.toLowerCase()!==q&&(!q||t.toLowerCase().includes(q))).sort((x,y)=>sc[y]-sc[x]).slice(0,8);
+  $('#sugg').hidden=!L.length;$('#suggL').innerHTML=L.map(t=>`<button type="button" class="sgc">${esc(t)}</button>`).join('');}
+ $('#suggL').onclick=e=>{const b=e.target.closest('.sgc');if(!b)return;frm.reqNeed.value=b.textContent;frm.reqNeed.dispatchEvent(new Event('input',{bubbles:true}));frm.reqNeed.focus();};
+ fillM();
  frm.addEventListener('input',e=>{sync();const l=e.target.closest('label');if(l){const er=l.querySelector('.ferr');if(er)er.textContent='';}e.target.classList.remove('err');if(e.target.name==='iurg'){frm.querySelector('[data-for=iurg]').textContent='';$('#urgChoice').classList.remove('err');}});
  $('#frmReset').onclick=()=>{route();};
  $('#frmGo').onclick=()=>{let ok=true;const er=(n,m)=>{ok=false;const el=frm.querySelector(`[name=${n}]`);if(n==='iurg'){frm.querySelector('[data-for=iurg]').textContent=m;$('#urgChoice').classList.add('err');return;}el.classList.add('err');el.closest('label').querySelector('.ferr').textContent=m;};
@@ -293,7 +305,8 @@ function bindNew(){
   if(!iurg)er('iurg','กรุณาเลือกความเร่งด่วน');
   if(!ok){const f=frm.querySelector('.err');if(f)f.scrollIntoView({behavior:'smooth',block:'center'});return;}
   const t=frm.reqNeed.value.trim();
-  const j={id:'',m:a.id,z:a.z,dept:ZDEPT[a.z]||'',reqName:frm.reqName.value.trim(),repAt:frm.repAt.value,downAt:'',cat:'',syms:[],reqNeed:t,need:t,
+  try{localStorage.setItem('md-need-hist',JSON.stringify([t,...hist().filter(x=>x!==t)].slice(0,30)));}catch(e){}
+  const j={id:'',m:a.id,z:a.z,dept:frm.dept.value||ZDEPT[a.z]||'',reqName:frm.reqName.value.trim(),repAt:frm.repAt.value,downAt:'',cat:'',syms:[],reqNeed:t,need:t,
    iurg,recAt:nw,recBy:ME||'',techs:[],route:'fix',done:{},log:[{t:nw,x:'บันทึกใบแจ้งซ่อม'+(ME?' [บันทึกโดย '+(meUser()||{}).name+']':'')}],rcause:'',fix:''};
   const go=$('#frmGo');go.disabled=true;go.textContent='กำลังบันทึก…';
   addJob(j).then(id=>{lastDone=id;route();window.scrollTo(0,0);updateBell();}).catch(e=>{go.disabled=false;go.textContent='บันทึกใบแจ้งซ่อม';toast(FB.msg(e));});};
@@ -418,7 +431,7 @@ function renderJob(){const j=DB.jobs.find(x=>x.id===curJob);if(!j){closeJob();re
  $('#mbox').innerHTML=`<button class="x" data-x aria-label="ปิด">×</button>
  <h2 class="mono">${esc(j.id)}</h2>
  <div class="row">${stChip(j)} ${urgChip(j)} ${j.cat?catChip(j):''} <span class="m">${esc(j.m)} ${esc(a.name||'')} · ${esc(ZONES[j.z]||'')}</span></div>
- <div class="info mt"><div><small>ผู้แจ้ง / แผนก</small>${esc(j.reqName)} · ${esc(j.dept)}</div><div><small>วันเวลาที่แจ้ง</small>${thDT(j.repAt)}</div><div><small>หมวดงาน</small>${esc(j.cat||'รอช่างระบุตอนตรวจสอบ')}</div><div><small>รุ่นเครื่อง</small>${esc(a.model||'–')}</div>
+ <div class="info mt"><div><small>ผู้แจ้ง / แผนก</small>${esc(j.reqName)} · ${esc(deptName(j.dept))}</div><div><small>วันเวลาที่แจ้ง</small>${thDT(j.repAt)}</div><div><small>หมวดงาน</small>${esc(j.cat||'รอช่างระบุตอนตรวจสอบ')}</div><div><small>รุ่นเครื่อง</small>${esc(a.model||'–')}</div>
   <div><small>ทีมช่าง</small>${j.techs.length?esc(j.techs[0])+' (หลัก)'+(j.techs.length>1?', '+esc(j.techs.slice(1).join(', ')):''):'ยังไม่มีช่างรับ'}</div><div><small>ใบตรวจ TPM</small>${esc(a.tpm||'ยังไม่มี')}</div>
   <div class="wide"><small>สภาพและอาการ</small>${j.reqNeed?`<div>ผู้แจ้ง: ${esc(j.reqNeed)}</div>`:''}${j.need&&j.need!==j.reqNeed?`<div>ช่าง: ${esc(j.need)}</div>`:''}${j.syms&&j.syms.length?`<div class="m">${j.syms.map(s=>esc(SYM[s]||s)).join(' · ')}</div>`:''}</div></div>
  <div class="sec" style="border-color:var(--accent-line)"><h4>ขั้นตอนงาน</h4><ol class="steps">${steps}</ol></div>
