@@ -511,3 +511,8 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 .tguide ol{margin:8px 0 12px;padding-left:20px;display:grid;gap:6px;font-size:14px;line-height:1.55}
 .tguide code{font-family:var(--mono);font-size:12.5px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}
 .tguide pre{margin:6px 0 0;padding:10px 12px;max-height:220px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;font:12px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* tech team: one name per line, lead tagged */
+.tlist{display:flex;flex-direction:column;gap:3px;line-height:1.45}
+.tlist>span{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.tlist em{flex:none;padding:0 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-style:normal;font-size:11px;font-weight:500;line-height:1.6}

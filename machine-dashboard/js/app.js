@@ -119,6 +119,8 @@ function catChip(j){return isDown(j)?'<span class="chip bad">M/C Repair (Breakdo
 const idPre=t=>'MR'+t.slice(2,4);
 
 const assignAt=j=>addH(j.repAt,(DB.cfg.assignAfter[j.iurg]||60)/60);
+// team names one per line; with more than one, the first (lead tech) carries a small "หลัก" tag
+const teamL=t=>t.length>1?`<span class="tlist">${t.map((n,i)=>`<span>${esc(n)}${i?'':'<em>หลัก</em>'}</span>`).join('')}</span>`:esc(t[0]||'');
 const canAssign=j=>curStep(j)==='M1'&&!j.techs.length&&(now()>=assignAt(j)||has('admin'));
 const pool=()=>DB.jobs.filter(j=>!j.cancelled&&curStep(j)==='M1'&&!j.techs.length).sort((a,b)=>(a.iurg==='S'?0:1)-(b.iurg==='S'?0:1)||a.repAt.localeCompare(b.repAt));
 
@@ -381,7 +383,7 @@ function poolCard(j,mode){const a=AMAP[j.m]||{},nw=now(),over=canAssign(j);
   <div class="row">${mode==='tech'?`<button class="btn pri sm" data-claim="${esc(j.id)}">รับงาน</button><button class="btn sm" data-start="${esc(j.id)}" title="รับงานและเริ่มจับเวลาซ่อมทันที">เริ่มซ่อม</button>`:''}<button class="btn sm" data-open="${esc(j.id)}">${mode==='sup'&&over?'มอบหมาย':'ดู'}</button></div></div>`;}
 function jobTable(L,empty){if(!L.length)return `<p class="empty">${empty}</p>`;const nw=now();
  return `<div class="tw"><table class="jtab"><thead><tr><th>เลขที่</th><th>เครื่อง</th><th>อาการ</th><th>ทีมช่าง</th><th>ขั้นตอน</th><th class="num">อายุงาน</th></tr></thead><tbody>${L.map(j=>{const a=AMAP[j.m]||{},k=curStep(j);
-  return `<tr class="click" data-open="${esc(j.id)}"><td class="id mono">${esc(j.id)}<div class="m">${thDT(j.repAt)}</div></td><td>${esc(j.m)}<div class="m">${esc(a.name||'')}</div><div class="m">${esc(ZSHORT[j.z]||'')}</div></td><td><div class="clamp">${esc(j.need||j.reqNeed||'')}</div>${catChip(j)}</td><td>${j.techs.length?esc(j.techs.join(', ')):'<span class="m">ยังไม่มีช่างรับ</span>'}</td><td>${stChip(j)}<div class="pw" style="margin-top:4px"><div class="prog"><i style="width:${pct(j)}%"></i></div></div></td><td class="num">${k?(arrived(j)?tmr(j.arrive.t)+'<div class="m">กำลังซ่อม</div>':tmr(j.repAt)+'<div class="m">รอช่าง</div>'):age(hrs(j.repAt,closedAt(j)||nw))}</td></tr>`;}).join('')}</tbody></table></div>`;}
+  return `<tr class="click" data-open="${esc(j.id)}"><td class="id mono">${esc(j.id)}<div class="m">${thDT(j.repAt)}</div></td><td>${esc(j.m)}<div class="m">${esc(a.name||'')}</div><div class="m">${esc(ZSHORT[j.z]||'')}</div></td><td><div class="clamp">${esc(j.need||j.reqNeed||'')}</div>${catChip(j)}</td><td>${j.techs.length?teamL(j.techs):'<span class="m">ยังไม่มีช่างรับ</span>'}</td><td>${stChip(j)}<div class="pw" style="margin-top:4px"><div class="prog"><i style="width:${pct(j)}%"></i></div></div></td><td class="num">${k?(arrived(j)?tmr(j.arrive.t)+'<div class="m">กำลังซ่อม</div>':tmr(j.repAt)+'<div class="m">รอช่าง</div>'):age(hrs(j.repAt,closedAt(j)||nw))}</td></tr>`;}).join('')}</tbody></table></div>`;}
 function vMine(){const u=meUser(),P=pool(),parts=[];
  if(isTech()){const mine=DB.jobs.filter(j=>isOpen(j)&&j.techs.includes(tName(u))).sort((a,b)=>a.repAt.localeCompare(b.repAt));
   parts.push(`<div class="card"><div class="chd"><div><h2>งานแจ้งซ่อมรอช่างรับ (${P.length})</h2><p class="m">ถ้าว่างกดรับได้เลย รับคนเดียวเริ่มงานได้ทันที แล้วค่อยเพิ่มสมาชิกเข้าทีม · ตอนนี้คุณมีงานที่ทำอยู่ ${mine.length} งาน</p></div></div>
@@ -542,7 +544,7 @@ function vHome(){
  const qT=j=>arrived(j)?j.arrive.t:j.repAt,QA=open.filter(j=>!HF.u||j.iurg===HF.u),Q=QA.slice().sort((a,b)=>qT(a).localeCompare(qT(b))),QN=8;
  const qRow=j=>{const a=AMAP[j.m]||{},on=arrived(j);return `<button class="qr ${j.iurg==='S'?'urg':''}" data-open="${esc(j.id)}">
    <span class="qid">${j.iurg==='S'?`<em>${ico('siren')}Super High</em>`:''}${esc(j.id)}<small>${shortDT(j.repAt)}</small></span><span class="qm"><b>${esc(j.m)}</b><small>${esc(a.name||'')}</small></span>
-   <span class="qs">${stChip(j)}<small>${j.techs.length?esc(j.techs.join(', ')):'ยังไม่มีช่างรับ'}</small></span>
+   <span class="qs">${stChip(j)}<small>${j.techs.length?teamL(j.techs):'ยังไม่มีช่างรับ'}</small></span>
    <span class="qt">${tmr(on?j.arrive.t:j.repAt)}<small>${on?'กำลังซ่อม':'รอช่าง'}</small></span></button>`;};
  const TE=[...new Set([...TECHS(),...open.flatMap(j=>j.techs)])],tRows=TE.map(t=>{const o=open.filter(j=>j.techs.includes(t)).length,c=clP.filter(j=>j.techs.includes(t)).length;return {l:t,v:o,c:PAL[6],tip:`${t}\nงานที่ยังเปิด ${o} งาน\nปิดงาน (${pLabel()}) ${c} งาน`,go:{q:t}};}).sort((a,b)=>b.v-a.v).slice(0,3);
  const P=pool().slice().sort((a,b)=>b.repAt.localeCompare(a.repAt));
@@ -622,7 +624,7 @@ function renderJob(){const j=DB.jobs.find(x=>x.id===curJob);if(!j){closeJob();re
  <h2 class="mono">${esc(j.id)}</h2>
  <div class="row">${stChip(j)} ${urgChip(j)} ${j.cat?catChip(j):''} <span class="m">${esc(j.m)} ${esc(a.name||'')} · ${esc(ZONES[j.z]||'')}</span></div>
  <div class="info mt"><div><small>ผู้แจ้ง / แผนก</small>${esc(j.reqName)}${j.dept?` (${esc(deptName(j.dept))})`:''}</div><div><small>วันเวลาที่แจ้ง</small>${enDT(j.repAt)}</div><div><small>หมวดงาน</small>${j.cat?esc(CSHORT[catOf(j)])+(isDown(j)?' (Breakdown)':''):'รอช่างระบุตอนตรวจสอบ'}</div><div><small>รุ่นเครื่อง</small>${esc(a.model||'–')}</div>
-  <div><small>ทีมช่าง</small>${j.techs.length?esc(j.techs[0])+' (หลัก)'+(j.techs.length>1?', '+esc(j.techs.slice(1).join(', ')):''):'ยังไม่มีช่างรับ'}</div><div><small>ใบตรวจ TPM</small>${esc(a.tpm||'ยังไม่มี')}</div>
+  <div><small>ทีมช่าง</small>${j.techs.length?teamL(j.techs):'ยังไม่มีช่างรับ'}</div><div><small>ใบตรวจ TPM</small>${esc(a.tpm||'ยังไม่มี')}</div>
   <div class="span2"><small>สภาพและอาการ</small>${j.reqNeed?`<div>${esc(j.reqNeed)}</div>`:''}${j.need&&j.need!==j.reqNeed?`<div>ช่าง: ${esc(j.need)}</div>`:''}${j.syms&&j.syms.length?`<div class="m">${j.syms.map(s=>esc(SYM[s]||s)).join(' · ')}</div>`:''}</div></div>
  ${timeSec(j)}
  <div class="sec" style="border-color:var(--accent-line)"><h3>ขั้นตอนงาน</h3><ol class="steps">${steps}</ol></div>
