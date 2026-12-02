@@ -66,28 +66,32 @@ span.ust{cursor:default}
 .hz .hfil .seg button.on{background:var(--accent)!important;color:var(--accent-ink)!important;box-shadow:none}
 .hz .hfil select{min-width:150px;border:0;border-radius:999px;background-color:var(--hz-bg);color:var(--hz-ink);padding:7px 30px 7px 14px;font-size:14px}
 
-.hz .card,.hz .kt{background:var(--hz-card)!important;border:0!important;border-radius:20px;box-shadow:0 18px 40px -16px var(--hz-shadow)!important}
+.hz .card,.hz .kgrp{background:var(--hz-card)!important;border:0!important;border-radius:20px;box-shadow:0 18px 40px -16px var(--hz-shadow)!important}
 .hz .card{padding:24px}
 .hz .mt{margin-top:20px}
 .hz .cols2{gap:20px}
 
 .hz .kgrid{grid-template-columns:minmax(0,1fr);gap:16px}
 @media (min-width:1900px){.hz .kgrid{grid-template-columns:minmax(0,3fr) minmax(0,4fr)}}
-.hz .kgrp h2{margin:0 0 8px;font-size:13px;font-weight:500;color:var(--hz-label)}
-.hz .krow{gap:20px;grid-auto-columns:minmax(0,1fr)}
-.hz .kt{flex-direction:row;align-items:center;gap:14px;padding:18px 20px;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
-.hz .kt:hover{transform:translateY(-2px);box-shadow:0 22px 44px -16px var(--hz-shadow)!important}
-.hz .kt:focus-visible{outline:2px solid var(--accent);outline-offset:3px;transition:none}
-.hz .kic{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--hz-icon);color:var(--accent)}
-.hz .kic svg.i{width:24px;height:24px;margin:0}
-.hz .kt.al .kic{background:var(--c);color:var(--hz-card)}
-.hz .kb{display:flex;flex-direction:column;min-width:0}
-.hz .kt .kl{display:block;font-size:13px;font-weight:500;line-height:1.35;color:var(--hz-label)}
+/* KPI strip: one card per group, cells split by hairlines (the 1px grid gap shows the track colour) */
+.hz .kgrp{display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.hz .kgrp header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 18px 10px;border-bottom:1px solid var(--hz-track)}
+.hz .kgrp h2{margin:0;font-size:14px;font-weight:700;line-height:1.5;color:var(--hz-ink)}
+.hz .kgrp header span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;line-height:1.5;color:var(--hz-label)}
+.hz .krow{flex:1;gap:1px;grid-auto-columns:minmax(0,1fr);background:var(--hz-track)}
+.hz .kt{border:0!important;border-radius:0;background:var(--hz-card)!important;box-shadow:none!important;padding:14px 18px 16px;gap:2px;justify-content:flex-start;transition:background-color .15s var(--ease)}
+.hz .kt:hover{background:var(--hz-bg)!important}
+.hz .kt:focus-visible{outline:2px solid var(--accent);outline-offset:-4px;transition:none}
+.hz .kt .kl{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600;line-height:1.5;color:var(--hz-ink)}
 .hz .kt .kl::before{display:none}
-.hz .kt .kv{font-family:inherit;font-size:26px;font-weight:700;line-height:1.2;letter-spacing:0;color:var(--hz-ink);font-variant-numeric:tabular-nums}
+.hz .kt .kv{font-family:inherit;font-size:28px;font-weight:700;line-height:1.35;letter-spacing:0;color:var(--hz-ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hz .kt .kv small{margin:0 6px 0 4px;font-size:13px;font-weight:500;color:var(--hz-label)}
+.hz .kt .kv small:last-child{margin-right:0}
 .hz .kt.al .kv{color:var(--c)}
 .hz .kt.zero .kv{color:var(--hz-label)}
-.hz .kt .ks{font-size:12.5px;line-height:1.4;color:var(--hz-label)}
+.hz .kt .ks{font-size:12.5px;line-height:1.5;color:var(--hz-label)}
+.hz .kt.al .ks{color:var(--c);font-weight:600}
+@media (max-width:640px){.hz .krow>.kt:last-child:nth-child(odd){grid-column:1/-1}}
 
 .hz .chd{margin-bottom:14px}
 .hz .chd h2,.hz .card h2{font-size:18px;font-weight:700;color:var(--hz-ink)}
@@ -110,15 +114,13 @@ span.ust{cursor:default}
   .hz .hfil .seg{flex:1 1 100%;display:flex}
   .hz .hfil .seg button{flex:1;padding:5px 6px}
   .hz .hfil select{flex:1 1 40%;min-width:0}
-  .hz .krow{gap:12px}
-  .hz .kt{flex-direction:column;align-items:flex-start;padding:14px;gap:8px}
-  .hz .kic{width:38px;height:38px}
-  .hz .kic svg.i{width:20px;height:20px}
+  .hz .kgrp header{padding:10px 14px 8px}
+  .hz .kt{padding:12px 14px 14px}
   .hz .kt .kv{font-size:22px}
   .hz .card{padding:18px}
   .hz .hbar{grid-template-columns:minmax(0,110px) minmax(0,1fr) 36px}
 }
-@media (prefers-reduced-motion: reduce){.hz .kt{transition:none}.hz .kt:hover{transform:none}}
+@media (prefers-reduced-motion: reduce){.hz .kt{transition:none}}
 
 /* repair form: symptom suggestions */
 .sugg:not([hidden]){display:flex;flex-direction:column;gap:6px;margin-top:10px}
@@ -166,13 +168,9 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .dash>.note{margin:0}
   .dash .kgrid{margin:0;grid-template-columns:minmax(0,3fr) minmax(0,4fr);gap:14px}
   .dash>:not(.dgrid){flex-shrink:0} /* only the panels give up height; tiles and headings never get squeezed and clipped */
-  .dash .kgrp h2{margin:0 0 6px}
-  .dash .krow{gap:12px}
-  .dash .kt{padding:12px 14px;gap:10px}
-  .dash .kic{width:40px;height:40px}
-  .dash .kic svg.i{width:20px;height:20px}
-  .dash .kt .kv{font-size:22px}
-  .dash .kt .kl,.dash .kt .ks{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
+  .dash .kgrp header{padding:9px 16px 7px}
+  .dash .kt{padding:10px 16px 12px}
+  .dash .kt .kv{font-size:24px}
   .dash .dgrid{flex:1;min-height:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px}
   .dash .dgrid>.card{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:16px 18px}
   body.v-home .dash .dgrid>:nth-child(1){grid-area:1/1/3/3}
@@ -197,11 +195,8 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .dash .duo .hbar{margin:3px 0}
 }
 @media (min-width:1100px) and (max-width:2099px) and (min-height:650px){
-  .dash .kic{display:none}
-  .dash .krow{gap:10px}
-  .dash .kt{padding:10px 12px}
-  .dash .kt .kl{white-space:normal;font-size:12px;line-height:1.25}
-  .dash .kt .kv{font-size:20px}
+  .dash .kt{padding:9px 14px 11px}
+  .dash .kt .kv{font-size:22px}
   .dash .kt .ks{font-size:12px}
 }
 

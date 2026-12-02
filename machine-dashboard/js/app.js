@@ -511,7 +511,7 @@ function prevRange(){const d=new Date(),y=d.getFullYear(),m=d.getMonth();return 
 function periodStart(){const d=new Date(),y=d.getFullYear(),m=d.getMonth();return HF.p==='month'?new Date(y,m,1):HF.p==='m3'?new Date(y,m-2,1):HF.p==='year'?new Date(y,0,1):null;}
 const inPrev=t=>{const R=prevRange();if(!R||!t)return false;const x=new Date(t);return x>=R[0]&&x<R[1];};
 const PREVL={month:'เดือนก่อน',m3:'3 เดือนก่อนหน้า',year:'ปีก่อน'};
-const delta=(now_,prev)=>{const L=PREVL[HF.p];if(!L)return '';if(!prev)return now_?`${L} 0 งาน`:`${L} 0 งาน`;const d=Math.round((now_-prev)/prev*100);return d===0?`เท่ากับ${L}`:`${d>0?'+':'−'}${Math.abs(d)}% จาก${L}`;};
+const delta=(now_,prev)=>{const L=PREVL[HF.p];if(!L)return '';if(!prev)return `${L}ไม่มีงานแจ้งซ่อม`;const d=Math.round((now_-prev)/prev*100);return d===0?`เท่ากับ${L}`:`${d>0?'+':'−'}${Math.abs(d)}% จาก${L}`;};
 /* jobs in the period by department, split by job type, with done / still open */
 function deptBars(L){const rows=Object.keys(ZONES).filter(z=>!HF.z||z===HF.z).map(z=>{const js=L.filter(j=>j.z===z),segs=[...CATK,''].map(c=>({c,n:js.filter(j=>catOf(j)===c).length}));return {z,js,segs,done:js.filter(j=>!isOpen(j)).length};}),M=Math.max(1,...rows.map(r=>r.js.length));
  if(!rows.some(r=>r.js.length))return '<p class="empty">ยังไม่มีงานเข้าในช่วงนี้</p>';
@@ -535,7 +535,9 @@ function vHome(){
  const bdOpen=open.filter(isDown),wait=open.filter(j=>curStep(j)==='M1'),waitOver=wait.filter(canAssign);
  const arrP=base.filter(j=>arrived(j)&&inPeriod(j.arrive.t)),respT=arrP.reduce((x,j)=>x+hrs(j.repAt,j.arrive.t),0);
  const fixC=clP.filter(j=>arrived(j)&&!j.cancelled&&j.done.M5),fixT=fixC.reduce((x,j)=>x+hrs(j.arrive.t,j.done.M5.t),0);
- const T=(v,l,s,c,go,al,ic)=>`<button class="kt ${al&&v>0?'al':''} ${v===0||v==='–'?'zero':''}" style="--c:${c}" ${go?`data-golist='${JSON.stringify(go)}'`:''}><span class="kic">${ico(ic)}</span><span class="kb"><span class="kl">${l}</span><span class="kv">${v}</span><span class="ks">${s}</span></span></button>`;
+ // KPI cell: value in large type, its unit set small beside it; caption turns the alert colour when al>0
+ const U=v=>String(v).replace(/(\d+)\s*([^\d\s]+)/g,'$1<small>$2</small>');
+ const T=(v,u,l,s,c,go,al)=>`<button class="kt ${al?'al':''} ${v===0||v==='–'?'zero':''}" style="--c:${c}" title="${esc(l+' – '+s)}" ${go?`data-golist='${JSON.stringify(go)}'`:''}><span class="kl">${l}</span><span class="kv">${u?`${v}<small>${u}</small>`:U(v)}</span><span class="ks">${s}</span></button>`;
  // live queue: jobs nobody has taken first (most urgent, oldest), then the rest by age
  const Q=open.slice().sort((a,b)=>(curStep(a)==='M1'?0:1)-(curStep(b)==='M1'?0:1)||(a.iurg==='S'?0:1)-(b.iurg==='S'?0:1)||a.repAt.localeCompare(b.repAt)),QN=8;
  const qRow=j=>{const a=AMAP[j.m]||{},on=arrived(j);return `<button class="qr ${j.iurg==='S'?'urg':''}" data-open="${esc(j.id)}">
@@ -551,12 +553,15 @@ function vHome(){
  return `<div class="hz dash"><div class="hzhead"><div><p class="crumb">ติดตามงาน / ภาพรวม</p><h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร ข้อมูล ณ ${thDT(nw)}</p></div>
  <div class="hfil" role="group" aria-label="ตัวกรอง">${segP()}<select id="hZ" aria-label="พื้นที่"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),HF.z)}</select><select id="hC" aria-label="หมวดงาน"><option value="">ทุกหมวดงาน</option>${opt(CATK.map(c=>[c,c]),HF.c)}</select></div></div>
  ${storageOK?'':'<div class="note bad">เชื่อมต่อฐานข้อมูลไม่ได้ – ตรวจสอบอินเทอร์เน็ต แล้วรีเฟรชหน้านี้</div>'}
- <div class="kgrid mt"><div class="kgrp"><h2>ตอนนี้</h2><div class="krow">
-   ${T(open.length,'งานที่ยังเปิด','ค้างสะสมทุกขั้นตอน','var(--chart-1)',{st:'open'},0,'clip')}${T(wait.length,'รอช่างรับงาน',waitOver.length?`เกินเวลา ${waitOver.length} งาน`:'ไม่มีงานเกินเวลา','var(--warn)',{st:'M1'},waitOver.length,'clock')}
-   ${T(bdOpen.length,'Breakdown ยังไม่ปิด','เครื่องหยุด ผลิตไม่ได้','var(--bad)',{st:'bd'},1,'siren')}</div></div>
-  <div class="kgrp"><h2>${pLabel()}</h2><div class="krow">
-   ${T(inP.length,'งานเข้า',delta(inP.length,base.filter(j=>inPrev(j.repAt)).length)||`Breakdown ${inP.filter(isDown).length} งาน`,'var(--chart-1)',{st:''},0,'inbox')}${T(clP.length,'ปิดงาน',inP.length?`เสร็จ ${Math.round(inP.filter(j=>!isOpen(j)).length/inP.length*100)}% ของงานเข้า`:'ยังไม่มีงานเข้า','var(--ok)',{st:'closed'},0,'done')}
-   ${T(arrP.length?dur(respT):'–','เวลารอช่างทั้งหมด',arrP.length?`รวม ${arrP.length} งานที่เริ่มซ่อม`:'ยังไม่มีงานที่เริ่มซ่อม','var(--chart-1)',null,0,'clock')}${T(fixC.length?dur(fixT):'–','เวลาซ่อมทั้งหมด',fixC.length?`รวม ${fixC.length} งานที่ปิด`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0,'wrench')}</div></div></div>
+ <div class="kgrid mt"><section class="kgrp" aria-label="สถานะปัจจุบัน"><header><h2>สถานะปัจจุบัน</h2><span>ข้อมูลเรียลไทม์</span></header><div class="krow">
+   ${T(open.length,'งาน','งานซ่อมค้างทั้งหมด','ทุกขั้นตอนที่ยังไม่ปิดงาน','var(--chart-1)',{st:'open'},0)}
+   ${T(wait.length,'งาน','รอช่างรับงาน',waitOver.length?`เกินเวลากำหนด ${waitOver.length} งาน`:'ไม่มีงานเกินเวลากำหนด','var(--warn)',{st:'M1'},waitOver.length)}
+   ${T(bdOpen.length,'งาน','เครื่องจักรหยุด',bdOpen.length?'Breakdown รอซ่อม':'ไม่มี Breakdown ค้าง','var(--bad)',{st:'bd'},bdOpen.length)}</div></section>
+  <section class="kgrp" aria-label="สรุปผล${pLabel()}"><header><h2>สรุปผล${pLabel()}</h2><span>${esc(HF.z?ZONES[HF.z]:'ทุกพื้นที่')} / ${esc(HF.c||'ทุกหมวดงาน')}</span></header><div class="krow">
+   ${T(inP.length,'งาน','งานแจ้งซ่อมใหม่',delta(inP.length,base.filter(j=>inPrev(j.repAt)).length)||`Breakdown ${inP.filter(isDown).length} งาน`,'var(--chart-1)',{st:''},0)}
+   ${T(clP.length,'งาน','งานที่ปิดแล้ว',inP.length?`คิดเป็น ${Math.round(inP.filter(j=>!isOpen(j)).length/inP.length*100)}% ของงานแจ้งซ่อม`:'ยังไม่มีงานแจ้งซ่อม','var(--ok)',{st:'closed'},0)}
+   ${T(arrP.length?dur(respT):'–','','เวลารอช่างรวม',arrP.length?`จาก ${arrP.length} งานที่ช่างเริ่มซ่อม`:'ยังไม่มีงานที่เริ่มซ่อม','var(--chart-1)',null,0)}
+   ${T(fixC.length?dur(fixT):'–','','เวลาซ่อมรวม',fixC.length?`จาก ${fixC.length} งานที่ปิดแล้ว`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0)}</div></section></div>
  <div class="cols2 mt dgrid">
   <div class="card qcard"><div class="chd"><div><h2>งานที่ยังเปิด (${open.length})</h2><p class="m">งานที่ยังไม่มีช่างรับขึ้นก่อน เวลานับสดทุก 20 วินาที</p></div>${open.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div>
    ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${open.length>QN?`<p class="m qmore">และอีก ${open.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>ไม่มีงานค้าง</b><span>เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่</span></div>`}</div>
