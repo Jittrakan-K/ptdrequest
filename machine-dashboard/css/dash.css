@@ -137,14 +137,65 @@ span.ust{cursor:default}
 .tfigs{display:flex;gap:28px;margin:4px 0 6px}
 td .tmr{font-weight:600;color:var(--hz-ink)}
 
-/* new-job banner */
-.abar{position:fixed;z-index:90;top:76px;left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 24px));display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;
-  background:var(--panel);border:1px solid var(--line);border-left:0;border-radius:16px;box-shadow:0 18px 40px -12px var(--hz-shadow)}
-.abar[hidden]{display:none}
-.abar>div{flex:1;min-width:0}
-.abar b{display:block;color:var(--ink)}
-.abar small{display:block;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.adot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--dot-bad)}
+/* new-job pop-ups, bottom right */
+.pops{position:fixed;z-index:90;right:20px;bottom:20px;width:min(360px,calc(100% - 24px));display:flex;flex-direction:column;gap:10px}
+.pop{display:flex;align-items:flex-start;gap:12px;padding:14px 10px 14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px -12px var(--hz-shadow);animation:pop-in .32s var(--ease)}
+.pop .adot{flex:none;width:10px;height:10px;margin-top:6px;border-radius:50%;background:var(--dot-bad)}
+.pop .popb{flex:1;min-width:0;display:flex;flex-direction:column}
+.pop small{font-size:12px;color:var(--bad);font-weight:600}
+.pop b{color:var(--ink);font-size:15px}
+.pop .popb span{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pop .popn{color:var(--ink2)}
+.pop .popa{display:flex;gap:8px;margin-top:10px}
+@keyframes pop-in{from{opacity:0;transform:translateY(12px)}}
+@media (prefers-reduced-motion: reduce){.pop{animation:none}}
+@media (max-width:640px){.pops{right:12px;bottom:calc(76px + env(safe-area-inset-bottom))}}
+
+/* Overview fits the screen on a desktop or wall display: no page scroll */
+@media (min-width:1100px) and (min-height:650px){
+  body.v-home{height:100vh;overflow:hidden}
+  body.v-home .app{height:calc(100vh - 64px);min-height:0}
+  body.v-home #nav{overflow:auto}
+  body.v-home main#main{height:100%;max-width:none;padding:14px 22px 18px;overflow:hidden;display:flex;flex-direction:column}
+  .dash{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+  .dash .hzhead{margin:0;align-items:center}
+  .dash h1{font-size:24px}
+  .dash .hzhead .sub{margin:0}
+  .dash>.note{margin:0}
+  .dash .kgrid{margin:0;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:14px}
+  .dash .kgrp h4{margin:0 0 6px}
+  .dash .krow{gap:12px}
+  .dash .kt{padding:12px 14px;gap:10px}
+  .dash .kic{width:40px;height:40px}
+  .dash .kic svg.i{width:20px;height:20px}
+  .dash .kt .kv{font-size:22px}
+  .dash .kt .kl,.dash .kt .ks{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dash .dgrid{flex:1;min-height:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px}
+  .dash .dgrid>.card{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:16px 18px;scrollbar-width:thin}
+  .dash .dgrid>:nth-child(1){grid-area:1/1}
+  .dash .dgrid>:nth-child(2){grid-area:1/2}
+  .dash .dgrid>:nth-child(4){grid-area:1/3}
+  .dash .dgrid>:nth-child(5){grid-area:1/4}
+  .dash .dgrid>:nth-child(3){grid-area:2/1/3/3}
+  .dash .dgrid>:nth-child(6){grid-area:2/3}
+  .dash .dgrid>:nth-child(7){grid-area:2/4}
+  .dash .chd{margin-bottom:6px}
+  .dash .chd h3,.dash .tpmc h3{font-size:16px}
+  .dash .chd p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dash .hbar{grid-template-columns:minmax(0,120px) minmax(0,1fr) 32px;margin:5px 0;font-size:13.5px}
+  .dash .legend{margin:0 0 4px}
+  .dash .mchart{flex:1;min-height:0;width:100%;height:100%}
+  .dash .tw td{padding:7px 6px}
+  .dash .tpmc .row{flex-direction:column;align-items:flex-start;gap:12px}
+}
+@media (min-width:1100px) and (max-width:1599px) and (min-height:650px){
+  .dash .kic{display:none}
+  .dash .krow{gap:10px}
+  .dash .kt{padding:10px 12px}
+  .dash .kt .kl{white-space:normal;font-size:12px;line-height:1.25}
+  .dash .kt .kv{font-size:20px}
+  .dash .kt .ks{font-size:11.5px}
+}
 
 /* scan page (phone first) */
 .scard .row{flex-wrap:wrap;gap:8px}

@@ -242,7 +242,7 @@ function renderShell(){
  if(!canView(curView))curView=ME?'home':'new';
  route();}
 const crumb=v=>{let g='';for(const n of NAV){if(n.g)g=n.g;else if(n.v===v)return `<p class="crumb">${g} / ${n.t}</p>`;}return '';};
-function route(){document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
+function route(){document.body.classList.toggle('v-home',curView==='home');document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
  if(ME&&!dataReady&&curView!=='new'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';return;}
  $('#main').innerHTML=(curView==='home'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();}
 function go(v){if(!canView(v)){if(!ME){afterLogin=v;showLogin=true;renderShell();return;}v='home';}curView=v;try{history.replaceState(null,'','#'+(v==='scan'?'m='+encodeURIComponent(scanM):v));}catch(e){}route();window.scrollTo(0,0);}
@@ -397,7 +397,7 @@ function vHome(){
  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
  const aging=open.slice().sort((a,b)=>a.repAt.localeCompare(b.repAt)).slice(0,8);
  const tj=clP.filter(j=>j.tpmChk),rel=tj.filter(j=>['item','new'].includes(j.tpmChk.rel)).length,uns=base.filter(j=>j.tpmChk&&j.tpmChk.rel==='unsure').length;
- return `<div class="hz"><div class="hzhead"><div><p class="crumb">ติดตามงาน / ภาพรวม</p><h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร ข้อมูล ณ ${thDT(nw)}</p></div>
+ return `<div class="hz dash"><div class="hzhead"><div><p class="crumb">ติดตามงาน / ภาพรวม</p><h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร ข้อมูล ณ ${thDT(nw)}</p></div>
  <div class="hfil" role="group" aria-label="ตัวกรอง">${segP()}<select id="hZ" aria-label="พื้นที่"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),HF.z)}</select><select id="hC" aria-label="หมวดงาน"><option value="">ทุกหมวดงาน</option>${opt(CATK.map(c=>[c,c]),HF.c)}</select></div></div>
  ${storageOK?'':'<div class="note bad">เชื่อมต่อฐานข้อมูลไม่ได้ – ตรวจสอบอินเทอร์เน็ต แล้วรีเฟรชหน้านี้</div>'}
  <div class="kgrid mt"><div class="kgrp"><h4>สถานะตอนนี้</h4><div class="krow">
@@ -407,7 +407,7 @@ function vHome(){
    ${T(inP.length,'งานเข้า',`Breakdown ${inP.filter(j=>j.cat==='01 Breakdown').length} งาน`,'var(--chart-1)',{st:''},0,'inbox')}${T(clP.length,'ปิดงาน',inP.length?`เทียบงานเข้า ${Math.round(clP.length/inP.length*100)}%`:'','var(--dot-ok)',{st:'closed'},0,'done')}
    ${T(resp==null?'–':age(resp),'เวลารอช่างเฉลี่ย',`${arrP.length} งาน`,'var(--chart-1)',null,0,'clock')}${T(fixH==null?'–':age(fixH),'เวลาซ่อมเฉลี่ย',`${fixC.length} งาน`,'var(--chart-1)',null,0,'wrench')}
    ${T(mttr==null?'–':mttr.toFixed(1),'MTTR Breakdown (ชม.)',`${bdCl.length} งาน`,'var(--dot-warn)',null,0,'timer')}</div></div></div>
- <div class="cols2 mt">
+  <div class="cols2 mt dgrid">
   <div class="card"><div class="chd"><div><h3>งานที่ยังเปิด แยกตามขั้นตอน</h3><p class="m">ณ ตอนนี้ · คลิกแถบเพื่อดูรายการ</p></div></div>${hbars(stRows,0,'ไม่มีงานค้าง')}</div>
   <div class="card"><div class="chd"><div><h3>ภาระงานช่าง</h3><p class="m">งานที่ยังเปิดของแต่ละคน (นับทุกคนในทีม) · ยังไม่มีช่างรับ ${wait.length} งาน</p></div></div>${hbars(tRows,0,'ไม่มีงานค้าง')}</div>
   <div class="card"><div class="chd"><div><h3>งานเข้า และปิดงาน รายเดือน ปี ${Y+543}</h3><p class="m">ทั้งปี · ใช้ดูว่าปิดงานทันงานที่เข้ามาหรือไม่</p></div></div>${monthChart(ins,outs)}</div>
@@ -415,8 +415,7 @@ function vHome(){
   <div class="card"><div class="chd"><div><h3>10 เครื่องที่แจ้งซ่อมบ่อยที่สุด</h3><p class="m">${pLabel()} · เป้าหมายแรกของการทำ PM / แก้ปัญหาเสียซ้ำ</p></div></div>${hbars(top)}</div>
   <div class="card"><div class="chd"><div><h3>งานที่ค้างนานที่สุด</h3><p class="m">งานที่ยังเปิด เรียงจากแจ้งก่อน</p></div></div>
    ${aging.length?`<div class="tw"><table><tbody>${aging.map(j=>`<tr class="click" data-open="${esc(j.id)}"><td class="id mono">${esc(j.id)}</td><td>${esc(j.m)}<div class="m">${esc((AMAP[j.m]||{}).name||'')}</div></td><td>${stChip(j)}</td><td class="num ${hrs(j.repAt,nw)>72?'age-bad':''}">${age(hrs(j.repAt,nw))}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">ไม่มีงานค้าง</p>'}</div>
- </div>
- <div class="card mt"><div class="row between"><div><h3 style="margin:0">TPM จากสาเหตุการซ่อม · ${pLabel()}</h3><p class="m" style="margin:2px 0 0">ปิดงานที่ตอบเรื่อง TPM ${tj.length} งาน · เกี่ยวข้องกับ TPM ${rel} งาน · รอหัวหน้าทบทวน ${uns} งาน</p></div><button class="btn sm" id="toTpm">ดูรายละเอียด</button></div></div></div>`;}
+  <div class="card tpmc"><div class="row between"><div><h3 style="margin:0">TPM จากสาเหตุการซ่อม · ${pLabel()}</h3><p class="m" style="margin:2px 0 0">ปิดงานที่ตอบเรื่อง TPM ${tj.length} งาน · เกี่ยวข้องกับ TPM ${rel} งาน · รอหัวหน้าทบทวน ${uns} งาน</p></div><button class="btn sm" id="toTpm">ดูรายละเอียด</button></div></div></div></div>`;}
 function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onclick=()=>{HF.p=b.dataset.p;route();});
  $('#hZ').onchange=e=>{HF.z=e.target.value;route();};$('#hC').onchange=e=>{HF.c=e.target.value;route();};$('#toTpm').onclick=()=>go('tpm');
  document.querySelectorAll('[data-golist]').forEach(el=>el.onclick=()=>{const g=JSON.parse(el.dataset.golist);LF={q:g.q||'',st:g.st===undefined?'open':g.st,z:g.z||HF.z,c:HF.c};go('list');});}
@@ -615,7 +614,7 @@ function notifs(){const u=meUser();if(!u)return [];const out=[],nw=now();
   DB.jobs.filter(j=>j.tpmChk&&j.tpmChk.rel==='unsure').forEach(j=>out.push({key:'tpm:'+j.id,icon:ico('tpm'),t:`รอทบทวน TPM ${j.id}`,s:'ช่างไม่แน่ใจว่าเกี่ยวกับ TPM หรือไม่',id:j.id}));}
  if(isTech())DB.jobs.filter(j=>isOpen(j)&&j.techs.includes(tName(u))&&j.techs[0]!==tName(u)).forEach(j=>{const l=[...j.log].reverse().find(x=>x.x.includes('เพิ่ม '+tName(u)+' เข้าทีม'));if(l)out.push({key:'add:'+j.id,icon:ico('hardhat'),t:`คุณถูกเพิ่มเข้าทีม ${j.id}`,s:l.x,id:j.id});});
  const seen=new Set(u.seen||[]);out.forEach(n=>n.unseen=!seen.has(n.key));return out.sort((a,b)=>(b.unseen-a.unseen)||((b.urgent||0)-(a.urgent||0)));}
-function updateBell(){const b=$('#bellN');if(b){const n=notifs().filter(x=>x.unseen).length;b.textContent=n>99?'99+':n;b.hidden=!n;}
+function updateBell(){prunePops();const b=$('#bellN');if(b){const n=notifs().filter(x=>x.unseen).length;b.textContent=n>99?'99+':n;b.hidden=!n;}
  const pb=$('#poolBadge');if(pb){const n=isTech()?pool().length:isSup()?pool().filter(canAssign).length:0;pb.textContent=n;pb.hidden=!n;}}
 function markSeen(keys){const u=meUser();if(!u)return;u.seen=[...new Set([...(u.seen||[]),...keys])].slice(-2000);save();updateBell();}
 function toggleNotif(){let p=$('#npanel');if(p){p.remove();return;}const L=notifs();p=document.createElement('div');p.id='npanel';p.className='npanel';
@@ -635,16 +634,21 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 function notify(title,body,id){try{if(!('Notification' in window)||Notification.permission!=='granted')return;const o={body,tag:id,data:{id},icon:'../shared/apple-touch-icon.png',badge:'../shared/favicon-32.png',vibrate:[200,100,200],renotify:true};
  if(swReg)swReg.showNotification(title,o);else{const n=new Notification(title,o);n.onclick=()=>{window.focus();openJob(id);};}}catch(e){}}
 function beep(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=beep.c=beep.c||new C();[0,.22].forEach(d=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,c.currentTime+d);g.gain.exponentialRampToValueAtTime(.25,c.currentTime+d+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+d+.18);o.connect(g).connect(c.destination);o.start(c.currentTime+d);o.stop(c.currentTime+d+.2);});}catch(e){}}
-function alertBar(j,n){let b=$('#abar');if(!b){b=document.createElement('div');b.id='abar';b.className='abar';b.setAttribute('role','alert');document.body.appendChild(b);}const a=AMAP[j.m]||{};
- b.innerHTML=`<span class="adot"></span><div><b>ใบแจ้งซ่อมใหม่ ${esc(j.id)}${n>1?` และอีก ${n-1} งาน`:''}</b><small>${esc(j.m)} ${esc(a.name||'')}${j.reqNeed?' : '+esc(j.reqNeed):''}</small></div>
-  <button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button><button class="ib2" data-x aria-label="ปิดแถบแจ้งเตือน">${ico('x')}</button>`;
- b.hidden=false;b.querySelector('[data-x]').onclick=()=>{b.hidden=true;};b.querySelector('[data-open]').addEventListener('click',()=>{b.hidden=true;});}
+/* new-job pop-ups, bottom right: stay on the Overview until the job is taken or closed, elsewhere for 20 s */
+function popJob(j){let w=$('#pops');if(!w){w=document.createElement('div');w.id='pops';w.className='pops';w.setAttribute('aria-live','polite');document.body.appendChild(w);}
+ if(w.querySelector(`[data-pop="${CSS.escape(j.id)}"]`))return;const a=AMAP[j.m]||{},el=document.createElement('div');el.className='pop';el.dataset.pop=j.id;el.setAttribute('role','status');
+ el.innerHTML=`<span class="adot"></span><div class="popb"><small>ใบแจ้งซ่อมใหม่</small><b>${esc(j.id)} ${esc(j.m)}</b><span>${esc(a.name||'')}</span>${j.reqNeed?`<span class="popn">${esc(j.reqNeed)}</span>`:''}
+  <div class="popa"><button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</div></div><button class="ib2" data-x aria-label="ปิด">${ico('x')}</button>`;
+ w.prepend(el);[...w.children].slice(3).forEach(x=>x.remove());
+ const close=()=>el.remove();el.querySelector('[data-x]').onclick=close;el.querySelector('[data-open]').addEventListener('click',close);
+ if(curView!=='home')setTimeout(close,20000);}
+const prunePops=()=>{const P=new Set(pool().map(j=>j.id));document.querySelectorAll('.pop').forEach(el=>{if(!P.has(el.dataset.pop))el.remove();});};
 function askNotify(){if(!('Notification' in window))return toast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน (iPhone ต้องเพิ่มเว็บไปที่หน้าจอโฮมก่อน)');
  Notification.requestPermission().then(p=>{toast(p==='granted'?'เปิดการแจ้งเตือนบนเครื่องนี้แล้ว':'ยังไม่ได้อนุญาตการแจ้งเตือน เปิดได้ที่การตั้งค่าเว็บไซต์ของเบราว์เซอร์');const q=$('#npanel');if(q){q.remove();toggleNotif();}});}
 function checkNew(silent){if(!ME)return;const ids=pool().map(j=>j.id);if(knownPool===null||silent){knownPool=new Set(ids);updateBell();return;}
  const fresh=ids.filter(id=>!knownPool.has(id));knownPool=new Set(ids);
- if(fresh.length&&(isTech()||isSup())){const j=DB.jobs.find(x=>x.id===fresh[0]),a=AMAP[j.m]||{},msg=`แจ้งซ่อมใหม่ ${j.id}: ${j.m} ${a.name||''}`+(fresh.length>1?` และอีก ${fresh.length-1} งาน`:'');toast(msg);
-  alertBar(j,fresh.length);beep();notify('แจ้งซ่อมใหม่ '+j.id,`${j.m} ${a.name||''}\n${j.reqNeed||''}`,j.id);}
+ if(fresh.length&&(isTech()||isSup())){const j=DB.jobs.find(x=>x.id===fresh[0]),a=AMAP[j.m]||{};
+  fresh.slice(-3).forEach(id=>popJob(DB.jobs.find(x=>x.id===id)));beep();notify('แจ้งซ่อมใหม่ '+j.id,`${j.m} ${a.name||''}\n${j.reqNeed||''}`,j.id);}
  updateBell();}
 
 
@@ -792,7 +796,7 @@ function bindSettings(){$('#sSave').onclick=()=>{document.querySelectorAll('[dat
 /* ================= start ================= */
 load();
 const hashView=()=>{const h=decodeURIComponent((location.hash||'').slice(1));if(h.startsWith('m=')){scanM=h.slice(2).toUpperCase();return 'scan';}return VIEWS[h]?h:'';};
-const startView=hashView();if(startView)curView=startView;
+const startView=hashView()==='scan'?'scan':'';if(startView)curView=startView;else try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
 window.addEventListener('hashchange',()=>{const v=hashView();if(v&&v!==curView||v==='scan')go(v);});
 renderShell();
 FB.db.collection('config').doc('app').onSnapshot(d=>{DB.cfg=cfgOf(d.exists?d.data():{});lastCfg=canon(DB.cfg);onRemote();},fbErr);
