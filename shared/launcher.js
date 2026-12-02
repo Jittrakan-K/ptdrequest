@@ -3,9 +3,10 @@
   var loader=document.getElementById('loadingpage'),clock=document.getElementById('clock');
   setTimeout(function(){loader.hidden=true;document.body.classList.add('in');},3000);
 
-  var fmt=new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
-  function tick(){clock.textContent=fmt.format(new Date());}
-  tick();setInterval(tick,1000);
+  var tf=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false}),
+      df=new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  function tick(){var d=new Date();document.getElementById('cT').textContent=tf.format(d);document.getElementById('cD').textContent=df.format(d);clock.dateTime=d.toISOString();}
+  tick();setInterval(tick,10000);
 
   var still=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.querySelectorAll('.card').forEach(function(card){

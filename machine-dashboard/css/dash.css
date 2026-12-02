@@ -3,10 +3,56 @@
  */
 /* Machine Repair – Overview dashboard (Horizon UI layout). Loaded last; the top bar lives in shared/chrome.css. */
 
+/* ---------- every page ---------- */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.hz .crumb{margin:0;font-size:13px;color:var(--hz-label)}
+.hz h1{margin:2px 0 0;font-size:30px;font-weight:700;line-height:1.2;color:var(--hz-ink)!important}
+.hz>h1+.sub,.hz>.crumb+h1+.sub{color:var(--hz-label);margin:4px 0 22px}
+.nowrap{white-space:nowrap}
+
+/* job list: one filter card, quiet table */
+.hz .filters.card{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px;border-radius:16px;margin:0 0 16px}
+.hz .filters label{flex:1 1 170px;min-width:0;margin:0;position:relative}
+.hz .filters label.q{flex:2 1 280px}
+.hz .filters label.q svg.i{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:17px;height:17px;margin:0;color:var(--hz-label);pointer-events:none}
+.hz .filters input,.hz .filters select{width:100%;height:40px;margin:0;padding:0 14px;border:0;border-radius:12px;background-color:var(--hz-bg);color:var(--hz-ink);font-size:14px}
+.hz .filters label.q input{padding-left:40px}
+.hz .jlist{padding:6px 20px}
+.hz .tw table th{padding:12px 10px;font-size:12.5px;font-weight:500;color:var(--hz-label);border-color:var(--hz-track);background:transparent}
+.hz .tw table td{padding:14px 10px;vertical-align:top;border-color:var(--hz-track)}
+.hz td.id{font-weight:600;color:var(--hz-ink)}
+.hz td.id .m{font-family:"IBM Plex Sans Thai",system-ui,sans-serif;font-weight:400}
+.hz td .m{font-size:12.5px;line-height:1.45;color:var(--hz-label)}
+.hz td.num{font-weight:600;color:var(--hz-ink);white-space:nowrap}
+.hz .pw .prog{height:6px;border-radius:999px;background:var(--hz-track);overflow:hidden}
+.hz .pw .prog i{border-radius:999px;background:var(--accent)}
+
+/* users table */
+.hz .utab td{vertical-align:middle;padding:12px 8px}
+.uwho{display:flex;align-items:center;gap:10px;min-width:170px}
+.uwho b{color:var(--hz-ink)}
+.uav{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--hz-icon);color:var(--accent);font-size:12px;font-weight:600;text-box:trim-both cap alphabetic}
+.hz .utab select,.hz .utab input{width:100%;height:36px;margin:0;padding:0 10px;border:0;border-radius:10px;background-color:var(--hz-bg);color:var(--hz-ink);font-size:13.5px}
+.hz .utab select{min-width:96px}
+.hz .utab input{min-width:140px}
+.uroles{display:flex;flex-wrap:wrap;gap:2px 10px}
+.ust{border:0;border-radius:999px;padding:4px 12px;font:inherit;font-size:13px;cursor:pointer;background:var(--hz-bg);color:var(--hz-label)}
+.ust.on{background:var(--ok-soft);color:var(--ok)}
+.ib2{width:34px;height:34px;padding:0;border:0;border-radius:10px;background:transparent;color:var(--hz-label);display:inline-grid;place-items:center;cursor:pointer;vertical-align:middle}
+.ib2:hover{background:var(--hz-icon);color:var(--accent)}
+.ib2.bad:hover{background:var(--bad-soft);color:var(--bad)}
+.ib2 svg.i{width:18px;height:18px;margin:0}
+.ib2:focus-visible,.ust:focus-visible,.adm summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* job window: admin box */
+.adm summary{display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;color:var(--ink);list-style:none}
+.adm summary::-webkit-details-marker{display:none}
+.adm summary svg.i{width:16px;height:16px;margin:0;color:var(--muted)}
+.adm textarea{width:100%}
+
 /* ---------- Overview (Horizon UI layout) ---------- */
 .hz .hzhead{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;margin-bottom:22px}
 .hz .crumb{margin:0;font-size:13px;color:var(--hz-label)}
-.hz h1{margin:2px 0 0;font-size:30px;font-weight:700;line-height:1.2;color:var(--hz-ink)!important}
 .hz .hzhead .sub{margin:4px 0 0;color:var(--hz-label)}
 .hz .hfil{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px;background:var(--hz-card);border:0;border-radius:999px;box-shadow:0 8px 24px -10px var(--hz-shadow)}
 .hz .hfil .seg{border:0;background:var(--hz-bg);border-radius:999px;padding:3px}
@@ -20,7 +66,7 @@
 .hz .cols2{gap:20px}
 
 .hz .kgrid{grid-template-columns:minmax(0,1fr);gap:16px}
-@media (min-width:1500px){.hz .kgrid{grid-template-columns:minmax(0,4fr) minmax(0,3fr)}}
+@media (min-width:1900px){.hz .kgrid{grid-template-columns:minmax(0,4fr) minmax(0,3fr)}}
 .hz .kgrp h4{margin:0 0 8px;font-size:13px;font-weight:500;color:var(--hz-label)}
 .hz .krow{gap:20px;grid-auto-columns:minmax(0,1fr)}
 .hz .kt{flex-direction:row;align-items:center;gap:14px;padding:18px 20px;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
