@@ -62,7 +62,7 @@ span.ust{cursor:default}
 .hz .hzhead .sub{margin:4px 0 0;color:var(--hz-label)}
 .hz .hfil{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:5px;background:var(--hz-card);border:0;border-radius:999px;box-shadow:0 8px 24px -10px var(--hz-shadow)}
 .hz .hfil .seg{border:0;background:var(--hz-bg);border-radius:999px;padding:3px}
-.hz .hfil .seg button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 14px;border-radius:999px;line-height:1.2}
+.hz .hfil .seg button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 14px;border-radius:999px;line-height:1.2;white-space:nowrap}
 .hz .hfil .seg button.on{background:var(--accent)!important;color:var(--accent-ink)!important;box-shadow:none}
 .hz .hfil select{min-width:150px;border:0;border-radius:999px;background-color:var(--hz-bg);color:var(--hz-ink);padding:7px 30px 7px 14px;font-size:14px}
 
