@@ -10,3 +10,10 @@
 #loadingpage img{width:140px;height:auto;filter:brightness(0) invert(1)}
 @keyframes spinner{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){#loadingpage .loader{animation-duration:6s}}
+/* shown when the Firebase SDK could not be downloaded */
+#loadingpage .offline{max-width:320px;padding:0 24px;text-align:center;color:var(--on-accent);font-size:15px;line-height:1.5}
+#loadingpage .offline b{display:block;font-size:18px;margin-bottom:4px}
+#loadingpage .offline p{margin:0 0 16px;opacity:.85}
+#loadingpage .offline button{min-height:44px;padding:0 22px;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+#loadingpage .offline button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media (prefers-reduced-motion: reduce){#loadingpage .loader{animation:spinner 6s linear infinite!important}}

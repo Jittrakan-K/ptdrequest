@@ -73,7 +73,7 @@ span.ust{cursor:default}
 
 .hz .kgrid{grid-template-columns:minmax(0,1fr);gap:16px}
 @media (min-width:1900px){.hz .kgrid{grid-template-columns:minmax(0,4fr) minmax(0,3fr)}}
-.hz .kgrp h4{margin:0 0 8px;font-size:13px;font-weight:500;color:var(--hz-label)}
+.hz .kgrp h2{margin:0 0 8px;font-size:13px;font-weight:500;color:var(--hz-label)}
 .hz .krow{gap:20px;grid-auto-columns:minmax(0,1fr)}
 .hz .kt{flex-direction:row;align-items:center;gap:14px;padding:18px 20px;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
 .hz .kt:hover{transform:translateY(-2px);box-shadow:0 22px 44px -16px var(--hz-shadow)!important}
@@ -90,7 +90,7 @@ span.ust{cursor:default}
 .hz .kt .ks{font-size:12.5px;line-height:1.4;color:var(--hz-label)}
 
 .hz .chd{margin-bottom:14px}
-.hz .chd h3,.hz .card h3{font-size:18px;font-weight:700;color:var(--hz-ink)}
+.hz .chd h2,.hz .card h2{font-size:18px;font-weight:700;color:var(--hz-ink)}
 .hz .chd p,.hz .card p.m{color:var(--hz-label);font-size:13px}
 .hz .hbar{grid-template-columns:minmax(0,170px) minmax(0,1fr) 48px;margin:10px 0}
 .hz .hbar .cl{color:var(--hz-ink)}
@@ -133,7 +133,8 @@ span.ust{cursor:default}
 .tfig small{font-size:12.5px;color:var(--muted)}
 .tfig b{font-size:22px;font-weight:700;line-height:1.3;color:var(--hz-ink);font-variant-numeric:tabular-nums}
 .tfig .m{font-size:12.5px}
-.tsec .btn{margin-left:auto}
+.tgo{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.tgo .btn{margin:0}
 .tsec .btn svg.i,.scard .btn svg.i{width:18px;height:18px;margin:0 6px 0 0;vertical-align:-4px}
 .tfigs{display:flex;gap:28px;margin:4px 0 6px}
 td .tmr{font-weight:600;color:var(--hz-ink)}
@@ -143,7 +144,7 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 .pop{display:flex;align-items:flex-start;gap:12px;padding:14px 10px 14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px -12px var(--hz-shadow);animation:pop-in .32s var(--ease)}
 .pop .adot,.fc .adot{flex:none;width:10px;height:10px;margin-top:6px;border-radius:50%;background:var(--dot-bad)}
 .pop .popb,.fc .popb{flex:1;min-width:0;display:flex;flex-direction:column}
-.pop small,.fc small{font-size:12px;color:var(--bad);font-weight:600}
+.pop small,.fc small{font-size:12px;color:var(--warn);font-weight:600}
 .pop b,.fc b{color:var(--ink);font-size:15px}
 .pop .popb span,.fc .popb span{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pop .popn,.fc .popn{color:var(--ink2)}
@@ -164,7 +165,7 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .dash .hzhead .sub{margin:0}
   .dash>.note{margin:0}
   .dash .kgrid{margin:0;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:14px}
-  .dash .kgrp h4{margin:0 0 6px}
+  .dash .kgrp h2{margin:0 0 6px}
   .dash .krow{gap:12px}
   .dash .kt{padding:12px 14px;gap:10px}
   .dash .kic{width:40px;height:40px}
@@ -180,7 +181,7 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .dash .fcard .feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));align-content:start}
   .dash .fcard .feed{flex:1;min-height:0;overflow:auto}
   .dash .chd{margin-bottom:6px}
-  .dash .chd h3,.dash .tpmc h3{font-size:16px}
+  .dash .chd h2,.dash .tpmc h2{font-size:16px}
   .dash .chd p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .dash .hbar{grid-template-columns:minmax(0,120px) minmax(0,1fr) 32px;margin:5px 0;font-size:13.5px}
   .dash .legend{margin:0 0 4px}
@@ -194,7 +195,7 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .dash .kt{padding:10px 12px}
   .dash .kt .kl{white-space:normal;font-size:12px;line-height:1.25}
   .dash .kt .kv{font-size:20px}
-  .dash .kt .ks{font-size:11.5px}
+  .dash .kt .ks{font-size:12px}
 }
 
 /* scan page (phone first) */
@@ -230,14 +231,14 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 .qr:hover{background:var(--hz-bg)}
 .qr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;transition:none}
 .qr>span{display:flex;flex-direction:column;min-width:0}
-.qr small{font-size:12.5px;line-height:1.35;color:var(--hz-label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qr small{max-width:100%;font-size:12.5px;line-height:1.35;color:var(--hz-label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qid{font-family:var(--mono);font-weight:600;color:var(--hz-ink);font-size:14px}
 .qid small{font-family:"IBM Plex Sans Thai",system-ui,sans-serif}
 .qm b{color:var(--hz-ink);font-weight:600}
 .qs{align-items:flex-start;gap:2px}
 .qt{text-align:right;align-items:flex-end}
 .qt .tmr{font-size:16px}
-.qid em{display:flex;align-items:center;gap:4px;font:600 11.5px/1.3 "IBM Plex Sans Thai",system-ui,sans-serif;font-style:normal;color:var(--bad)}
+.qid em{display:flex;align-items:center;gap:4px;font:600 12px/1.3 "IBM Plex Sans Thai",system-ui,sans-serif;font-style:normal;color:var(--bad)}
 .qid em svg.i{width:13px;height:13px;margin:0}
 .qmore{margin:8px 12px 0}
 .qempty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:32px 16px;text-align:center;color:var(--hz-label);border-radius:14px;background:var(--hz-bg)}
@@ -254,8 +255,8 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 .fc{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--hz-card)}
 .fc.flash{animation:fc-flash 2.4s var(--ease) 3}
 @keyframes fc-flash{0%,100%{background:var(--hz-card)}40%{background:var(--bad-soft)}}
-.fcard h3{display:flex;align-items:center;gap:8px}
-.fcard h3 .adot{width:10px;height:10px;border-radius:50%;background:var(--dot-bad);flex:none}
+.fcard h2{display:flex;align-items:center;gap:8px}
+.fcard h2 .adot{width:10px;height:10px;border-radius:50%;background:var(--dot-bad);flex:none}
 .qempty.sm{padding:20px 12px}
 .fc small .tmr{font-size:inherit;font-weight:600;color:inherit}
 .dash .mchart text{font-family:"IBM Plex Sans Thai",system-ui,sans-serif}
@@ -276,6 +277,7 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 .qsview{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--steel)}
 .qsview video{width:100%;height:100%;object-fit:cover;display:block}
 .qsframe{position:absolute;inset:18%;border:3px solid var(--on-accent);border-radius:16px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.qswant{margin:0;text-align:center;font-size:14px;color:var(--ink)}
 .qsmsg{margin:0;text-align:center;font-size:14px;color:var(--ink2)}
 .qsman{display:flex;gap:8px}
 .qsman input{flex:1;min-width:0;height:44px;margin:0}
@@ -330,13 +332,18 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 /* ---------- phones ---------- */
 @media (max-width:640px){
   /* job window above the bottom menu, full-height sheet */
-  .modal{z-index:100;padding:0!important;align-items:stretch}
+  .modal{z-index:100;padding:0!important;align-items:flex-start}
   .mbox{min-height:100%;border-radius:0;padding:18px 14px calc(24px + env(safe-area-inset-bottom))!important}
   .mbox .x{top:8px;right:8px}
   .mbox h2{padding-right:40px}
   .mbox .sec{padding:14px 12px}
-  .tsec .btn{margin-left:0;width:100%}
+  .tgo{width:100%;margin:0;flex-direction:column}
+  .tgo .btn{width:100%;min-height:46px}
+  .info:not(.chip){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
   .info .span2{grid-column:1/-1}
+  /* no visible scrollbar on the sheet or page (touch screens scroll by swipe) */
+  html,body,.modal{scrollbar-width:none}
+  html::-webkit-scrollbar,body::-webkit-scrollbar,.modal::-webkit-scrollbar{display:none;width:0;height:0}
 
   /* job tables become cards */
   .hz .jtab thead{display:none}
@@ -352,9 +359,15 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .hz .jtab td:nth-child(2) .m{display:inline;margin-left:6px}
   .hz .jtab tr.click:hover td{background:transparent}
   .hz .jtab tr.click:active{background:var(--hz-bg)}
-  .steps li{min-width:0}
-  .steps li em{font-size:10.5px;line-height:1.3;display:block;padding:0 2px}
-  .steps .sdt{font-size:9.5px}
+  /* steps run top to bottom, so names and dates never collide */
+  .steps{flex-direction:column;overflow:visible;margin:4px 0 0}
+  .steps li{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:12px;align-items:center;min-width:0;text-align:left;padding:6px 4px}
+  .steps li::before{top:0;left:15px;width:3px;height:6px}
+  .steps li::after{content:"";position:absolute;left:15px;top:30px;bottom:0;width:3px;background:var(--line)}
+  .steps li:last-child::after{display:none}
+  .steps li.d::after{background:var(--ok)}
+  .steps li em,.steps li.c em{margin:0;padding:0;font-size:14px;line-height:1.35;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+  .steps em small.sdt,.steps em .sdt{font-size:12px;white-space:nowrap}
   .hz .jlist{padding:4px 14px}
 
   /* open-job cards: actions in one row under the text */
@@ -376,11 +389,11 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   /* bottom menu: every item fits, no sideways scroll */
   :root:not(.pt-auto) nav{overflow-x:hidden}
   :root:not(.pt-auto) nav a{flex:1 1 0;min-width:0;padding:6px 2px}
-  :root:not(.pt-auto) nav a .ts{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+  :root:not(.pt-auto) nav a .ts{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
   :root:not(.pt-auto) nav a:not([data-v="home"]):not([data-v="list"]):not([data-v="new"]):not([data-v="mine"]){display:none}
   .nmore{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:6px 2px;border:0;border-radius:8px;background:transparent;color:var(--ink2);font:inherit;cursor:pointer}
   .nmore .ic svg.i{width:20px;height:20px;margin:0}
-  .nmore .ts{font-size:11px}
+  .nmore .ts{font-size:12px}
   .nmore[aria-expanded="true"]{background:var(--accent-soft);color:var(--accent)}
   .moresheet{position:fixed;z-index:70;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:10px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px -12px var(--shadow)}
   .moresheet button{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;border:0;border-radius:10px;background:var(--hz-bg);color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
@@ -391,6 +404,48 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 @media (max-width:400px){
   .top .brand{gap:8px}
   .top .brand .logo{height:19px}
-  .top .brand b{font-size:11.5px}
+  .top .brand b{font-size:12px}
   .tools .ib,.tools .bell,.tools .thm,.tools .avatar{width:32px!important;height:32px!important}
 }
+
+/* job window: newer data from another device while typing */
+.stale{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;margin:-4px 0 12px;padding:8px 10px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:13.5px}
+.stale span{flex:1}
+.stale svg.i{width:16px;height:16px;flex:none}
+.note>svg.i:first-child{width:16px;height:16px;margin-right:6px;vertical-align:-3px}
+
+/* long words (alarm codes, part numbers) wrap instead of pushing out of the box */
+.info,.log,.pi,.fc,.closed,.mbox .sec,.jtab td{overflow-wrap:anywhere}
+/* open-job cards: a long symptom stays at three lines; the full text is in the job window */
+.pi .need{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
+/* iOS Safari zooms the whole page into any field under 16px when it is tapped; 16px keeps the page still */
+@media (max-width:640px),(pointer:coarse){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
+
+/* touch screens: every control at least 44px to hit with a gloved thumb */
+@media (pointer:coarse){
+  .btn,.seg button,.hz select{min-height:44px}
+  .x{min-width:44px;min-height:44px;display:grid;place-items:center;padding:0}
+  .tools button{position:relative}
+  .tools button::after{content:"";position:absolute;inset:-6px} /* bigger hit area, same look */
+  input[type=checkbox],input[type=radio]{width:20px;height:20px;margin:0}
+  .checks{gap:0 14px}
+  .checks label,.downchk{min-height:44px;align-items:center}
+  .sgc{min-height:40px}
+}
+
+/* phone overview: what a technician acts on comes first (new requests, then open jobs), the figures after */
+@media (max-width:700px){
+  body.v-home .dash{display:flex;flex-direction:column}
+  body.v-home .dash>*{order:0}
+  body.v-home .dash>.dgrid{order:1;margin-top:14px}
+  body.v-home .dash>.kgrid{order:2;margin-top:14px}
+  body.v-home .dgrid>.fcard{order:-1}
+}
+
+/* new-request form: the sections are parts of one sheet, divided by rules rather than boxed again inside the card */
+#frm .sec{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none;margin:0;padding:20px 0 4px}
+#frm .sec:first-child{border-top:0;padding-top:0}
+
+/* signed out on a phone there is only the request form: no bottom menu */
+@media (max-width:880px){body.anon #nav{display:none}body.anon main{padding-bottom:calc(32px + env(safe-area-inset-bottom))}}

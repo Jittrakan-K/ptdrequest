@@ -1,6 +1,6 @@
 /* Production Technology Job Request – design tokens: neutral graphite surfaces, Orbray navy accent, Andon status colours */
 :root,:root[data-theme="light"]{
-  --bg:#fafafa; --panel:#ffffff; --panel2:#f4f4f5; --ink:#17191c; --ink2:#4b5058; --muted:#6b7079;
+  --bg:#fafafa; --panel:#ffffff; --panel2:#f4f4f5; --ink:#17191c; --ink2:#4b5058; --muted:#61666f;
   --line:rgba(23,25,28,.09); --line2:rgba(23,25,28,.15);
   --on-accent:#ffffff; --on-accent-veil:rgba(255,255,255,.18); --scrim:rgba(15,16,18,.45); --shadow:rgba(0,0,0,.08);
   --steel:#17191c; --steel-ink:#ffffff; --steel-muted:#b9bdc4;
@@ -15,7 +15,7 @@
   --r-sm:6px; --r:8px; --r-card:12px; --r-panel:16px;
   --ease:cubic-bezier(.22,1,.36,1);
   --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
-  --hz-bg:#f4f6fb; --hz-card:#ffffff; --hz-ink:#15264a; --hz-label:#7d879b; --hz-shadow:rgba(21,54,111,.07); --hz-icon:#eef2f9; --hz-track:#edf0f6;
+  --hz-bg:#f4f6fb; --hz-card:#ffffff; --hz-ink:#15264a; --hz-label:#5f6b82; --hz-shadow:rgba(21,54,111,.07); --hz-icon:#eef2f9; --hz-track:#edf0f6;
   color-scheme:light;
 }
 html.dark,:root[data-theme="dark"]{

@@ -3,6 +3,8 @@
    (20523 -> 20523@pt-job-request.app) and the password is the 6-digit PIN.
    Data: Firestore. Large lists are stored as maps inside a few "chunk" documents so a page
    load costs a handful of reads instead of one read per record. */
+/* the Firebase SDK comes from the internet: without it, say so on the loading screen instead of a blank page */
+if(!window.firebase){const el=document.getElementById('loadingpage');if(el){el.hidden=false;el.style.animation='none';el.innerHTML='<div class="offline"><b>เชื่อมต่อเซิร์ฟเวอร์ไม่ได้</b><p>ตรวจสอบอินเทอร์เน็ตหรือ Wi-Fi แล้วลองอีกครั้ง</p><button type="button" onclick="location.reload()">ลองอีกครั้ง</button></div>';}}
 const FB=(()=>{
   const EMU=new URLSearchParams(location.search).has('emu');
   firebase.initializeApp(FIREBASE_CONFIG);
@@ -94,7 +96,7 @@ const FB=(()=>{
   }
   /* hide the page loader once the app has something to show, but not before 3 s */
   const T0=Date.now();
-  function ready(){const el=document.getElementById('loadingpage');if(el&&!el.hidden)setTimeout(()=>{el.hidden=true;},Math.max(0,3000-(Date.now()-T0)));}
+  function ready(){const el=document.getElementById('loadingpage');if(el&&!el.hidden)setTimeout(()=>{el.hidden=true;},Math.max(0,1200-(Date.now()-T0)));}
   setTimeout(ready,8000); // a slow server never blocks the page
   return {auth,db,FP,FV,EMU,emailOf,codeOf,canon,createAccount,msg,Store,ready};
 })();

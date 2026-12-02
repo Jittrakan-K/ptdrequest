@@ -134,7 +134,7 @@ html.dark .seg button.on{background:var(--panel2)!important;box-shadow:inset 0 1
 .kt.zero .kv{color:var(--muted)}
 .kt.al .kl::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);flex:none;margin-top:6px}
 .kt.al .kv{color:var(--ink)}
-.kgrp h4{font-size:13px;font-weight:500;color:var(--muted)}
+.kgrp h4,.kgrp h2{font-size:13px;font-weight:500;color:var(--muted)}
 
 /* ---------- tables, bars, progress ---------- */
 th{font-size:12.5px;font-weight:500;color:var(--muted)!important;border-bottom:1px solid var(--line2);background:transparent}
@@ -295,9 +295,10 @@ h1,h2,.mbox h2{text-wrap:balance;overflow-wrap:break-word;min-width:0}
 .card,.kt,.kpis,.slc{background:var(--panel)!important}
 .slc{border-color:var(--line)}
 .sec .sn{background:transparent!important}
-.kgrp h4,.chd p,.sub{color:var(--muted)}
+.kgrp h4,.kgrp h2,.chd p,.sub{color:var(--muted)}
 .slx:disabled,.btn:disabled,button:disabled{opacity:1;color:var(--muted);background:var(--panel2);border-color:var(--line);cursor:not-allowed}
 .clock{border-left:1px solid var(--line)}
 .chip{color:var(--ink2)!important}
 /* loading state while the first server snapshot is on its way */
 .loading{color:var(--muted);padding:48px 0;text-align:center}
+::placeholder{color:var(--muted);opacity:1}
