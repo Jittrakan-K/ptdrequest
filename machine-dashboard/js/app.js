@@ -421,14 +421,14 @@ function vHome(){
    <span class="qid">${j.iurg==='S'?`<em>${ico('siren')}Super High</em>`:''}${esc(j.id)}<small>${thDT(j.repAt)}</small></span><span class="qm"><b>${esc(j.m)}</b><small>${esc(a.name||'')}</small></span>
    <span class="qs">${stChip(j)}<small>${j.techs.length?esc(j.techs.join(', ')):'ยังไม่มีช่างรับ'}</small></span>
    <span class="qt">${tmr(on?j.arrive.t:j.repAt)}<small>${on?'กำลังซ่อม':'รอช่าง'}</small></span></button>`;};
- const TE=TECHS(),tRows=TE.map(t=>{const o=open.filter(j=>j.techs.includes(t)).length,c=clP.filter(j=>j.techs.includes(t)).length;return {l:t,v:o,c:PAL[6],tip:`${t}\nงานที่ยังเปิด ${o} งาน\nปิดงาน (${pLabel()}) ${c} งาน`,go:{q:t}};});
+ const TE=TECHS(),tRows=TE.map(t=>{const o=open.filter(j=>j.techs.includes(t)).length,c=clP.filter(j=>j.techs.includes(t)).length;return {l:t,v:o,c:PAL[6],tip:`${t}\nงานที่ยังเปิด ${o} งาน\nปิดงาน (${pLabel()}) ${c} งาน`,go:{q:t}};}).sort((a,b)=>b.v-a.v).slice(0,3);
  const Y=new Date().getFullYear(),mN=new Date().getMonth()+1,mc=[...Array(mN).keys()];
  const ins=mc.map(m=>base.filter(j=>j.repAt.startsWith(Y+'-'+pad(m+1))).length),outs=mc.map(m=>base.filter(j=>!isOpen(j)&&closedAt(j).startsWith(Y+'-'+pad(m+1))).length);
  const P=pool().slice().sort((a,b)=>b.repAt.localeCompare(a.repAt));
  const feed=j=>{const a=AMAP[j.m]||{};return `<div class="fc ${freshIds.has(j.id)?'flash':''}"><span class="adot"></span><div class="popb"><small>รอช่าง ${tmr(j.repAt)}</small><b>${esc(j.id)} ${esc(j.m)}</b><span>${esc(a.name||'')}</span>${j.reqNeed?`<span class="popn">${esc(j.reqNeed)}</span>`:''}
   <div class="popa"><button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</div></div></div>`;};
  const cnt={};inP.forEach(j=>cnt[j.m]=(cnt[j.m]||0)+1);
- const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
+ const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
  return `<div class="hz dash"><div class="hzhead"><div><p class="crumb">ติดตามงาน / ภาพรวม</p><h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร ข้อมูล ณ ${thDT(nw)}</p></div>
  <div class="hfil" role="group" aria-label="ตัวกรอง">${segP()}<select id="hZ" aria-label="พื้นที่"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),HF.z)}</select><select id="hC" aria-label="หมวดงาน"><option value="">ทุกหมวดงาน</option>${opt(CATK.map(c=>[c,c]),HF.c)}</select></div></div>
  ${storageOK?'':'<div class="note bad">เชื่อมต่อฐานข้อมูลไม่ได้ – ตรวจสอบอินเทอร์เน็ต แล้วรีเฟรชหน้านี้</div>'}
@@ -441,11 +441,11 @@ function vHome(){
  <div class="cols2 mt dgrid">
   <div class="card qcard"><div class="chd"><div><h3>งานที่ยังเปิด (${open.length})</h3><p class="m">งานที่ยังไม่มีช่างรับขึ้นก่อน เวลานับสดทุก 20 วินาที</p></div>${open.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div>
    ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${open.length>QN?`<p class="m qmore">และอีก ${open.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>ไม่มีงานค้าง</b><span>เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่</span></div>`}</div>
-  <div class="card"><div class="chd"><div><h3>งานเข้าและปิดงาน รายเดือน ปี ${Y+543}</h3><p class="m">ปิดงานทันงานที่เข้ามาหรือไม่</p></div></div>${ins.some(Boolean)||outs.some(Boolean)?monthChart(ins,outs,380,240):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
-  <div class="card"><div class="chd"><div><h3>เครื่องที่แจ้งซ่อมบ่อย</h3><p class="m">5 อันดับ ${pLabel()}</p></div></div>${hbars(top,0,'ยังไม่มีการแจ้งซ่อมในช่วงนี้')}</div>
-  <div class="card"><div class="chd"><div><h3>ภาระงานช่าง</h3><p class="m">งานที่ยังเปิดของแต่ละคน</p></div></div>${TE.length?hbars(tRows,0,'ช่างทุกคนว่าง'):'<p class="empty">ยังไม่มีช่างในระบบ</p>'}</div>
   <div class="card fcard ${P.length?'on':''}" aria-live="polite"><div class="chd"><div><h3>${P.length?'<span class="adot"></span>':''}แจ้งซ่อมใหม่ (${P.length})</h3><p class="m">งานที่ยังไม่มีช่างรับ ใหม่สุดขึ้นก่อน</p></div></div>
    ${P.length?`<div class="feed">${P.map(feed).join('')}</div>`:`<div class="qempty sm">${ico('done')}<b>ไม่มีงานรอช่างรับ</b></div>`}</div>
+  <div class="card"><div class="chd"><div><h3>งานเข้าและปิดงาน รายเดือน ปี ${Y+543}</h3><p class="m">ปิดงานทันงานที่เข้ามาหรือไม่</p></div></div>${ins.some(Boolean)||outs.some(Boolean)?monthChart(ins,outs,380,240):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
+  <div class="card duo"><div><div class="chd"><div><h3>ภาระงานช่าง</h3><p class="m">3 อันดับ งานที่ยังเปิดของแต่ละคน</p></div></div>${TE.length?hbars(tRows,0,'ช่างทุกคนว่าง'):'<p class="empty">ยังไม่มีช่างในระบบ</p>'}</div>
+   <div><div class="chd"><div><h3>เครื่องที่แจ้งซ่อมบ่อย</h3><p class="m">3 อันดับ ${pLabel()}</p></div></div>${hbars(top,0,'ยังไม่มีการแจ้งซ่อมในช่วงนี้')}</div></div>
  </div></div>`;}
 function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onclick=()=>{HF.p=b.dataset.p;route();});
  $('#hZ').onchange=e=>{HF.z=e.target.value;route();};$('#hC').onchange=e=>{HF.c=e.target.value;route();};
@@ -845,5 +845,8 @@ FB.auth.onAuthStateChanged(async user=>{if(loggingIn)return;
   if(!u||!u.active||u.uid!==user.uid||(L&&L.locked)){await FB.auth.signOut();return;}
   DB.users=[u];startSession(code);startData();curView=startView&&canView(startView)?startView:'home';renderShell();checkNew(true);}
  catch(e){FB.ready();fbErr(e);}});
+/* left menu: hide or show, remembered on this device */
+function setNav(hide){document.documentElement.classList.toggle('nav-off',hide);const b=document.getElementById('navTg');if(b){b.innerHTML=ico('panel');const t=hide?'แสดงเมนูด้านซ้าย':'ซ่อนเมนูด้านซ้าย';b.title=t;b.setAttribute('aria-label',t);b.setAttribute('aria-expanded',String(!hide));}try{localStorage.setItem('md-nav',hide?'off':'on');}catch(e){}}
+(function(){let v=null;try{v=localStorage.getItem('md-nav');}catch(e){}setNav(v==='off');const b=document.getElementById('navTg');if(b)b.onclick=()=>setNav(!document.documentElement.classList.contains('nav-off'));})();
 function setTheme(d){document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.theme=d?'dark':'light';const b=document.getElementById('thm');if(b){b.innerHTML=ico(d?'sun':'moon');b.title=d?'เปลี่ยนเป็นโหมดกลางวัน':'เปลี่ยนเป็นโหมดกลางคืน';}try{localStorage.setItem('pt-theme',d?'dark':'light');}catch(e){}}
 (function(){let t=null;try{t=localStorage.getItem('pt-theme');}catch(e){}setTheme(t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches));const b=document.getElementById('thm');if(b)b.onclick=()=>setTheme(!document.documentElement.classList.contains('dark'));})();

@@ -63,3 +63,16 @@ body{background:var(--hz-bg)!important}
   #mobPrev{display:none}
 }
 @media (prefers-reduced-motion: reduce){.tools .ib,.tools .bell,.tools .thm{transition:none}}
+
+/* left-menu toggle (Machine Repair) */
+.navtg{width:36px;height:36px;padding:0;display:grid;place-items:center;flex:none;border:0;border-radius:50%;background:transparent;color:var(--hz-label);cursor:pointer;margin-left:-6px}
+.navtg:hover{background:var(--hz-icon);color:var(--accent)}
+.navtg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.navtg svg.i{width:20px;height:20px;margin:0}
+html.nav-off .navtg{color:var(--accent)}
+@media (min-width:881px){
+  html.nav-off .app{grid-template-columns:minmax(0,1fr)!important}
+  html.nav-off #nav{display:none}
+  html.nav-off main#main{max-width:1600px}
+}
+@media (max-width:880px){.navtg{display:none}}

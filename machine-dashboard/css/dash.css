@@ -174,10 +174,10 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .dash .dgrid{flex:1;min-height:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px}
   .dash .dgrid>.card{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:16px 18px;scrollbar-width:thin}
   body.v-home .dash .dgrid>:nth-child(1){grid-area:1/1/3/3}
-  body.v-home .dash .dgrid>:nth-child(2){grid-area:1/3}
-  body.v-home .dash .dgrid>:nth-child(3){grid-area:1/4}
-  body.v-home .dash .dgrid>:nth-child(4){grid-area:2/3}
-  body.v-home .dash .dgrid>:nth-child(5){grid-area:2/4}
+  body.v-home .dash .dgrid>:nth-child(2){grid-area:1/3/2/5}
+  body.v-home .dash .dgrid>:nth-child(3){grid-area:2/3}
+  body.v-home .dash .dgrid>:nth-child(4){grid-area:2/4}
+  .dash .fcard .feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));align-content:start}
   .dash .fcard .feed{flex:1;min-height:0;overflow:auto}
   .dash .chd{margin-bottom:6px}
   .dash .chd h3,.dash .tpmc h3{font-size:16px}
@@ -283,3 +283,11 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 .scanbig{display:none}
 .scanbig svg.i{width:20px;height:20px;margin:0 8px 0 0;vertical-align:-4px}
 @media (max-width:880px){.scanbig{display:block;width:100%;margin:0 0 16px}}
+
+/* bigger new-job cards; workload and top machines share one card */
+.fcard .fc{padding:16px 18px}
+.fcard .fc b{font-size:18px}
+.fcard .fc .popb span{font-size:14px}
+.fcard .fc small{font-size:13px}
+.duo{display:flex;flex-direction:column;gap:18px}
+.duo>div+div{padding-top:16px;border-top:1px solid var(--hz-track)}
