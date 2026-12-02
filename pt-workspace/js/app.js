@@ -362,7 +362,8 @@ const tb=(n,sup)=>`<span class="tb t${n}${sup?' sup':''}" title="${TEAMS[n]}${su
 function stepOf(j,code){return STEPS[code];}
 const money=v=>(+v||0).toLocaleString('th-TH',{maximumFractionDigits:2});
 const teamB=s=>s.flex?`<span class="tb flex" title="ทุกคนในแผนก PT ทำได้ ไม่จำกัดทีม">PT</span>`:s.m.map(n=>tb(n)).join('')+s.s.map(n=>tb(n,1)).join('');
-const kpi=(l,v,c)=>`<div class="kpi" style="--c:${c}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+const kpiIco=c=>/ok/.test(c)?'done':/bad/.test(c)?'alert':/warn|t2/.test(c)?'clock':'pie';
+const kpi=(l,v,c)=>`<div class="kpi" style="--c:${c}"><span class="kic">${ico(kpiIco(c))}</span><div class="v">${v}</div><div class="l">${l}</div></div>`;
 const opt=(pairs,sel)=>pairs.map(([v,t])=>`<option value="${esc(v)}" ${String(v)===String(sel)?'selected':''}>${esc(t)}</option>`).join('');
 const mstChip=st=>chip(MST[st][0],MST[st][1]);
 function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2600);}
@@ -394,7 +395,7 @@ function vHome(){
  :`<p class="sub" style="margin:0;text-align:center">เลือกทีมของคุณ เพื่อเข้าสู่หน้าจัดการงานที่ได้รับ</p>
  <div class="cgrid">${tile('cm',"setRole('maint')",'cog','Machine','ทีมซ่อมบำรุง','Asset, Machine Mapping, แผน PM, งานแจ้งซ่อม และวิเคราะห์งานซ่อมบำรุง',`แจ้งซ่อมค้าง <b>${oc}</b> งาน · เครื่องหยุด <b>${dn}</b> เครื่อง`)}
  ${tile('dd',"setRole('pt')",'pencil','Design Development','ทีมออกแบบและผลิต','ติดตามงานออกแบบและผลิต ภาพรวม การบริหารงาน และสร้างงานภายในแผนก',`งานที่กำลังดำเนินการ <b>${oj}</b> งาน`)}</div>`;
- return `<div class="cover"><div class="chead"><span class="plate">PT</span><div><h1>Production Technology Job Request</h1><p class="sub" style="margin:0">ระบบแจ้งงานและติดตามงาน</p></div></div>${seg}${body}</div>`;}
+ return `<div class="cover"><div class="chead"><img class="gmark" src="../shared/favicon.svg" alt=""><div><h1>Production Technology Job Request</h1><p class="sub" style="margin:0">ระบบแจ้งงานและติดตามงาน</p></div></div>${seg}${body}</div>`;}
 function setRole(r){S.role=r;save();if(r==='prod')UI.persp='user';UI.view=r==='maint'?'mt-dash':r==='prod'?'home':'pt-dash';render();}
 function go(v){if(v==='svc'){UI.persp='user';v='home';}UI.view=v;if(v!=='request'&&v!=='quick')UI.prefill=null;render();try{window.scrollTo(0,0);}catch(e){}}
 function render(){
@@ -1583,7 +1584,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.modal)closeModal
 const $g=id=>document.getElementById(id);
 function gate(html){let g=$g('gate');if(!g){g=document.createElement('div');g.id='gate';g.className='gate';document.body.appendChild(g);}
  g.innerHTML=html||'';g.hidden=!html;document.querySelector('.app').hidden=!!html;document.querySelector('.rolebox').hidden=!!html;}
-const gBox=body=>`<div class="gbox"><div class="gbrand"><span class="plate">PT</span><b>Production Technology Job Request</b></div>${body}</div>`;
+const gBox=body=>`<div class="gbox"><div class="gbrand"><img class="gmark" src="../shared/favicon.svg" alt=""><b>Production Technology Job Request</b></div>${body}</div>`;
 function gateLogin(m){gate(gBox(`<p class="sub">เข้าสู่ระบบด้วยรหัสพนักงานและ PIN 6 หลัก<br>ใช้บัญชีเดียวกับระบบแจ้งซ่อม Machine Repair</p>
  <form id="gForm" novalidate><label class="f">รหัสพนักงาน<input id="gCode" inputmode="numeric" autocomplete="username"></label>
  <label class="f">PIN<input id="gPin" type="password" inputmode="numeric" autocomplete="current-password"></label>
@@ -1603,19 +1604,25 @@ async function gLogin(e){e.preventDefault();if(gateBusy)return;const code=$g('gC
   return m(FB.msg(err));}
  gateBusy=false;}
 function logoutWS(){FB.auth.signOut().catch(()=>{});}
+/* top-bar icons: home, admin tools, account menu */
+function showWho(u){const w=$g('who'),admin=(u.roles||[]).includes('admin');
+ w.innerHTML=`<button class="ib" id="wHome" title="กลับหน้าหลัก" aria-label="กลับหน้าหลัก">${ico('home')}</button>${admin?Chrome.previewBtn():''}
+  ${Chrome.userMenu(u,[...(admin?[{id:'wReset',ic:'undo',t:'รีเซ็ตข้อมูลตัวอย่าง'}]:[]),{id:'wOut',ic:'logout',t:'ออกจากระบบ',cls:'danger'}])}`;
+ w.hidden=false;Chrome.bindMenu();$g('wHome').onclick=goHome;$g('wOut').onclick=logoutWS;
+ if($g('wReset'))$g('wReset').onclick=resetData;if($g('mobPrev'))$g('mobPrev').onclick=Chrome.mobilePreview;}
 /* re-draw when someone else changes data, but never while the user is typing */
 let pendingRender=false;
 function remoteRender(){const a=document.activeElement;if(a&&a.matches&&a.matches('input,textarea,select')&&(a.closest('main')||a.closest('#modal'))){pendingRender=true;return;}render();}
 document.addEventListener('focusout',()=>{if(pendingRender)setTimeout(()=>{const a=document.activeElement;if(!(a&&a.matches&&a.matches('input,textarea,select'))){pendingRender=false;render();}},0);});
 function stopWS(){if(wsUnsub){wsUnsub();wsUnsub=null;}wsReady=false;}
 FB.auth.onAuthStateChanged(async user=>{
- if(!user){stopWS();ME=MEU=null;$g('who').hidden=true;gateLogin();return;}
+ if(!user){stopWS();ME=MEU=null;$g('who').hidden=true;$g('who').innerHTML='';gateLogin();return;}
  const code=FB.codeOf(user);gate(gBox('<p class="sub">กำลังตรวจสอบบัญชี…</p>'));
  try{const [ud,ld]=await Promise.all([FB.db.collection('users').doc(code).get(),FB.db.collection('logins').doc(code).get()]);const u=ud.exists&&ud.data(),L=ld.exists&&ld.data();
   if(!u||!u.active||u.uid!==user.uid||(L&&L.locked)){await FB.auth.signOut();return gateLogin('บัญชีนี้ใช้งานไม่ได้ ติดต่อผู้ดูแลระบบ');}
   if(u.mustChange){gate(gBox(`<p class="sub">บัญชีนี้ต้องตั้ง PIN ใหม่ก่อนใช้งาน<br>เข้าสู่ระบบที่ระบบแจ้งซ่อม Machine Repair หนึ่งครั้งเพื่อตั้ง PIN ใหม่</p>
    <div class="actions" style="justify-content:center"><a class="btn pri" href="../machine-dashboard/index.html#mine">ไปที่ระบบแจ้งซ่อม</a><button class="btn" onclick="logoutWS()">ออกจากระบบ</button></div>`));FB.ready();return;}
-  ME=code;MEU=u;$g('who').hidden=false;if(L&&L.fails)FB.db.collection('logins').doc(code).update({fails:0}).catch(()=>{});$g('whoName').textContent=u.name;
+  ME=code;MEU=u;showWho(u);if(L&&L.fails)FB.db.collection('logins').doc(code).update({fails:0}).catch(()=>{});
   gate(gBox('<p class="sub">กำลังโหลดข้อมูล…</p>'));stopWS();
   wsUnsub=WS.listen(d=>{
    if(!wsReady){if(d.empty){const r=S.role;S=seed();S.role=r;}else WS.apply(S,d);normalize();wsReady=true;WS.save(S).catch(e=>toast(FB.msg(e)));gate('');render();FB.ready();return;}

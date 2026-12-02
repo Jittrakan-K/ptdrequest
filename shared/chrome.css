@@ -1,0 +1,65 @@
+/* Hallmark · built: shared top bar · refine: Horizon UI header pill · scope: app · genre: modern-minimal · theme: brand (Orbray navy, kept) · v2.0.0
+ * critique: one small pill of icon buttons and an initials avatar; the account actions live in its menu
+ */
+/* Top bar shared by Machine Repair and Workspace: brand block, icon pill, account menu, admin phone preview. Colours come from shared/tokens.css. */
+body{background:var(--hz-bg)!important}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:16px;min-height:64px;padding:10px 24px!important}
+.top .brand{display:flex;align-items:center;gap:14px;min-width:0}
+.top .brand .logo{height:30px}
+.top .bdiv{width:1px;height:30px;background:var(--line2);flex:none}
+.top .brand>div{display:flex;flex-direction:column;justify-content:center;min-width:0}
+.top .brand b{max-width:none;overflow:visible;text-overflow:clip;white-space:normal;font-size:15.5px;line-height:1.3}
+.top .brand small{max-width:none;white-space:normal;line-height:1.35;margin-top:1px}
+
+.tools{display:flex;align-items:center;gap:2px;flex:none;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px -10px var(--hz-shadow)}
+.who{display:flex;align-items:center;gap:2px}
+.tools .ib,.tools .bell,.tools .thm{position:relative;width:36px;height:36px;padding:0;display:grid;place-items:center;border:0!important;border-radius:50%;
+  background:transparent!important;color:var(--hz-label)!important;cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.tools .ib:hover,.tools .bell:hover,.tools .thm:hover{background:var(--hz-icon)!important;color:var(--accent)!important}
+.tools .ib:focus-visible,.avatar:focus-visible,.udrop button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;transition:none}
+.tools svg.i{width:19px;height:19px;margin:0}
+.tools .bell span{position:absolute;top:2px;right:2px;min-width:17px;line-height:17px;padding:0 4px;font-size:10.5px;border-radius:9px;background:var(--dot-bad);color:var(--panel)}
+.tools #topLogin{border-radius:999px;margin-left:2px}
+
+.umenu{position:relative}
+.avatar{width:36px;height:36px;padding:0;border-radius:50%;border:0;margin-left:2px;display:grid;place-items:center;cursor:pointer;text-box:trim-both cap alphabetic;
+  background:var(--accent);color:var(--accent-ink);font:600 13px/1 "IBM Plex Sans Thai",system-ui,sans-serif}
+.tools .avatar{display:grid!important;place-items:center!important;width:36px!important;height:36px!important;font:600 13px/1 "IBM Plex Sans Thai",system-ui,sans-serif!important;background:var(--accent)!important;color:var(--accent-ink)!important;border:0!important;padding:0!important;border-radius:50%!important}
+.tools .avatar:hover{background:var(--brand-2)!important}
+.udrop button{border:0!important;background:transparent!important;color:var(--ink)!important;height:auto!important;justify-content:flex-start!important}
+.udrop button:hover{background:var(--panel2)!important}
+.udrop button.danger{color:var(--bad)!important}
+.udrop{position:absolute;right:0;top:calc(100% + 10px);z-index:80;width:240px;padding:6px;background:var(--panel);border:1px solid var(--line);
+  border-radius:14px;box-shadow:0 18px 40px -12px var(--hz-shadow)}
+.udrop[hidden]{display:none}
+.uhead{padding:8px 10px 10px;margin-bottom:4px;border-bottom:1px solid var(--line)}
+.uhead b{display:block;font-size:14px;color:var(--ink)}
+.uhead small{display:block;font-size:12.5px;color:var(--muted);line-height:1.45}
+.udrop button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.udrop button:hover{background:var(--panel2)}
+.udrop button svg.i{width:17px;height:17px;margin:0;color:var(--muted)}
+.udrop button.danger,.udrop button.danger svg.i{color:var(--bad)}
+
+/* ---------- admin phone preview ---------- */
+.mprev{position:fixed;inset:0;z-index:200;display:grid;place-items:center;background:var(--scrim)}
+.mpbox{display:flex;flex-direction:column;align-items:center;gap:10px}
+.mphd{display:flex;align-items:center;gap:10px;padding:4px 4px 4px 16px;background:var(--panel);border-radius:999px;color:var(--ink);font-size:13.5px}
+.mphd span{color:var(--muted);font-family:var(--mono);font-size:12px}
+.mphd .ib{width:32px;height:32px;border:0;border-radius:50%;background:var(--panel2);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.mphd .ib:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mphd svg.i{width:16px;height:16px;margin:0}
+.phone{--s:1;box-sizing:content-box;width:calc(390px*var(--s));height:calc(844px*var(--s));padding:10px;border-radius:calc(48px*var(--s) + 10px);background:var(--steel);overflow:hidden}
+.phone iframe{display:block;width:390px;height:844px;border:0;border-radius:calc(40px);background:var(--bg);transform:scale(var(--s));transform-origin:0 0}
+
+@media (max-width:880px){
+  .top{padding:8px 12px!important;gap:10px}
+  .top .brand{gap:10px}
+  .top .brand .logo{height:22px}
+  .top .brand b{font-size:12.5px;line-height:1.3}
+  .tools{padding:3px}
+  .tools .ib,.tools .bell,.tools .thm,.tools .avatar{width:34px!important;height:34px!important}
+  #mobPrev{display:none}
+}
+@media (prefers-reduced-motion: reduce){.tools .ib,.tools .bell,.tools .thm{transition:none}}

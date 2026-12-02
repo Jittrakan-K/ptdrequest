@@ -1,5 +1,4 @@
-const PREVIEW=/[?&]preview\b/.test(location.search);
-if(PREVIEW){const l=document.getElementById('loadingpage');if(l)l.hidden=true;}
+const PREVIEW=Chrome.PREVIEW;
 const AMAP=Object.fromEntries(ASSETS.map(a=>[a.id,a]));
 const tpmItems=a=>a&&a.tpm&&TPM[a.tpm]?TPM[a.tpm][1]:[];
 const whoT=w=>w?'ช่าง':'Operator';
@@ -23,7 +22,8 @@ const CC={'01 Breakdown':'var(--dot-bad)','02 Abnormality':'var(--dot-warn)','03
 
 /* ================= storage: Firebase (Firestore) ================= */
 let DB,storageOK=true,dataReady=false,loggingIn=false;
-const DEF_GRADE_ROLES={G1:['admin','supervisor'],G2:['admin','supervisor'],G3:['admin','supervisor'],G4:['admin','supervisor'],G5:['admin','supervisor'],G6:['tech'],G7:['tech']};
+const OWNER='20523'; // the only admin account; levels (G1–G7) never grant admin
+const DEF_GRADE_ROLES={G1:['supervisor'],G2:['supervisor'],G3:['supervisor'],G4:['supervisor'],G5:['supervisor'],G6:['tech'],G7:['tech']};
 const DEF_CFG={assignAfter:{S:15,Q:60,E:240,O:480},idleMin:15,maxFail:5,pinLen:'6',forceChange:true,gradeRoles:DEF_GRADE_ROLES};
 const cfgOf=c=>({...JSON.parse(JSON.stringify(DEF_CFG)),...(c||{}),pinLen:'6',assignAfter:{...DEF_CFG.assignAfter,...((c||{}).assignAfter||{})}});
 /* ใบแจ้งซ่อมเก็บรวมในเอกสารย่อยตามปีและกลุ่ม (8 กลุ่ม/ปี) เพื่อให้เปิดหน้าเว็บอ่านข้อมูลไม่กี่ครั้ง */
@@ -49,10 +49,13 @@ let lastSetup=null;
 function onRemote(){if(showLogin&&!ME){if(lastSetup!==needSetup()){lastSetup=needSetup();renderShell();}return;}
  if(curJob&&!$('#modal').hidden)renderJob();refreshView();updateBell();checkNew(false);}
 function stopData(){unsub.forEach(f=>{try{f();}catch(e){}});unsub=[];dataReady=false;DB.jobs=[];LOGINS={};}
+/* OWNER is the only admin, with no other role; anyone else loses admin (becomes supervisor) */
+function oneAdmin(){let ch=false;DB.users.forEach(u=>{const want=u.code===OWNER?['admin']:(u.roles.includes('admin')?(u.roles.filter(r=>r!=='admin').length?u.roles.filter(r=>r!=='admin'):['supervisor']):u.roles);
+  if(want.join()!==u.roles.join()){u.roles=want;ch=true;}});return ch;}
 function startData(){stopData();
  unsub.push(FB.db.collection('users').onSnapshot(s=>{const old=Object.fromEntries(DB.users.map(u=>[u.code,u]));lastUsers={};
   DB.users=s.docs.map(d=>{const n=d.data();lastUsers[n.code]=canon(userDoc(n));const o=old[n.code];if(!o)return n;Object.keys(o).forEach(k=>{if(!(k in n))delete o[k];});return Object.assign(o,n);});
-  if(!meUser()||!meUser().active){logout('บัญชีนี้ถูกปิดใช้งาน');return;}onRemote();},fbErr));
+  if(!meUser()||!meUser().active){logout('บัญชีนี้ถูกปิดใช้งาน');return;}if(ME===OWNER&&has('admin')&&oneAdmin())save();onRemote();},fbErr));
  unsub.push(STORE.listen(d=>{STORE.apply(DB,d);dataReady=true;storageOK=true;onRemote();FB.ready();},e=>{FB.ready();fbErr(e);}));
  if(has('admin'))unsub.push(FB.db.collection('logins').onSnapshot(s=>{LOGINS={};s.forEach(d=>LOGINS[d.id]=d.data());if(curView==='users')refreshView();},fbErr));}
 const isLocked=code=>!!(LOGINS[code]||{}).locked;
@@ -101,7 +104,8 @@ const pool=()=>DB.jobs.filter(j=>!j.cancelled&&curStep(j)==='M1'&&!j.techs.lengt
 /* ================= ผู้ใช้ / login (จำลอง: รหัสพนักงาน + PIN) ================= */
 const ROLES={admin:'ผู้ดูแลระบบ',supervisor:'หัวหน้างาน',tech:'ช่างซ่อมบำรุง',viewer:'ดูอย่างเดียว'};
 const GRADES=['G1','G2','G3','G4','G5','G6','G7'];
-function gradeRoles(g,team){const r=[...((DB.cfg.gradeRoles||DEF_GRADE_ROLES)[g]||[])];if(team&&!r.includes('tech'))r.push('tech');if(!r.length)r.push(team?'tech':'viewer');return r;}
+const GROLES=()=>Object.keys(ROLES).filter(k=>k!=='admin');
+function gradeRoles(g,team){const r=((DB.cfg.gradeRoles||DEF_GRADE_ROLES)[g]||[]).filter(k=>k!=='admin');if(team&&!r.includes('tech'))r.push('tech');if(!r.length)r.push(team?'tech':'viewer');return r;}
 function weakPin(pin,code){if(!/^\d{6}$/.test(pin))return 'PIN ต้องเป็นตัวเลข 6 หลัก';if(/^(\d)\1+$/.test(pin))return 'ห้ามใช้เลขซ้ำกันทั้งหมด เช่น 000000';
  const asc='01234567890',desc='09876543210';if(asc.includes(pin)||desc.includes(pin))return 'ห้ามใช้เลขเรียง เช่น 1234 หรือ 4321';if(pin===code||code.includes(pin))return 'ห้ามใช้รหัสพนักงานเป็น PIN';
  if(['1212','2580','0852','6969','1122','112233','121212','2468','13579'].includes(pin))return 'PIN นี้เดาง่ายเกินไป';return '';}
@@ -215,16 +219,6 @@ function pinDialog(){const u=meUser();const d=document.createElement('div');d.cl
 let curView='new';
 const VIEWS={new:vNew,mine:vMine,home:vHome,list:vList,tpm:vTpm,data:vData,users:vUsers,settings:vSettings};
 const AFTER={new:bindNew,home:bindHome,list:bindList,tpm:bindTpm,data:bindData,users:bindUsers,settings:bindSettings};
-const initials=n=>(String(n||'').trim().split(/\s+/).slice(0,2).map(w=>(w.match(/[A-Za-z0-9\u0E01-\u0E2E]/)||[''])[0]).join('')||'?').toUpperCase();
-/* admin: open this page inside a phone-sized frame (same sign-in, live data) */
-function mobilePreview(){if($('#mprev'))return;const d=document.createElement('div');d.id='mprev';d.className='mprev';
- const s=Math.min(1,(innerHeight-150)/844);d.style.setProperty('--s',s.toFixed(3));
- d.innerHTML=`<div class="mpbox" role="dialog" aria-modal="true" aria-label="จำลองการแสดงผลบนมือถือ"><div class="mphd"><b>มุมมองมือถือ</b><span>390 × 844 px</span><button class="ib" data-x aria-label="ปิด">${ico('x')}</button></div>
-  <div class="phone"><iframe src="${esc(location.pathname+'?preview=1'+location.hash)}" title="ตัวอย่างหน้าเว็บบนมือถือ"></iframe></div></div>`;
- document.body.appendChild(d);
- const k=e=>{if(e.key==='Escape')close();},close=()=>{d.remove();document.removeEventListener('keydown',k);$('#mobPrev')&&$('#mobPrev').focus();};
- document.addEventListener('keydown',k);d.onclick=e=>{if(e.target===d||e.target.closest('[data-x]'))close();};d.querySelector('[data-x]').focus();}
-document.addEventListener('click',e=>{const dd=$('#uDrop');if(dd&&!dd.hidden&&!(e.target.closest&&e.target.closest('.umenu'))){dd.hidden=true;$('#uBtn').setAttribute('aria-expanded','false');}});
 function renderShell(){
  const app=document.querySelector('.app'),top=document.querySelector('.top');
  if(showLogin&&!ME){app.hidden=true;top.hidden=true;$('#loginBox').hidden=false;if(needSetup()){$('#loginBox').innerHTML=setupView();bindSetup();}else{$('#loginBox').innerHTML=loginView();bindLogin();}return;}
@@ -234,17 +228,11 @@ function renderShell(){
   return `<a href="#${n.v}" data-v="${n.v}" class="${lock?'lock':''}"><span class="ic">${ico(n.ic)}</span><span class="tl">${n.t}</span><span class="ts">${n.s||n.t}</span>${n.badge?'<span class="badge" id="poolBadge" hidden>0</span>':''}</a>`;}).join('')+(ME?'':'<button type="button" class="btn pri nlogin" id="navLogin">เข้าสู่ระบบ (ทีมซ่อมบำรุง)</button>');
  document.querySelectorAll('#nav .grp').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('grp')){if(n.tagName==='A')any=true;n=n.nextElementSibling;}g.hidden=!any;});
  if($('#navLogin'))$('#navLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
- $('#who').innerHTML=u?`${has('admin')&&!PREVIEW?`<button class="ib" id="mobPrev" title="จำลองการแสดงผลบนมือถือ" aria-label="จำลองการแสดงผลบนมือถือ">${ico('phone')}</button>`:''}
-  <button class="bell ib" id="bell" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">${ico('bell')}<span id="bellN" hidden></span></button>
-  <div class="umenu"><button class="avatar" id="uBtn" aria-haspopup="menu" aria-expanded="false" title="${esc(u.name)}" aria-label="บัญชีของ ${esc(u.name)}">${esc(initials(u.name))}</button>
-   <div class="udrop" id="uDrop" role="menu" hidden><div class="uhead"><b>${esc(u.name)}</b><small>รหัส ${u.code}</small><small>${u.roles.map(r=>ROLES[r]).join(', ')}</small></div>
-   <button role="menuitem" id="myPin">${ico('key')}เปลี่ยน PIN</button><button role="menuitem" class="danger" id="lgOut">${ico('logout')}ออกจากระบบ</button></div></div>`
+ $('#who').innerHTML=u?`${has('admin')?Chrome.previewBtn():''}<button class="bell ib" id="bell" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">${ico('bell')}<span id="bellN" hidden></span></button>
+  ${Chrome.userMenu(u,[{id:'myPin',ic:'key',t:'เปลี่ยน PIN'},{id:'lgOut',ic:'logout',t:'ออกจากระบบ',cls:'danger'}])}`
   :`<button class="btn sm pri" id="topLogin">เข้าสู่ระบบ</button>`;
- if(u){const dd=$('#uDrop'),ub=$('#uBtn'),shut=()=>{dd.hidden=true;ub.setAttribute('aria-expanded','false');};
-  ub.onclick=e=>{e.stopPropagation();dd.hidden=!dd.hidden;ub.setAttribute('aria-expanded',String(!dd.hidden));};
-  dd.onkeydown=e=>{if(e.key==='Escape'){shut();ub.focus();}};
-  $('#lgOut').onclick=()=>{shut();logout('ออกจากระบบแล้ว');};$('#myPin').onclick=()=>{shut();pinDialog();};$('#bell').onclick=e=>{e.stopPropagation();toggleNotif();};
-  if($('#mobPrev'))$('#mobPrev').onclick=mobilePreview;}
+ if(u){Chrome.bindMenu();$('#lgOut').onclick=()=>logout('ออกจากระบบแล้ว');$('#myPin').onclick=pinDialog;$('#bell').onclick=e=>{e.stopPropagation();toggleNotif();};
+  if($('#mobPrev'))$('#mobPrev').onclick=Chrome.mobilePreview;}
  else $('#topLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
  if(!canView(curView))curView=ME?'home':'new';
  route();}
@@ -596,7 +584,7 @@ function vUsers(){
    <label>ระดับ<select id="uGrade"><option value="">— เลือก —</option>${GRADES.map(g=>`<option>${g}</option>`).join('')}</select></label>
    <label class="span2">ชื่อตำแหน่ง<input id="uPos" placeholder="เช่น PRO TECHNOLOGY TECHNICIAN"></label>
    <label>ชื่อในทีม (ช่างซ่อมบำรุง)<input id="uTeam" placeholder="เว้นว่าง = ไม่ใช่ช่าง"></label>
-   <label class="full">สิทธิ์ <span class="m" style="font-weight:400">(เลือกระดับแล้วระบบติ๊กให้ตามตั้งค่าด้านล่าง แก้เองได้)</span><span class="checks" id="uRoles">${Object.entries(ROLES).map(([k,t])=>`<label><input type="checkbox" value="${k}">${t}</label>`).join('')}</span></label>
+   <label class="full">สิทธิ์ <span class="m" style="font-weight:400">(เลือกระดับแล้วระบบติ๊กให้ตามตั้งค่าด้านล่าง แก้เองได้)</span><span class="checks" id="uRoles">${GROLES().map(k=>`<label><input type="checkbox" value="${k}">${ROLES[k]}</label>`).join('')}</span><span class="m" id="uOwner" hidden>บัญชีผู้ดูแลระบบ มีสิทธิ์ทุกอย่างอยู่แล้ว ไม่เปลี่ยนตามระดับ</span></label>
   </div>
   <div id="uMsg" class="mt"></div>
   <div class="actions">${uEdit?'<button class="btn" id="uCancel">ยกเลิกการแก้ไข</button>':''}<button class="btn pri" id="uSave">${uEdit?'บันทึกการแก้ไข':'สร้างบัญชี'}</button></div></div>
@@ -606,7 +594,7 @@ function vUsers(){
  ${L.map(x=>`<tr>
   <td class="id">${esc(x.code)}</td>
   <td>${esc(x.name)}${x.code===ME?' <span class="chip">คุณ</span>':''}</td>
-  <td><select data-ug="${esc(x.code)}" style="width:auto;padding:4px 6px">${['',...GRADES].map(g=>`<option value="${g}" ${(x.grade||'')===g?'selected':''}>${g?g+(GR[g]&&GR[g].includes('admin')?' · แอดมิน':''):'— เลือก —'}</option>`).join('')}</select></td>
+  <td><select data-ug="${esc(x.code)}" style="width:auto;padding:4px 6px">${['',...GRADES].map(g=>`<option value="${g}" ${(x.grade||'')===g?'selected':''}>${g||'— เลือก —'}</option>`).join('')}</select></td>
   <td><input data-up="${esc(x.code)}" value="${esc(x.position||'')}" style="min-width:150px;padding:5px 8px;font-size:13px"></td>
   <td><input data-ut="${esc(x.code)}" value="${esc(x.team||'')}" placeholder="–" style="min-width:110px;max-width:150px;padding:5px 8px;font-size:13px"></td>
   <td>${x.roles.map(r=>`<span class="chip ${r==='admin'?'ok':r==='supervisor'?'warn':'info'}">${ROLES[r]}</span>`).join(' ')}</td>
@@ -625,9 +613,9 @@ function vUsers(){
    <label>ผู้ใช้ใหม่ / ถูกรีเซ็ต PIN<select id="cForce"><option value="1" ${A.forceChange!==false?'selected':''}>บังคับตั้ง PIN ใหม่ตอนเข้าครั้งแรก</option><option value="0" ${A.forceChange===false?'selected':''}>ไม่บังคับ</option></select></label>
   </div>
   <h4 class="h4">สิทธิ์เริ่มต้นตามระดับ</h4>
-  <div class="tw"><table class="qt"><thead><tr><th>ระดับ</th>${Object.entries(ROLES).map(([k,t])=>`<th style="text-align:center">${t}</th>`).join('')}</tr></thead><tbody>
-  ${GRADES.map(g=>`<tr><td><b>${g}</b></td>${Object.keys(ROLES).map(k=>`<td style="text-align:center"><input type="checkbox" data-gr="${g}:${k}" ${(GR[g]||[]).includes(k)?'checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <p class="m">ใช้ติ๊กให้อัตโนมัติตอนเพิ่มผู้ใช้หรือเปลี่ยนระดับ · ใครมีชื่อในทีมจะได้สิทธิ์ "ช่างซ่อมบำรุง" เพิ่มเอง</p>
+  <div class="tw"><table class="qt"><thead><tr><th>ระดับ</th>${GROLES().map(k=>`<th style="text-align:center">${ROLES[k]}</th>`).join('')}</tr></thead><tbody>
+  ${GRADES.map(g=>`<tr><td><b>${g}</b></td>${GROLES().map(k=>`<td style="text-align:center"><input type="checkbox" data-gr="${g}:${k}" ${(GR[g]||[]).includes(k)?'checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="m">ใช้ติ๊กให้อัตโนมัติตอนเพิ่มผู้ใช้หรือเปลี่ยนระดับ ใครมีชื่อในทีมจะได้สิทธิ์ "ช่างซ่อมบำรุง" เพิ่มเอง ผู้ดูแลระบบมีบัญชีเดียว (${OWNER}) และไม่ขึ้นกับระดับ</p>
   <div class="actions"><button class="btn pri" id="cSave">บันทึกการตั้งค่า</button></div></div>
  <div class="card"><h3>ประวัติการเข้าใช้ (ล่าสุด 30 ครั้ง)</h3><div class="tw" style="max-height:420px;overflow:auto"><table><tbody>${DB.loginLog.slice(0,30).map(l=>{const x=DB.users.find(u=>u.code===l.code);return `<tr><td class="m" style="white-space:nowrap">${thDT(loc(new Date(l.at)))}</td><td>${esc(l.code)} ${x?esc(x.name):''}</td><td>${l.ok?'<span class="chip ok">สำเร็จ</span>':'<span class="chip bad">ไม่สำเร็จ</span>'}</td><td class="m">${esc(l.why)}</td></tr>`;}).join('')||'<tr><td class="m">ยังไม่มีประวัติ</td></tr>'}</tbody></table></div></div>
  </div>`;}
@@ -645,17 +633,17 @@ function bindUsers(){
  const A=DB.cfg;
  const genPin=()=>{let p;do{p=String(Math.floor(100000+Math.random()*900000));}while(weakPin(p,'x'));return p;};
  const showPin=(x,p,what)=>askDialog(`<h3 style="margin:0 0 6px">${what}</h3><p>รหัส <b>${esc(x.code)}</b> ${esc(x.name)}</p><p>PIN เริ่มต้น: <b style="font-size:26px;letter-spacing:4px">${p}</b></p><p class="m">แจ้ง PIN นี้กับผู้ใช้${A.forceChange!==false?' ระบบจะให้ตั้ง PIN ใหม่ตอนเข้าครั้งแรก':''} · ปิดหน้าต่างนี้แล้วจะดู PIN นี้อีกไม่ได้</p>`,'รับทราบ');
- const fill=()=>{const g=$('#uGrade').value,t=$('#uTeam').value.trim();if(!g&&!t)return;const r=gradeRoles(g,t);$('#uRoles').querySelectorAll('input').forEach(c=>c.checked=r.includes(c.value));};
+ const fill=()=>{const g=$('#uGrade').value,t=$('#uTeam').value.trim();if((!g&&!t)||!$('#uOwner').hidden)return;const r=gradeRoles(g,t);$('#uRoles').querySelectorAll('input').forEach(c=>c.checked=r.includes(c.value));};
  $('#uGrade').onchange=fill;$('#uTeam').onchange=fill;
- if(uEdit){const x=DB.users.find(u=>u.code===uEdit);if(x){$('#uCode').value=x.code;$('#uCode').disabled=true;$('#uName').value=x.name;$('#uGrade').value=x.grade||'';$('#uPos').value=x.position||'';$('#uTeam').value=x.team||'';$('#uPin').placeholder='เว้นว่าง = ไม่เปลี่ยน';$('#uRoles').querySelectorAll('input').forEach(c=>c.checked=x.roles.includes(c.value));}}
+ if(uEdit){const x=DB.users.find(u=>u.code===uEdit);if(x){$('#uCode').value=x.code;$('#uCode').disabled=true;$('#uName').value=x.name;$('#uGrade').value=x.grade||'';$('#uPos').value=x.position||'';$('#uTeam').value=x.team||'';$('#uPin').placeholder='เว้นว่าง = ไม่เปลี่ยน';$('#uRoles').querySelectorAll('input').forEach(c=>c.checked=x.roles.includes(c.value));if(x.roles.includes('admin')){$('#uRoles').hidden=true;$('#uOwner').hidden=false;}}}
  if($('#uCancel'))$('#uCancel').onclick=()=>{uEdit=null;route();};
  $('#uQ').oninput=e=>{uQ=e.target.value;const p=e.target.selectionStart;route();const i=$('#uQ');i.focus();try{i.setSelectionRange(p,p);}catch(err){}};
  const teamTaken=(t,code)=>t&&DB.users.some(u=>u.code!==code&&tName(u).toLowerCase()===t.toLowerCase());
  $('#uSave').onclick=async()=>{
   const code=$('#uCode').value.trim(),name=$('#uName').value.trim(),pin=$('#uPin').value.trim(),grade=$('#uGrade').value,position=$('#uPos').value.trim(),team=$('#uTeam').value.trim(),roles=[...$('#uRoles').querySelectorAll('input:checked')].map(c=>c.value);
   const msg=t=>$('#uMsg').innerHTML=`<div class="note bad">${t}</div>`;
-  if(!/^\d{3,10}$/.test(code))return msg('รหัสพนักงานต้องเป็นตัวเลข 3–10 หลัก');if(!name)return msg('กรอกชื่อที่แสดง');if(!roles.length)return msg('เลือกสิทธิ์อย่างน้อย 1 อย่าง');
-  if(teamTaken(team||name,uEdit||code)&&roles.includes('tech'))return msg('ชื่อในทีมนี้ซ้ำกับช่างคนอื่น ใช้ชื่อที่ไม่ซ้ำกัน');
+  if(!/^\d{3,10}$/.test(code))return msg('รหัสพนักงานต้องเป็นตัวเลข 3–10 หลัก');if(!name)return msg('กรอกชื่อที่แสดง');const isOwner=!!uEdit&&DB.users.some(u=>u.code===uEdit&&u.roles.includes('admin'));if(isOwner)roles.splice(0,roles.length,'admin');if(!roles.length)return msg('เลือกสิทธิ์อย่างน้อย 1 อย่าง');
+  if(!isOwner&&teamTaken(team||name,uEdit||code)&&roles.includes('tech'))return msg('ชื่อในทีมนี้ซ้ำกับช่างคนอื่น ใช้ชื่อที่ไม่ซ้ำกัน');
   if(pin){const w=weakPin(pin,code);if(w)return msg(w);}
   const sv=$('#uSave');sv.disabled=true;const done=()=>{sv.disabled=false;};
   if(uEdit){const x=DB.users.find(u=>u.code===uEdit);if(uEdit===ME&&!roles.includes('admin')){done();return msg('เอาสิทธิ์ผู้ดูแลระบบออกจากตัวเองไม่ได้');}
@@ -667,14 +655,14 @@ function bindUsers(){
   const p=pin||genPin();const x={code,name,grade,position,team,roles,active:true,mustChange:A.forceChange!==false,created:new Date().toISOString(),lastLogin:'',seen:[]};
   try{await newPin(x,p,true);}catch(e){done();return msg(FB.msg(e));}
   save();done();route();toast('สร้างบัญชีแล้ว');if(!pin)showPin(x,p,'สร้างบัญชีแล้ว');};
- document.querySelectorAll('[data-ug]').forEach(s=>s.onchange=async()=>{const x=DB.users.find(u=>u.code===s.dataset.ug);x.grade=s.value;
+ document.querySelectorAll('[data-ug]').forEach(s=>s.onchange=async()=>{const x=DB.users.find(u=>u.code===s.dataset.ug);x.grade=s.value;if(x.roles.includes('admin')){save();route();return toast('บันทึกระดับแล้ว');}
   const r=gradeRoles(x.grade,x.team);const same=r.slice().sort().join()===x.roles.slice().sort().join();
   if(!same&&x.grade&&(await askDialog(`<p>ปรับสิทธิ์ของ <b>${esc(x.name)}</b> ตามระดับ ${x.grade} เป็น: ${r.map(k=>ROLES[k]).join(', ')}?</p>`,'ปรับสิทธิ์'))){
    if(x.code===ME&&!r.includes('admin'))toast('คงสิทธิ์ผู้ดูแลระบบของตัวเองไว้');else if(x.roles.includes('admin')&&!r.includes('admin')&&activeAdmins().length<2)toast('ต้องมีผู้ดูแลระบบอย่างน้อย 1 คน');else x.roles=r;}
   save();route();toast('บันทึกระดับแล้ว');});
  document.querySelectorAll('[data-up]').forEach(i=>i.onchange=()=>{const x=DB.users.find(u=>u.code===i.dataset.up);x.position=i.value.trim();save();toast('บันทึกตำแหน่งแล้ว');});
  document.querySelectorAll('[data-ut]').forEach(i=>i.onchange=()=>{const x=DB.users.find(u=>u.code===i.dataset.ut),v=i.value.trim();if(teamTaken(v,x.code)){toast('ชื่อในทีมนี้ซ้ำกับช่างคนอื่น');i.value=x.team||'';return;}
-  const oldT=tName(x);x.team=v;if(x.team&&!x.roles.includes('tech'))x.roles.push('tech');if(!x.team&&!(DB.cfg.gradeRoles[x.grade]||[]).includes('tech'))x.roles=x.roles.filter(r=>r!=='tech');if(!x.roles.length)x.roles=['viewer'];
+  const oldT=tName(x);x.team=v;if(x.roles.includes('admin')){save();route();return toast('บันทึกแล้ว');}if(x.team&&!x.roles.includes('tech'))x.roles.push('tech');if(!x.team&&!(DB.cfg.gradeRoles[x.grade]||[]).includes('tech'))x.roles=x.roles.filter(r=>r!=='tech');if(!x.roles.length)x.roles=['viewer'];
   renameTech(oldT,tName(x));save();route();toast('บันทึกแล้ว');});
  document.querySelectorAll('[data-ur]').forEach(b=>b.onclick=async()=>{const x=DB.users.find(u=>u.code===b.dataset.ur);if(!(await askDialog(`<p>รีเซ็ต PIN ของ <b>${esc(x.name)}</b>?</p>`,'รีเซ็ต')))return;if(x.code===ME)return toast('เปลี่ยน PIN ของตัวเองที่ปุ่ม "เปลี่ยน PIN" ด้านบน');const p=genPin();try{await newPin(x,p);}catch(e){return toast(FB.msg(e));}logLogin(x.code,true,'ผู้ดูแลรีเซ็ต PIN');save();route();showPin(x,p,'รีเซ็ต PIN แล้ว');});
  document.querySelectorAll('[data-uu]').forEach(b=>b.onclick=()=>{const x=DB.users.find(u=>u.code===b.dataset.uu);FB.db.collection('logins').doc(x.code).update({locked:false,fails:0}).then(()=>{logLogin(x.code,true,'ผู้ดูแลปลดล็อก');toast('ปลดล็อกแล้ว');}).catch(fbErr);});

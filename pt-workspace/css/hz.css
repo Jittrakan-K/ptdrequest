@@ -1,0 +1,54 @@
+/* Hallmark · built: pt-workspace pages · refine: Horizon UI cards, Orbray navy palette · scope: app · genre: modern-minimal · theme: brand (Orbray navy, kept) · v2.0.0
+ * critique: same look as Machine Repair's Overview: soft page, white rounded cards, icon figures, one navy accent
+ */
+/* Workspace – Horizon UI look for every page. Loaded last; the top bar lives in shared/chrome.css. Colours come from shared/tokens.css. */
+.tools select#role{width:auto;max-width:250px;height:36px;margin:0 2px 0 0;padding:0 30px 0 14px;border:0;border-radius:999px;background-color:var(--hz-bg);color:var(--hz-ink);font-size:13.5px}
+.tools select#role:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* headings */
+#main h1{font-size:28px;font-weight:700;line-height:1.25;color:var(--hz-ink)!important}
+#main h1+.sub{color:var(--hz-label)}
+#main h3{color:var(--hz-ink)}
+
+/* cards */
+#main .card,#main .slbar,#main .zone{background:var(--hz-card)!important;border:0!important;border-radius:20px;box-shadow:0 18px 40px -16px var(--hz-shadow)!important}
+#main .card{padding:22px}
+#main .cols,#main .cols2{gap:20px}
+#main .empty{border:0;border-radius:14px;background:var(--hz-bg);color:var(--hz-label)}
+#main .li{border-color:var(--hz-track)}
+
+/* figure tiles: icon circle, label, value */
+#main .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;background:transparent!important;border:0!important;border-radius:0;overflow:visible}
+#main .kpi{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"ic l" "ic v";column-gap:14px;align-items:center;margin:0;padding:16px 18px;
+  background:var(--hz-card);border:0!important;border-radius:20px;box-shadow:0 18px 40px -16px var(--hz-shadow)}
+#main .kpi .kic{grid-area:ic;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:var(--hz-icon);color:var(--c)}
+#main .kpi .kic svg.i{width:22px;height:22px;margin:0}
+#main .kpi .l{grid-area:l;align-self:end;font-size:13px;line-height:1.35;color:var(--hz-label)}
+#main .kpi .l::before{display:none}
+#main .kpi .v{grid-area:v;align-self:start;font-family:inherit;font-size:24px;font-weight:700;line-height:1.25;color:var(--hz-ink);font-variant-numeric:tabular-nums}
+
+/* bars */
+#main .prog,#main .hbar .bar{background:var(--hz-track);border-radius:999px;overflow:hidden}
+#main .prog i{border-radius:999px}
+
+/* home (choose a perspective) */
+.gmark{width:44px;height:44px;border-radius:12px;flex:none}
+.gbrand .gmark{width:36px;height:36px;border-radius:10px}
+.cover .ctile{border:0!important;border-radius:20px;box-shadow:0 18px 40px -16px var(--hz-shadow)}
+.pseg button{border:0!important;border-radius:16px;background:var(--hz-card);box-shadow:0 8px 24px -12px var(--hz-shadow)}
+.pseg button.on{background:var(--accent)!important;color:var(--accent-ink)}
+.pseg button.on small{color:var(--accent-ink);opacity:.8}
+
+@media (prefers-color-scheme: dark){html.pt-auto .top .logo{filter:brightness(0) invert(.92)}}
+@media (max-width:880px){
+  .top .brand small{display:none}
+  .top .tools.rolebox{width:auto;flex-wrap:nowrap;padding:3px}
+  .tools select#role{flex:0 1 auto;max-width:118px;padding-left:10px;font-size:12.5px}
+  #main h1{font-size:22px}
+  #main .kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  #main .kpi{grid-template-columns:minmax(0,1fr);grid-template-areas:"ic" "l" "v";row-gap:6px;padding:14px}
+  #main .kpi .kic{width:36px;height:36px}
+  #main .kpi .kic svg.i{width:18px;height:18px}
+  #main .kpi .v{font-size:20px}
+  #main .card{padding:16px}
+}
