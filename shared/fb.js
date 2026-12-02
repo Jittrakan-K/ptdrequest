@@ -1,4 +1,4 @@
-/* PT Job Request – Firebase layer shared by machine-dashboard and pt-workspace.
+/* Production Technology Job Request – Firebase layer shared by machine-dashboard and pt-workspace.
    Accounts: Firebase Auth email/password, where the email is built from the employee code
    (20523 -> 20523@pt-job-request.app) and the password is the 6-digit PIN.
    Data: Firestore. Large lists are stored as maps inside a few "chunk" documents so a page

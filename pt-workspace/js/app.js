@@ -394,7 +394,7 @@ function vHome(){
  :`<p class="sub" style="margin:0;text-align:center">เลือกทีมของคุณ เพื่อเข้าสู่หน้าจัดการงานที่ได้รับ</p>
  <div class="cgrid">${tile('cm',"setRole('maint')",'cog','Machine','ทีมซ่อมบำรุง','Asset, Machine Mapping, แผน PM, งานแจ้งซ่อม และวิเคราะห์งานซ่อมบำรุง',`แจ้งซ่อมค้าง <b>${oc}</b> งาน · เครื่องหยุด <b>${dn}</b> เครื่อง`)}
  ${tile('dd',"setRole('pt')",'pencil','Design Development','ทีมออกแบบและผลิต','ติดตามงานออกแบบและผลิต ภาพรวม การบริหารงาน และสร้างงานภายในแผนก',`งานที่กำลังดำเนินการ <b>${oj}</b> งาน`)}</div>`;
- return `<div class="cover"><div class="chead"><span class="plate">PT</span><div><h1>PT Job Request</h1><p class="sub" style="margin:0">Production Technology – ระบบแจ้งงานและติดตามงาน</p></div></div>${seg}${body}</div>`;}
+ return `<div class="cover"><div class="chead"><span class="plate">PT</span><div><h1>Production Technology Job Request</h1><p class="sub" style="margin:0">ระบบแจ้งงานและติดตามงาน</p></div></div>${seg}${body}</div>`;}
 function setRole(r){S.role=r;save();if(r==='prod')UI.persp='user';UI.view=r==='maint'?'mt-dash':r==='prod'?'home':'pt-dash';render();}
 function go(v){if(v==='svc'){UI.persp='user';v='home';}UI.view=v;if(v!=='request'&&v!=='quick')UI.prefill=null;render();try{window.scrollTo(0,0);}catch(e){}}
 function render(){
@@ -1583,7 +1583,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.modal)closeModal
 const $g=id=>document.getElementById(id);
 function gate(html){let g=$g('gate');if(!g){g=document.createElement('div');g.id='gate';g.className='gate';document.body.appendChild(g);}
  g.innerHTML=html||'';g.hidden=!html;document.querySelector('.app').hidden=!!html;document.querySelector('.rolebox').hidden=!!html;}
-const gBox=body=>`<div class="gbox"><div class="gbrand"><span class="plate">PT</span><b>PT Job Request</b></div>${body}</div>`;
+const gBox=body=>`<div class="gbox"><div class="gbrand"><span class="plate">PT</span><b>Production Technology Job Request</b></div>${body}</div>`;
 function gateLogin(m){gate(gBox(`<p class="sub">เข้าสู่ระบบด้วยรหัสพนักงานและ PIN 6 หลัก<br>ใช้บัญชีเดียวกับระบบแจ้งซ่อม Machine Repair</p>
  <form id="gForm" novalidate><label class="f">รหัสพนักงาน<input id="gCode" inputmode="numeric" autocomplete="username"></label>
  <label class="f">PIN<input id="gPin" type="password" inputmode="numeric" autocomplete="current-password"></label>

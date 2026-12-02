@@ -1,0 +1,25 @@
+/* Start page: hold the loader 3 s, live clock, and the pick animation before opening a system */
+(function(){
+  var loader=document.getElementById('loadingpage'),clock=document.getElementById('clock');
+  setTimeout(function(){loader.hidden=true;document.body.classList.add('in');},3000);
+
+  var fmt=new Intl.DateTimeFormat('th-TH',{weekday:'short',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  function tick(){clock.textContent=fmt.format(new Date());}
+  tick();setInterval(tick,1000);
+
+  var still=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll('.card').forEach(function(card){
+    card.addEventListener('click',function(e){
+      if(still||e.ctrlKey||e.metaKey||e.shiftKey||e.button)return; // new tab / reduced motion: open right away
+      e.preventDefault();
+      card.classList.add('pick');card.parentNode.classList.add('leaving');
+      setTimeout(function(){location.href=card.href;},650);
+    });
+  });
+  // back button restores the page from cache: clear the picked state
+  window.addEventListener('pageshow',function(e){
+    if(!e.persisted)return;
+    document.querySelectorAll('.pick').forEach(function(c){c.classList.remove('pick');});
+    document.querySelector('.cards').classList.remove('leaving');
+  });
+})();

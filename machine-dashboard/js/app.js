@@ -113,9 +113,9 @@ const TECHS=()=>DB.users.filter(u=>u.active&&u.roles.includes('tech')).map(tName
 const isTech=()=>has('tech');
 const isSup=()=>has('supervisor')||has('admin');
 const NAV=[
+ {g:'ติดตามงาน'},{v:'home',ic:'overview',t:'ภาพรวม'},{v:'list',ic:'list',t:'รายการงาน',s:'รายการ'},{v:'tpm',ic:'tpm',t:'ทบทวน TPM',s:'TPM'},
  {g:'แจ้งซ่อม'},{v:'new',ic:'plus',t:'แจ้งซ่อมเครื่องจักร',s:'แจ้งซ่อม',pub:true},
  {g:'ช่างซ่อมบำรุง'},{v:'mine',ic:'mine',t:'งานของฉัน',roles:['tech','supervisor','admin'],badge:true},
- {g:'ติดตามงาน'},{v:'home',ic:'overview',t:'ภาพรวม'},{v:'list',ic:'list',t:'รายการงาน',s:'รายการ'},{v:'tpm',ic:'tpm',t:'ทบทวน TPM',s:'TPM'},
  {g:'ข้อมูล'},{v:'data',ic:'data',t:'นำเข้า / นำออก',s:'ข้อมูล',roles:['supervisor','admin']},{v:'users',ic:'users',t:'จัดการผู้ใช้',s:'ผู้ใช้',roles:['admin']},{v:'settings',ic:'settings',t:'ตั้งค่า',roles:['admin']}];
 const canView=v=>{const n=NAV.find(x=>x.v===v);if(!n)return false;if(n.pub)return true;if(!ME)return false;return !n.roles||n.roles.some(has);};
 function logLogin(code,ok,why){const l={at:new Date().toISOString(),code:String(code||'').slice(0,12),ok:!!ok,why:why||''};DB.loginLog.unshift(l);DB.loginLog=DB.loginLog.slice(0,300);FB.db.collection('loginLog').add(l).catch(()=>{});}
@@ -151,7 +151,7 @@ function loginView(){
  if(lgStage==='new'||lgStage==='confirm')body=`<p class="lhi">${lgStage==='new'?'ตั้ง PIN ใหม่ 6 หลัก':'ยืนยัน PIN ใหม่อีกครั้ง'}</p>${dots(lgPin.length)}${kp}<button type="button" class="btn pri wide" id="lgGo" ${lgBusy?'disabled':''}>${lgStage==='new'?'ถัดไป':'ยืนยัน'}</button>`;
  return `<div class="login"><div class="lbox">
   <img src="assets/logo.png" alt="Orbray" class="llogo">
-  <div class="lname">PT Job Request<br>Machine Repair</div>
+  <div class="lname">Production Technology<br>Machine Repair</div>
   <div class="lsub">สำหรับทีมซ่อมบำรุง หัวหน้างาน และผู้ดูแลระบบ</div>
   ${body}${lgMsg?`<div class="lerr">${lgMsg}</div>`:''}
   <button type="button" class="ldemo-t" id="lgHome" style="margin-top:14px">← กลับไปหน้าแจ้งซ่อม</button>
@@ -198,7 +198,7 @@ function bindLogin(){
 function finishLogin(u){loggingIn=false;u.lastLogin=new Date().toISOString();DB.users=[u];startSession(u.code);startData();
  FB.db.collection('users').doc(u.code).set({lastLogin:u.lastLogin},{merge:true}).catch(()=>{});FB.db.collection('logins').doc(u.code).update({fails:0}).catch(()=>{});
  logLogin(u.code,true,'เข้าสู่ระบบ');lgStage='code';lgCode='';lgPin='';lgMsg='';LG=null;showLogin=false;
- curView=afterLogin&&canView(afterLogin)?afterLogin:((has('tech')||isSup())?'mine':'home');afterLogin=null;renderShell();toast(`ยินดีต้อนรับ ${u.name}`);
+ curView=afterLogin&&canView(afterLogin)?afterLogin:'home';afterLogin=null;renderShell();toast(`ยินดีต้อนรับ ${u.name}`);
  try{if('Notification' in window&&Notification.permission==='default'&&(has('tech')||isSup()))Notification.requestPermission();}catch(e){}checkNew(true);}
 function pinDialog(){const u=meUser();const d=document.createElement('div');d.className='dlg';
  d.innerHTML=`<div class="box"><h3 style="margin:0 0 8px">เปลี่ยน PIN</h3><div style="display:grid;gap:8px"><label>PIN ปัจจุบัน<input type="password" inputmode="numeric" id="p0" pattern="[0-9]*" autocomplete="off" data-pin></label><label>PIN ใหม่ (6 หลัก)<input type="password" inputmode="numeric" id="p1" pattern="[0-9]*" autocomplete="off" data-pin></label><label>ยืนยัน PIN ใหม่<input type="password" inputmode="numeric" id="p2" pattern="[0-9]*" autocomplete="off" data-pin></label></div><div id="pm"></div><div class="actions"><button class="btn" data-a="0">ยกเลิก</button><button class="btn pri" data-a="1">บันทึก PIN</button></div></div>`;
@@ -682,7 +682,7 @@ function bindSettings(){$('#sSave').onclick=()=>{document.querySelectorAll('[dat
 
 /* ================= start ================= */
 load();
-{const h=(location.hash||'').slice(1);if(VIEWS[h])curView=h;}
+const startView=VIEWS[(location.hash||'').slice(1)]?location.hash.slice(1):'';if(startView)curView=startView;
 renderShell();
 FB.db.collection('config').doc('app').onSnapshot(d=>{DB.cfg=cfgOf(d.exists?d.data():{});lastCfg=canon(DB.cfg);onRemote();},fbErr);
 /* เปิดหน้าเว็บใหม่: ถ้ายังล็อกอินค้างอยู่ ตรวจบัญชีแล้วเข้าระบบให้ */
@@ -691,7 +691,7 @@ FB.auth.onAuthStateChanged(async user=>{if(loggingIn)return;
  if(ME)return;const code=FB.codeOf(user);
  try{const [ud,ld]=await Promise.all([FB.db.collection('users').doc(code).get(),FB.db.collection('logins').doc(code).get()]);const u=ud.exists&&ud.data(),L=ld.exists&&ld.data();
   if(!u||!u.active||u.uid!==user.uid||(L&&L.locked)){await FB.auth.signOut();return;}
-  DB.users=[u];startSession(code);startData();if(!canView(curView))curView=(has('tech')||isSup())?'mine':'home';renderShell();checkNew(true);}
+  DB.users=[u];startSession(code);startData();curView=startView&&canView(startView)?startView:'home';renderShell();checkNew(true);}
  catch(e){FB.ready();fbErr(e);}});
 function setTheme(d){document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.theme=d?'dark':'light';const b=document.getElementById('thm');if(b){b.innerHTML=ico(d?'sun':'moon');b.title=d?'เปลี่ยนเป็นโหมดกลางวัน':'เปลี่ยนเป็นโหมดกลางคืน';}try{localStorage.setItem('pt-theme',d?'dark':'light');}catch(e){}}
 (function(){let t=null;try{t=localStorage.getItem('pt-theme');}catch(e){}setTheme(t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches));const b=document.getElementById('thm');if(b)b.onclick=()=>setTheme(!document.documentElement.classList.contains('dark'));})();

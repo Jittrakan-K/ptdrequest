@@ -1,28 +1,100 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th" class="pt-auto">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PT Job Request</title>
-<style>
-  body{font-family:"IBM Plex Sans Thai",system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f6f8;color:#1f2933}
-  main{max-width:520px;padding:24px}
-  h1{font-size:22px;margin:0 0 16px}
-  a{display:block;padding:16px 18px;margin-bottom:12px;background:#fff;border:1px solid #d9dee3;border-radius:10px;text-decoration:none;color:inherit}
-  a:hover{border-color:#1f6feb}
-  b{display:block;font-size:16px}
-  small{color:#5f6b76}
-</style>
-<link rel="stylesheet" href="shared/tokens.css?v=20261202b">
-<link rel="stylesheet" href="shared/loader.css?v=20261202b">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Production Technology</title>
+<meta name="description" content="ระบบแจ้งงานและติดตามงาน ทีม Production Technology – Orbray (Thailand)">
+<link rel="icon" href="shared/favicon.svg?v=20261202c" type="image/svg+xml">
+<link rel="icon" href="shared/favicon-32.png?v=20261202c" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="shared/apple-touch-icon.png?v=20261202c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/tokens.css?v=20261202c">
+<link rel="stylesheet" href="shared/loader.css?v=20261202c">
+<link rel="stylesheet" href="shared/launcher.css?v=20261202c">
+<script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
 <div id="loadingpage" role="status" aria-label="กำลังโหลด"><div class="loader"></div><img src="machine-dashboard/assets/logo.png" alt="Orbray"></div>
-<script>setTimeout(function(){document.getElementById('loadingpage').hidden=true;},3000);</script>
+
+<header class="bar">
+  <div class="brand"><img src="machine-dashboard/assets/logo.png" alt="Orbray" class="logo"><span class="bdiv"></span><span>Production Technology</span></div>
+  <time class="clock" id="clock"></time>
+</header>
+
 <main>
-  <h1>PT Job Request</h1>
-  <a href="machine-dashboard/index.html"><b>Machine Repair</b><small>ระบบแจ้งซ่อมทีม Machine (ซ่อมบำรุง)</small></a>
-  <a href="pt-workspace/index.html"><b>Workspace</b><small>ต้นแบบระบบงาน ทีม Machine + ทีม Design</small></a>
+  <div class="head">
+    <h1>Production Technology Job Request</h1>
+    <p>เลือกระบบที่ต้องการใช้งาน</p>
+  </div>
+
+  <div class="cards">
+    <a class="card" href="machine-dashboard/index.html">
+      <div class="art">
+        <svg viewBox="0 0 240 140" aria-hidden="true">
+          <line class="floor" x1="16" y1="122" x2="224" y2="122"/>
+          <g class="gear g1">
+            <circle cx="92" cy="74" r="30"/>
+            <g class="teeth"><rect x="86" y="36" width="12" height="12" rx="2"/><rect x="86" y="100" width="12" height="12" rx="2"/><rect x="54" y="68" width="12" height="12" rx="2"/><rect x="118" y="68" width="12" height="12" rx="2"/>
+              <rect x="86" y="36" width="12" height="12" rx="2" transform="rotate(45 92 74)"/><rect x="86" y="100" width="12" height="12" rx="2" transform="rotate(45 92 74)"/><rect x="54" y="68" width="12" height="12" rx="2" transform="rotate(45 92 74)"/><rect x="118" y="68" width="12" height="12" rx="2" transform="rotate(45 92 74)"/></g>
+            <circle class="hole" cx="92" cy="74" r="11"/>
+          </g>
+          <g class="gear g2">
+            <circle cx="140" cy="44" r="16"/>
+            <g class="teeth"><rect x="135" y="22" width="10" height="9" rx="2"/><rect x="135" y="57" width="10" height="9" rx="2"/><rect x="118" y="39" width="9" height="10" rx="2"/><rect x="153" y="39" width="9" height="10" rx="2"/>
+              <rect x="135" y="22" width="10" height="9" rx="2" transform="rotate(45 140 44)"/><rect x="135" y="57" width="10" height="9" rx="2" transform="rotate(45 140 44)"/><rect x="118" y="39" width="9" height="10" rx="2" transform="rotate(45 140 44)"/><rect x="153" y="39" width="9" height="10" rx="2" transform="rotate(45 140 44)"/></g>
+            <circle class="hole" cx="140" cy="44" r="6"/>
+          </g>
+          <g class="andon">
+            <rect class="pole" x="190" y="78" width="4" height="44"/>
+            <rect class="base" x="180" y="118" width="24" height="5" rx="2"/>
+            <rect class="lamp red" x="182" y="22" width="20" height="18" rx="4"/>
+            <rect class="lamp amber" x="182" y="41" width="20" height="18" rx="4"/>
+            <rect class="lamp green" x="182" y="60" width="20" height="18" rx="4"/>
+          </g>
+        </svg>
+      </div>
+      <div class="txt">
+        <b>Machine Repair</b>
+        <span>แจ้งซ่อมเครื่องจักรและติดตามงานซ่อมของทีม Machine</span>
+      </div>
+      <span class="go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+    </a>
+
+    <a class="card" href="pt-workspace/index.html">
+      <div class="art">
+        <svg viewBox="0 0 240 140" aria-hidden="true">
+          <line class="floor" x1="16" y1="122" x2="224" y2="122"/>
+          <g class="board">
+            <rect class="frame" x="20" y="18" width="126" height="96" rx="6"/>
+            <line class="col" x1="62" y1="26" x2="62" y2="106"/><line class="col" x1="104" y1="26" x2="104" y2="106"/>
+            <rect class="hd" x="28" y="26" width="26" height="5" rx="2"/><rect class="hd" x="70" y="26" width="26" height="5" rx="2"/><rect class="hd" x="112" y="26" width="26" height="5" rx="2"/>
+            <rect class="tk" x="27" y="40" width="28" height="14" rx="3"/><rect class="tk" x="27" y="58" width="28" height="14" rx="3"/>
+            <rect class="tk" x="69" y="40" width="28" height="14" rx="3"/>
+            <rect class="tk" x="111" y="40" width="28" height="14" rx="3"/><rect class="tk" x="111" y="58" width="28" height="14" rx="3"/>
+            <rect class="tk move" x="27" y="76" width="28" height="14" rx="3"/>
+          </g>
+          <g class="bars">
+            <rect class="b b1" x="162" y="70" width="11" height="52" rx="2"/>
+            <rect class="b b2" x="178" y="54" width="11" height="68" rx="2"/>
+            <rect class="b b3" x="194" y="84" width="11" height="38" rx="2"/>
+            <rect class="b b4" x="210" y="40" width="11" height="82" rx="2"/>
+          </g>
+        </svg>
+      </div>
+      <div class="txt">
+        <b>Workspace</b>
+        <span>ต้นแบบระบบงานของทีม Machine และทีม Design</span>
+      </div>
+      <span class="go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+    </a>
+  </div>
 </main>
+
+<footer class="foot">Orbray (Thailand) Co., Ltd.</footer>
+
+<script src="shared/launcher.js?v=20261202c"></script>
 </body>
 </html>

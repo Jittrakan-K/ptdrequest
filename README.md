@@ -1,4 +1,4 @@
-# PT Job Request
+# Production Technology Job Request
 
 โฟลเดอร์งานของโปรเจกต์ (อัปเดตจากแชตกับ Claude)
 

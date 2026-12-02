@@ -1,4 +1,4 @@
-/* PT Job Request – design tokens: neutral graphite surfaces, Orbray navy accent, Andon status colours */
+/* Production Technology Job Request – design tokens: neutral graphite surfaces, Orbray navy accent, Andon status colours */
 :root,:root[data-theme="light"]{
   --bg:#fafafa; --panel:#ffffff; --panel2:#f4f4f5; --ink:#17191c; --ink2:#4b5058; --muted:#6b7079;
   --line:rgba(23,25,28,.09); --line2:rgba(23,25,28,.15);
