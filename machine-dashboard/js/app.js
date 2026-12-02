@@ -967,8 +967,8 @@ function bindSettings(){$('#sSave').onclick=()=>{document.querySelectorAll('[dat
  $('#tTest').onclick=()=>{const u=$('#tUrl').value.trim(),me=meUser()||{};if(!/^https:\/\/\S+$/.test(u))return toast('ใส่ลิงก์ Webhook ก่อน');
   if(!me.teams)return toast('ใส่อีเมล Teams ของคุณในหน้า "จัดการผู้ใช้" ก่อน');
   const keep=DB.cfg.teamsUrl;DB.cfg.teamsUrl=u;const a=ASSETS[0];
-  teamsSend('test',{id:'TEST',m:a.id,z:a.z,dept:ZDEPT[a.z],reqNeed:'ข้อความทดสอบ ไม่ใช่งานจริง',iurg:'O',reqName:me.name,repAt:now(),techs:[]},[me.teams]);DB.cfg.teamsUrl=keep;
-  toast('ส่งการ์ดทดสอบไปที่ '+me.teams+' แล้ว ดูในแชต Workflows ของ Teams ภายใน 1 นาที');};
+  const p=teamsSend('test',{id:'TEST',m:a.id,z:a.z,dept:ZDEPT[a.z],reqNeed:'ข้อความทดสอบ ไม่ใช่งานจริง',iurg:'O',reqName:me.name,repAt:now(),techs:[]},[me.teams]);DB.cfg.teamsUrl=keep;
+  toast('กำลังส่งการ์ดทดสอบ...');Promise.resolve(p).then(ok=>toast(ok?'ส่งการ์ดทดสอบไปที่ '+me.teams+' แล้ว ดูในแชต Workflows ของ Teams ภายใน 1 นาที':'ส่งไม่สำเร็จ ตรวจลิงก์ Webhook ว่าคัดลอกครบ และโฟลว์เปิดใช้งานอยู่'));};
  $('#tCopy').onclick=()=>{try{navigator.clipboard.writeText($('#tSchema').textContent).then(()=>toast('คัดลอก Schema แล้ว'));}catch(e){}};}
 const TEAMS_SCHEMA=JSON.stringify({type:'object',properties:{event:{type:'string'},title:{type:'string'},text:{type:'string'},url:{type:'string'},emails:{type:'array',items:{type:'string'}},card:{type:'object'}}},null,2);
 function teamsSettings(){const c=DB.cfg,on=c.teamsOn||{},R=teamsBook();
@@ -1015,8 +1015,8 @@ function cardify(root){root.querySelectorAll('table:not(.jtab):not(.cardt)').for
 
 /* ================= Microsoft Teams notifications =================
    The app posts to a Teams "Workflows" webhook URL (set by the admin in Settings); the workflow sends the card
-   to each person's Teams chat. Sent as text/plain without CORS so the browser needs no preflight, which
-   Microsoft's webhook endpoints do not answer; the workflow parses the JSON itself. */
+   to each person's Teams chat. Sent as application/json: the Workflows trigger rejects a text body
+   (TriggerInputSchemaMismatch) and answers the CORS preflight, so the status is readable. */
 function teamsBook(){return DB.users.filter(u=>u.active!==false&&/\S+@\S+\.\S+/.test(u.teams||'')).map(u=>({n:tName(u),e:u.teams.trim()}));}
 function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pathname+'#j='+encodeURIComponent(j.id),
   title=ev==='assign'?`มอบหมายงาน ${j.id} ให้คุณ`:ev==='test'?'ทดสอบการแจ้งเตือนจาก Machine Repair':`แจ้งซ่อมใหม่ ${j.id}`,
@@ -1030,5 +1030,4 @@ function teamsSend(ev,j,to){const c=DB.cfg,url=(c.teamsUrl||'').trim();if(!/^htt
  const body={event:ev,title,text:facts.map(([t,v])=>t+': '+v).join('\n'),url:link,recipients:emails.join(';'),emails,
   job:{id:j.id,machine:j.m,dept:j.dept||ZDEPT[j.z]||'',symptom:j.reqNeed||'',urgency:(IURG[j.iurg]||[])[1]||'',reporter:j.reqName||'',reportedAt:j.repAt,techs:j.techs||[]},
   card,type:'message',attachments:[{contentType:'application/vnd.microsoft.card.adaptive',contentUrl:null,content:card}]};
- try{fetch(url,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)}).catch(()=>{});}catch(e){return false;}
- return true;}
+ try{return fetch(url,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.ok,()=>false);}catch(e){return false;}}
