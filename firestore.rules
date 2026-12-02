@@ -72,8 +72,9 @@ service cloud.firestore {
     match /counters/{id} {
       allow get: if true;
       allow list, delete: if isAdmin();
-      allow create: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
-      allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
+      // anyone adding a job: +1 only; the admin may set it back after deleting the newest job
+      allow create: if request.resource.data.keys().hasOnly(['n']) && (request.resource.data.n == 1 || (isAdmin() && request.resource.data.n is int && request.resource.data.n >= 0));
+      allow update: if request.resource.data.keys().hasOnly(['n']) && (request.resource.data.n == resource.data.n + 1 || (isAdmin() && request.resource.data.n is int && request.resource.data.n >= 0));
     }
 
     // ---------- app data, stored as maps inside chunk documents ----------

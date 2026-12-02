@@ -503,7 +503,13 @@ function bindAdmin(j){const f=$('#admF');if(!f)return;const by=' [บันท�
   Object.assign(j,{reqName:v('reqName'),repAt:v('repAt'),m:a.id,z:a.z,dept:ZDEPT[a.z]||'',iurg:v('iurg'),reqNeed:v('reqNeed')});
   j.log.push({t:now(),x:'ผู้ดูแลระบบแก้ไข: '+ch.join(', ')+by});save();renderJob();refreshView();toast('บันทึกการแก้ไขแล้ว');};
  $('#mbox').querySelector('[data-adel]').onclick=async()=>{if(!(await askDialog(`<p>ลบงาน <b>${esc(j.id)}</b> ${esc(j.m)} ออกจากระบบ?</p><p class="m">ลบแล้วกู้คืนไม่ได้ เลขที่นี้จะไม่ถูกใช้ซ้ำ</p>`,'ลบงาน')))return;
-  DB.jobs=DB.jobs.filter(x=>x!==j);save();closeJob();refreshView();toast('ลบงาน '+j.id+' แล้ว');};}
+  DB.jobs=DB.jobs.filter(x=>x!==j);save();closeJob();refreshView();toast('ลบงาน '+j.id+' แล้ว');fixCounter(j.id.split('-')[0]);};}
+/* after a delete, the next number continues from the highest job still kept (MR26-0001 deleted and nothing after it: the next is MR26-0001 again) */
+async function fixCounter(pre){const m=Math.max(0,...DB.jobs.filter(x=>x.id.startsWith(pre+'-')).map(x=>parseInt(x.id.slice(pre.length+1),10)||0));
+ const ref=FB.db.collection('counters').doc(pre);
+ try{const d=await ref.get();if(!d.exists||d.data().n<=m)return;await ref.set({n:m});}
+ catch(e){ // rules published before this change only allow +1 steps: rebuild the counter step by step
+  try{await ref.delete();for(let n=1;n<=m;n++)await(n===1?ref.set({n:1}):ref.update({n}));}catch(e2){fbErr(e2);}}}
 function canEdit(j){const u=meUser();return isSup()||(isTech()&&j.techs.includes(tName(u)));}
 function actionSec(j,k){const u=meUser();
  if(k==='M1'){return `<div class="sec"><h4>ขั้นปัจจุบัน: M1 รอช่างกดรับงาน</h4><p class="m" style="margin:0 0 8px">ช่างที่ว่างกดรับได้เลย รับคนเดียวก็เริ่มงานได้ทันที แล้วค่อยเพิ่มสมาชิกเข้าทีมทีหลัง</p>
