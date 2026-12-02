@@ -72,7 +72,7 @@ span.ust{cursor:default}
 .hz .cols2{gap:20px}
 
 .hz .kgrid{grid-template-columns:minmax(0,1fr);gap:16px}
-@media (min-width:1900px){.hz .kgrid{grid-template-columns:minmax(0,4fr) minmax(0,3fr)}}
+@media (min-width:1900px){.hz .kgrid{grid-template-columns:minmax(0,3fr) minmax(0,4fr)}}
 .hz .kgrp h2{margin:0 0 8px;font-size:13px;font-weight:500;color:var(--hz-label)}
 .hz .krow{gap:20px;grid-auto-columns:minmax(0,1fr)}
 .hz .kt{flex-direction:row;align-items:center;gap:14px;padding:18px 20px;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
@@ -164,7 +164,8 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .dash h1{font-size:24px}
   .dash .hzhead .sub{margin:0}
   .dash>.note{margin:0}
-  .dash .kgrid{margin:0;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:14px}
+  .dash .kgrid{margin:0;grid-template-columns:minmax(0,3fr) minmax(0,4fr);gap:14px}
+  .dash>:not(.dgrid){flex-shrink:0} /* only the panels give up height; tiles and headings never get squeezed and clipped */
   .dash .kgrp h2{margin:0 0 6px}
   .dash .krow{gap:12px}
   .dash .kt{padding:12px 14px;gap:10px}

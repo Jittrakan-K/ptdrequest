@@ -532,11 +532,9 @@ function monthChart(ins,outs,W=640,H=230){const l=30,r=6,t=12,b=26,n=ins.length,
 function vHome(){
  const nw=now(),base=DB.jobs.filter(j=>(!HF.z||j.z===HF.z)&&(!HF.c||catOf(j)===HF.c));
  const open=base.filter(isOpen),inP=base.filter(j=>inPeriod(j.repAt)),clP=base.filter(j=>!isOpen(j)&&inPeriod(closedAt(j)));
- const bdOpen=open.filter(isDown),wait=open.filter(j=>curStep(j)==='M1'),waitOver=wait.filter(canAssign),parts=open.filter(j=>['M3','M4'].includes(curStep(j)));
- const arrP=base.filter(j=>arrived(j)&&inPeriod(j.arrive.t)),resp=arrP.length?arrP.reduce((x,j)=>x+hrs(j.repAt,j.arrive.t),0)/arrP.length:null;
- const fixC=clP.filter(j=>arrived(j)&&!j.cancelled&&j.done.M5),fixH=fixC.length?fixC.reduce((x,j)=>x+hrs(j.arrive.t,j.done.M5.t),0)/fixC.length:null;
- const PS=periodStart(),carry=PS?open.filter(j=>new Date(j.repAt)<PS).length:null;
- const bdCl=clP.filter(j=>isDown(j)&&!j.cancelled&&j.done.M5),mttr=bdCl.length?bdCl.reduce((a,j)=>a+hrs(j.downAt||j.repAt,j.done.M5.t),0)/bdCl.length:null;
+ const bdOpen=open.filter(isDown),wait=open.filter(j=>curStep(j)==='M1'),waitOver=wait.filter(canAssign);
+ const arrP=base.filter(j=>arrived(j)&&inPeriod(j.arrive.t)),respT=arrP.reduce((x,j)=>x+hrs(j.repAt,j.arrive.t),0);
+ const fixC=clP.filter(j=>arrived(j)&&!j.cancelled&&j.done.M5),fixT=fixC.reduce((x,j)=>x+hrs(j.arrive.t,j.done.M5.t),0);
  const T=(v,l,s,c,go,al,ic)=>`<button class="kt ${al&&v>0?'al':''} ${v===0||v==='–'?'zero':''}" style="--c:${c}" ${go?`data-golist='${JSON.stringify(go)}'`:''}><span class="kic">${ico(ic)}</span><span class="kb"><span class="kl">${l}</span><span class="kv">${v}</span><span class="ks">${s}</span></span></button>`;
  // live queue: jobs nobody has taken first (most urgent, oldest), then the rest by age
  const Q=open.slice().sort((a,b)=>(curStep(a)==='M1'?0:1)-(curStep(b)==='M1'?0:1)||(a.iurg==='S'?0:1)-(b.iurg==='S'?0:1)||a.repAt.localeCompare(b.repAt)),QN=8;
@@ -555,11 +553,10 @@ function vHome(){
  ${storageOK?'':'<div class="note bad">เชื่อมต่อฐานข้อมูลไม่ได้ – ตรวจสอบอินเทอร์เน็ต แล้วรีเฟรชหน้านี้</div>'}
  <div class="kgrid mt"><div class="kgrp"><h2>ตอนนี้</h2><div class="krow">
    ${T(open.length,'งานที่ยังเปิด','ค้างสะสมทุกขั้นตอน','var(--chart-1)',{st:'open'},0,'clip')}${T(wait.length,'รอช่างรับงาน',waitOver.length?`เกินเวลา ${waitOver.length} งาน`:'ไม่มีงานเกินเวลา','var(--warn)',{st:'M1'},waitOver.length,'clock')}
-   ${T(bdOpen.length,'Breakdown ยังไม่ปิด','เครื่องหยุด ผลิตไม่ได้','var(--bad)',{st:'bd'},1,'siren')}${T(parts.length,'รออนุมัติ / อะไหล่','ขั้น M3–M4','var(--dot-idle)',{st:'parts'},0,'package')}</div></div>
+   ${T(bdOpen.length,'Breakdown ยังไม่ปิด','เครื่องหยุด ผลิตไม่ได้','var(--bad)',{st:'bd'},1,'siren')}</div></div>
   <div class="kgrp"><h2>${pLabel()}</h2><div class="krow">
    ${T(inP.length,'งานเข้า',delta(inP.length,base.filter(j=>inPrev(j.repAt)).length)||`Breakdown ${inP.filter(isDown).length} งาน`,'var(--chart-1)',{st:''},0,'inbox')}${T(clP.length,'ปิดงาน',inP.length?`เสร็จ ${Math.round(inP.filter(j=>!isOpen(j)).length/inP.length*100)}% ของงานเข้า`:'ยังไม่มีงานเข้า','var(--ok)',{st:'closed'},0,'done')}
-   ${T(carry==null?'–':carry,'ค้างยกมา',carry==null?'ทุกช่วงเวลา':`แจ้งก่อน${pLabel()}`,'var(--warn)',{st:'open'},0,'track')}
-   ${T(resp==null?'–':age(resp),'เวลารอช่างเฉลี่ย',arrP.length?`จาก ${arrP.length} งาน`:'ยังไม่มีงานที่เริ่มซ่อม','var(--chart-1)',null,0,'clock')}${T(fixH==null?'–':age(fixH),'เวลาซ่อมเฉลี่ย',mttr==null?(fixC.length?`จาก ${fixC.length} งาน`:'ยังไม่มีงานที่ปิด'):`MTTR Breakdown ${mttr.toFixed(1)} ชม.`,'var(--chart-1)',null,0,'wrench')}</div></div></div>
+   ${T(arrP.length?dur(respT):'–','เวลารอช่างทั้งหมด',arrP.length?`รวม ${arrP.length} งานที่เริ่มซ่อม`:'ยังไม่มีงานที่เริ่มซ่อม','var(--chart-1)',null,0,'clock')}${T(fixC.length?dur(fixT):'–','เวลาซ่อมทั้งหมด',fixC.length?`รวม ${fixC.length} งานที่ปิด`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0,'wrench')}</div></div></div>
  <div class="cols2 mt dgrid">
   <div class="card qcard"><div class="chd"><div><h2>งานที่ยังเปิด (${open.length})</h2><p class="m">งานที่ยังไม่มีช่างรับขึ้นก่อน เวลานับสดทุก 20 วินาที</p></div>${open.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div>
    ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${open.length>QN?`<p class="m qmore">และอีก ${open.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>ไม่มีงานค้าง</b><span>เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่</span></div>`}</div>
