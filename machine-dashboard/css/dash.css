@@ -141,13 +141,13 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 /* new-job pop-ups, bottom right */
 .pops{position:fixed;z-index:90;right:20px;bottom:20px;width:min(360px,calc(100% - 24px));display:flex;flex-direction:column;gap:10px}
 .pop{display:flex;align-items:flex-start;gap:12px;padding:14px 10px 14px 16px;background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px -12px var(--hz-shadow);animation:pop-in .32s var(--ease)}
-.pop .adot{flex:none;width:10px;height:10px;margin-top:6px;border-radius:50%;background:var(--dot-bad)}
-.pop .popb{flex:1;min-width:0;display:flex;flex-direction:column}
-.pop small{font-size:12px;color:var(--bad);font-weight:600}
-.pop b{color:var(--ink);font-size:15px}
-.pop .popb span{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pop .popn{color:var(--ink2)}
-.pop .popa{display:flex;gap:8px;margin-top:10px}
+.pop .adot,.fc .adot{flex:none;width:10px;height:10px;margin-top:6px;border-radius:50%;background:var(--dot-bad)}
+.pop .popb,.fc .popb{flex:1;min-width:0;display:flex;flex-direction:column}
+.pop small,.fc small{font-size:12px;color:var(--bad);font-weight:600}
+.pop b,.fc b{color:var(--ink);font-size:15px}
+.pop .popb span,.fc .popb span{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pop .popn,.fc .popn{color:var(--ink2)}
+.pop .popa,.fc .popa{display:flex;gap:8px;margin-top:10px}
 @keyframes pop-in{from{opacity:0;transform:translateY(12px)}}
 @media (prefers-reduced-motion: reduce){.pop{animation:none}}
 @media (max-width:640px){.pops{right:12px;bottom:calc(76px + env(safe-area-inset-bottom))}}
@@ -174,9 +174,11 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .dash .dgrid{flex:1;min-height:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px}
   .dash .dgrid>.card{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:16px 18px;scrollbar-width:thin}
   body.v-home .dash .dgrid>:nth-child(1){grid-area:1/1/3/3}
-  body.v-home .dash .dgrid>:nth-child(2){grid-area:1/3/2/5}
-  body.v-home .dash .dgrid>:nth-child(3){grid-area:2/3}
-  body.v-home .dash .dgrid>:nth-child(4){grid-area:2/4}
+  body.v-home .dash .dgrid>:nth-child(2){grid-area:1/3}
+  body.v-home .dash .dgrid>:nth-child(3){grid-area:1/4}
+  body.v-home .dash .dgrid>:nth-child(4){grid-area:2/3}
+  body.v-home .dash .dgrid>:nth-child(5){grid-area:2/4}
+  .dash .fcard .feed{flex:1;min-height:0;overflow:auto}
   .dash .chd{margin-bottom:6px}
   .dash .chd h3,.dash .tpmc h3{font-size:16px}
   .dash .chd p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -246,3 +248,16 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .qm{grid-column:1/-1;order:-1}
   .qs{grid-column:1}
 }
+
+/* Overview: new-job feed (takes the place of the floating pop-ups) */
+.feed{display:flex;flex-direction:column;gap:10px}
+.fc{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--hz-card)}
+.fc.flash{animation:fc-flash 2.4s var(--ease) 3}
+@keyframes fc-flash{0%,100%{background:var(--hz-card)}40%{background:var(--bad-soft)}}
+.fcard h3{display:flex;align-items:center;gap:8px}
+.fcard h3 .adot{width:10px;height:10px;border-radius:50%;background:var(--dot-bad);flex:none}
+.qempty.sm{padding:20px 12px}
+.fc small .tmr{font-size:inherit;font-weight:600;color:inherit}
+.dash .mchart text{font-family:"IBM Plex Sans Thai",system-ui,sans-serif}
+.qempty.sm svg.i{width:28px;height:28px}
+@media (prefers-reduced-motion: reduce){.fc.flash{animation:none;background:var(--bad-soft)}}

@@ -242,7 +242,7 @@ function renderShell(){
  if(!canView(curView))curView=ME?'home':'new';
  route();}
 const crumb=v=>{let g='';for(const n of NAV){if(n.g)g=n.g;else if(n.v===v)return `<p class="crumb">${g} / ${n.t}</p>`;}return '';};
-function route(){document.body.classList.toggle('v-home',curView==='home');document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
+function route(){document.body.classList.toggle('v-home',curView==='home');if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
  if(ME&&!dataReady&&curView!=='new'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';return;}
  $('#main').innerHTML=(curView==='home'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();}
 function go(v){if(!canView(v)){if(!ME){afterLogin=v;showLogin=true;renderShell();return;}v='home';}curView=v;try{history.replaceState(null,'','#'+(v==='scan'?'m='+encodeURIComponent(scanM):v));}catch(e){}route();window.scrollTo(0,0);}
@@ -374,7 +374,7 @@ const pLabel=()=>({month:'เดือนนี้',m3:'3 เดือนล่�
 const segP=()=>`<span class="seg">${[['month','เดือนนี้'],['m3','3 เดือน'],['year','ปีนี้'],['all','ทั้งหมด']].map(([k,t])=>`<button type="button" data-p="${k}" class="${HF.p===k?'on':''}">${t}</button>`).join('')}</span>`;
 function hbars(rows,max,empty){if(!rows.length||rows.every(r=>!r.v))return `<p class="empty">${empty||'ไม่มีข้อมูลในช่วงที่เลือก'}</p>`;const M=Math.max(1,max||Math.max(...rows.map(r=>r.v)));
  return rows.map(r=>`<div class="hbar" data-tip="${esc(r.tip||'')}" ${r.go?`data-golist='${JSON.stringify(r.go)}'`:''}><span class="cl">${esc(r.l)}</span><div class="bar">${(r.segs||[{v:r.v,c:r.c||PAL[0]}]).filter(s=>s.v>0).map(s=>`<i style="width:${s.v/M*100}%;background:${s.c}"></i>`).join('')}</div><b>${r.v}</b></div>`).join('');}
-function monthChart(ins,outs){const W=640,H=230,l=30,r=6,t=12,b=26,n=ins.length,M0=Math.max(1,...ins,...outs);const step=M0<=4?1:M0<=10?2:M0<=25?5:M0<=50?10:20,M=Math.ceil(M0/step)*step;
+function monthChart(ins,outs,W=640,H=230){const l=30,r=6,t=12,b=26,n=ins.length,M0=Math.max(1,...ins,...outs);const step=M0<=4?1:M0<=10?2:M0<=25?5:M0<=50?10:20,M=Math.ceil(M0/step)*step;
  const cw=(W-l-r)/n,bw=Math.min(16,(cw-8)/2),Y=v=>H-b-(H-t-b)*v/M;let g='';
  for(let v=0;v<=M;v+=step)g+=`<line class="gl" x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${l-5}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
  for(let i=0;i<n;i++){const cx=l+cw*i+cw/2,y=new Date().getFullYear();g+=`<g class="g" data-tip="${TH_M[i]} ${y+543}\nงานเข้า ${ins[i]} งาน\nปิดงาน ${outs[i]} งาน"><rect class="hit" x="${l+cw*i}" y="${t}" width="${cw}" height="${H-t-b}"/>
@@ -398,6 +398,9 @@ function vHome(){
  const TE=TECHS(),tRows=TE.map(t=>{const o=open.filter(j=>j.techs.includes(t)).length,c=clP.filter(j=>j.techs.includes(t)).length;return {l:t,v:o,c:PAL[6],tip:`${t}\nงานที่ยังเปิด ${o} งาน\nปิดงาน (${pLabel()}) ${c} งาน`,go:{q:t}};});
  const Y=new Date().getFullYear(),mN=new Date().getMonth()+1,mc=[...Array(mN).keys()];
  const ins=mc.map(m=>base.filter(j=>j.repAt.startsWith(Y+'-'+pad(m+1))).length),outs=mc.map(m=>base.filter(j=>!isOpen(j)&&closedAt(j).startsWith(Y+'-'+pad(m+1))).length);
+ const P=pool().slice().sort((a,b)=>b.repAt.localeCompare(a.repAt));
+ const feed=j=>{const a=AMAP[j.m]||{};return `<div class="fc ${freshIds.has(j.id)?'flash':''}"><span class="adot"></span><div class="popb"><small>รอช่าง ${tmr(j.repAt)}</small><b>${esc(j.id)} ${esc(j.m)}</b><span>${esc(a.name||'')}</span>${j.reqNeed?`<span class="popn">${esc(j.reqNeed)}</span>`:''}
+  <div class="popa"><button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</div></div></div>`;};
  const cnt={};inP.forEach(j=>cnt[j.m]=(cnt[j.m]||0)+1);
  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
  return `<div class="hz dash"><div class="hzhead"><div><p class="crumb">ติดตามงาน / ภาพรวม</p><h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร ข้อมูล ณ ${thDT(nw)}</p></div>
@@ -412,9 +415,11 @@ function vHome(){
  <div class="cols2 mt dgrid">
   <div class="card qcard"><div class="chd"><div><h3>งานที่ยังเปิด (${open.length})</h3><p class="m">งานที่ยังไม่มีช่างรับขึ้นก่อน เวลานับสดทุก 20 วินาที</p></div>${open.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div>
    ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${open.length>QN?`<p class="m qmore">และอีก ${open.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>ไม่มีงานค้าง</b><span>เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่</span></div>`}</div>
-  <div class="card"><div class="chd"><div><h3>งานเข้าและปิดงาน รายเดือน ปี ${Y+543}</h3><p class="m">ปิดงานทันงานที่เข้ามาหรือไม่</p></div></div>${ins.some(Boolean)||outs.some(Boolean)?monthChart(ins,outs):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
-  <div class="card"><div class="chd"><div><h3>ภาระงานช่าง</h3><p class="m">งานที่ยังเปิดของแต่ละคน</p></div></div>${TE.length?hbars(tRows,0,'ช่างทุกคนว่าง'):'<p class="empty">ยังไม่มีช่างในระบบ</p>'}</div>
+  <div class="card"><div class="chd"><div><h3>งานเข้าและปิดงาน รายเดือน ปี ${Y+543}</h3><p class="m">ปิดงานทันงานที่เข้ามาหรือไม่</p></div></div>${ins.some(Boolean)||outs.some(Boolean)?monthChart(ins,outs,380,240):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
   <div class="card"><div class="chd"><div><h3>เครื่องที่แจ้งซ่อมบ่อย</h3><p class="m">5 อันดับ ${pLabel()}</p></div></div>${hbars(top,0,'ยังไม่มีการแจ้งซ่อมในช่วงนี้')}</div>
+  <div class="card"><div class="chd"><div><h3>ภาระงานช่าง</h3><p class="m">งานที่ยังเปิดของแต่ละคน</p></div></div>${TE.length?hbars(tRows,0,'ช่างทุกคนว่าง'):'<p class="empty">ยังไม่มีช่างในระบบ</p>'}</div>
+  <div class="card fcard ${P.length?'on':''}" aria-live="polite"><div class="chd"><div><h3>${P.length?'<span class="adot"></span>':''}แจ้งซ่อมใหม่ (${P.length})</h3><p class="m">งานที่ยังไม่มีช่างรับ ใหม่สุดขึ้นก่อน</p></div></div>
+   ${P.length?`<div class="feed">${P.map(feed).join('')}</div>`:`<div class="qempty sm">${ico('done')}<b>ไม่มีงานรอช่างรับ</b></div>`}</div>
  </div></div>`;}
 function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onclick=()=>{HF.p=b.dataset.p;route();});
  $('#hZ').onchange=e=>{HF.z=e.target.value;route();};$('#hC').onchange=e=>{HF.c=e.target.value;route();};
@@ -635,13 +640,14 @@ function notify(title,body,id){try{if(!('Notification' in window)||Notification.
  if(swReg)swReg.showNotification(title,o);else{const n=new Notification(title,o);n.onclick=()=>{window.focus();openJob(id);};}}catch(e){}}
 function beep(){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=beep.c=beep.c||new C();[0,.22].forEach(d=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,c.currentTime+d);g.gain.exponentialRampToValueAtTime(.25,c.currentTime+d+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+d+.18);o.connect(g).connect(c.destination);o.start(c.currentTime+d);o.stop(c.currentTime+d+.2);});}catch(e){}}
 /* new-job pop-ups, bottom right: stay on the Overview until the job is taken or closed, elsewhere for 20 s */
-function popJob(j){let w=$('#pops');if(!w){w=document.createElement('div');w.id='pops';w.className='pops';w.setAttribute('aria-live','polite');document.body.appendChild(w);}
+const freshIds=new Set();
+function popJob(j){freshIds.add(j.id);setTimeout(()=>freshIds.delete(j.id),15000);if(curView==='home'){refreshView();return;}let w=$('#pops');if(!w){w=document.createElement('div');w.id='pops';w.className='pops';w.setAttribute('aria-live','polite');document.body.appendChild(w);}
  if(w.querySelector(`[data-pop="${CSS.escape(j.id)}"]`))return;const a=AMAP[j.m]||{},el=document.createElement('div');el.className='pop';el.dataset.pop=j.id;el.setAttribute('role','status');
  el.innerHTML=`<span class="adot"></span><div class="popb"><small>ใบแจ้งซ่อมใหม่</small><b>${esc(j.id)} ${esc(j.m)}</b><span>${esc(a.name||'')}</span>${j.reqNeed?`<span class="popn">${esc(j.reqNeed)}</span>`:''}
   <div class="popa"><button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</div></div><button class="ib2" data-x aria-label="ปิด">${ico('x')}</button>`;
  w.prepend(el);[...w.children].slice(3).forEach(x=>x.remove());
  const close=()=>el.remove();el.querySelector('[data-x]').onclick=close;el.querySelector('[data-open]').addEventListener('click',close);
- if(curView!=='home')setTimeout(close,20000);}
+ setTimeout(close,20000);}
 const prunePops=()=>{const P=new Set(pool().map(j=>j.id));document.querySelectorAll('.pop').forEach(el=>{if(!P.has(el.dataset.pop))el.remove();});};
 function askNotify(){if(!('Notification' in window))return toast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน (iPhone ต้องเพิ่มเว็บไปที่หน้าจอโฮมก่อน)');
  Notification.requestPermission().then(p=>{toast(p==='granted'?'เปิดการแจ้งเตือนบนเครื่องนี้แล้ว':'ยังไม่ได้อนุญาตการแจ้งเตือน เปิดได้ที่การตั้งค่าเว็บไซต์ของเบราว์เซอร์');const q=$('#npanel');if(q){q.remove();toggleNotif();}});}
