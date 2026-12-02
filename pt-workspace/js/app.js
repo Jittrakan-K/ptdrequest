@@ -378,7 +378,9 @@ const NAV={
 function renderNav(){
  const groups=S.role==='maint'?[['ผู้รับงาน · ทีม Machine',NAV.mt]]:S.role==='prod'?[['ผู้ใช้งาน · ฝ่ายผลิต',NAV.prod]]:[['ผู้รับงาน · ทีม Design',NAV.pt]];
  if(S.role!=='prod')groups.push(['ส่งคำขอ (แทนผู้แจ้ง)',NAV.all]);
- document.getElementById('nav').innerHTML=groups.map(([g,items])=>`<div class="grp">${g}</div>`+items.map(([v,ic,t])=>`<a class="${UI.view===v?'on':''}" onclick="go('${v}')" tabindex="0" onkeydown="if(event.key==='Enter')go('${v}')"><span class="ic">${ico(ic)}</span>${t}</a>`).join('')).join('')+`<div class="navhelp"><div class="grp" style="padding-top:6px">วิธีใช้งานระบบ</div><a onclick="openFlow('pt')" tabindex="0" onkeydown="if(event.key==='Enter')openFlow('pt')"><span class="ic">${ico('help')}</span>Flow แจ้งงานออกแบบและผลิต</a><a onclick="openFlow('cm')" tabindex="0" onkeydown="if(event.key==='Enter')openFlow('cm')"><span class="ic">${ico('help')}</span>Flow แจ้งซ่อมเครื่องจักร</a></div>`;
+ // phones: the menu is one dropdown instead of a strip that scrolls sideways
+ const sel=`<label class="navsel"><span class="sr-only">เมนู</span><select aria-label="เมนู" onchange="go(this.value)">${groups.map(([g,items])=>`<optgroup label="${g}">${items.map(([v,,t])=>`<option value="${v}" ${UI.view===v?'selected':''}>${t}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+ document.getElementById('nav').innerHTML=sel+groups.map(([g,items])=>`<div class="grp">${g}</div>`+items.map(([v,ic,t])=>`<a class="${UI.view===v?'on':''}" onclick="go('${v}')" tabindex="0" onkeydown="if(event.key==='Enter')go('${v}')"><span class="ic">${ico(ic)}</span>${t}</a>`).join('')).join('')+`<div class="navhelp"><div class="grp" style="padding-top:6px">วิธีใช้งานระบบ</div><a onclick="openFlow('pt')" tabindex="0" onkeydown="if(event.key==='Enter')openFlow('pt')"><span class="ic">${ico('help')}</span>Flow แจ้งงานออกแบบและผลิต</a><a onclick="openFlow('cm')" tabindex="0" onkeydown="if(event.key==='Enter')openFlow('cm')"><span class="ic">${ico('help')}</span>Flow แจ้งซ่อมเครื่องจักร</a></div>`;
 }
 function uSteps(n){const T=['เลือกบริการ','กรอกแบบฟอร์มแจ้งงาน','ติดตามงานของฉัน'];
  return `<ol class="usteps">${T.map((t,k)=>`<li class="${k+1<n?'d':k+1===n?'c':''}"><span>${k+1<n?'✓':k+1}</span><em>${t}</em></li>`).join('')}</ol>`;}
@@ -1629,3 +1631,9 @@ FB.auth.onAuthStateChanged(async user=>{
    WS.apply(S,d);normalize();remoteRender();},
    e=>{FB.ready();gate(gBox(`<p class="gerr">${esc(FB.msg(e))}</p><div class="actions" style="justify-content:center"><button class="btn" onclick="location.reload()">ลองใหม่</button><button class="btn" onclick="logoutWS()">ออกจากระบบ</button></div>`));});}
  catch(e){gateLogin(FB.msg(e));}});
+
+/* phones: wide tables become one card per row, each cell labelled with its column header, so nothing scrolls sideways */
+function cardify(root){root.querySelectorAll('table:not(.jtab):not(.cardt)').forEach(t=>{const hr=t.tHead&&t.tHead.rows[t.tHead.rows.length-1];if(!hr)return;
+ const H=[];[...hr.cells].forEach(c=>{for(let i=0;i<(c.colSpan||1);i++)H.push(c.textContent.trim());});
+ t.classList.add('cardt');[...t.tBodies].forEach(b=>[...b.rows].forEach(r=>{let k=0;[...r.cells].forEach(c=>{c.dataset.l=H[k]||'';if(!c.textContent.trim()&&!c.querySelector('input,select,button,textarea'))c.classList.add('blank');k+=c.colSpan||1;});if([...r.cells].slice(1).every(c=>c.classList.contains('blank')))r.classList.add('blankrow');}));});}
+{let q=0;const run=()=>{q=0;cardify(document);};new MutationObserver(()=>{if(!q)q=requestAnimationFrame(run);}).observe(document.body,{childList:true,subtree:true});}

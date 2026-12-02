@@ -24,3 +24,5 @@
     document.querySelector('.cards').classList.remove('leaving');
   });
 })();
+// phones: no pinch zoom; iOS Safari ignores user-scalable=no, so cancel its gesture events too
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));

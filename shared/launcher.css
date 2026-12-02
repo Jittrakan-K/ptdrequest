@@ -102,3 +102,4 @@ h1{margin:0;font-size:clamp(24px,3.4vw,34px);line-height:1.2;font-weight:600;ove
   .card:hover .g1,.card:hover .g2,.card:focus-visible .g1,.card:focus-visible .g2,.card:hover .tk.move,.card:focus-visible .tk.move,.card.pick .g1,.card.pick .g2{animation:none}
   .js .head,.js .card{opacity:1;transform:none}
 }
+html,body{touch-action:pan-x pan-y}
