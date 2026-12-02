@@ -973,22 +973,22 @@ function bindSettings(){$('#sSave').onclick=()=>{document.querySelectorAll('[dat
   if(!me.teams)return toast('ใส่อีเมล Teams ของคุณในหน้า "จัดการผู้ใช้" ก่อน');
   const keep=DB.cfg.teamsUrl;DB.cfg.teamsUrl=u;const a=ASSETS[0];
   const p=teamsSend('test',{id:'TEST',m:a.id,z:a.z,dept:ZDEPT[a.z],reqNeed:'ข้อความทดสอบ ไม่ใช่งานจริง',iurg:'O',reqName:me.name,repAt:now(),techs:[]},[me.teams]);DB.cfg.teamsUrl=keep;
-  toast('กำลังส่งการ์ดทดสอบ...');Promise.resolve(p).then(ok=>toast(ok?'ส่งการ์ดทดสอบไปที่ '+me.teams+' แล้ว ดูในแชต Workflows ของ Teams ภายใน 1 นาที':'ส่งไม่สำเร็จ ตรวจลิงก์ Webhook ว่าคัดลอกครบ และโฟลว์เปิดใช้งานอยู่'));};
+  toast('กำลังส่งข้อความทดสอบ...');Promise.resolve(p).then(ok=>toast(ok?'ส่งข้อความทดสอบไปที่ '+me.teams+' แล้ว ดูในแชต Workflows ของ Teams ภายใน 1 นาที':'ส่งไม่สำเร็จ ตรวจลิงก์ Webhook ว่าคัดลอกครบ และโฟลว์เปิดใช้งานอยู่'));};
  $('#tCopy').onclick=()=>{try{navigator.clipboard.writeText($('#tSchema').textContent).then(()=>toast('คัดลอก Schema แล้ว'));}catch(e){}};}
-const TEAMS_SCHEMA=JSON.stringify({type:'object',properties:{event:{type:'string'},title:{type:'string'},text:{type:'string'},url:{type:'string'},emails:{type:'array',items:{type:'string'}},card:{type:'object'}}},null,2);
+const TEAMS_SCHEMA=JSON.stringify({type:'object',properties:{event:{type:'string'},title:{type:'string'},text:{type:'string'},url:{type:'string'},html:{type:'string'},emails:{type:'array',items:{type:'string'}},card:{type:'object'}}},null,2);
 function teamsSettings(){const c=DB.cfg,on=c.teamsOn||{},R=teamsBook();
  return `<div class="card mt"><h2>แจ้งเตือนผ่าน Microsoft Teams</h2>
- <p class="m" style="margin-top:-4px">ส่งการ์ดใบแจ้งซ่อมเข้าแชต Teams ของพนักงานแต่ละคน คนที่จะได้รับคือผู้ใช้ที่ใส่ "อีเมล Teams" ไว้ในหน้าจัดการผู้ใช้</p>
+ <p class="m" style="margin-top:-4px">ส่งใบแจ้งซ่อมเข้าแชต Teams ของพนักงานแต่ละคน คนที่จะได้รับคือผู้ใช้ที่ใส่ "อีเมล Teams" ไว้ในหน้าจัดการผู้ใช้</p>
  <label class="mt">ลิงก์ Webhook ของ Teams Workflow<input id="tUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://… (คัดลอกจาก Workflow ใน Teams)" value="${esc(c.teamsUrl||'')}"></label>
  <div class="checks mt"><label><input type="checkbox" id="tNew" ${on.new?'checked':''}>มีใบแจ้งซ่อมใหม่ ส่งถึงทุกคนที่มีอีเมล Teams</label><label><input type="checkbox" id="tAsg" ${on.assign?'checked':''}>หัวหน้ามอบหมายงาน ส่งถึงช่างที่ถูกมอบหมาย</label></div>
  <p class="m">ผู้รับตอนนี้ ${R.length} คน${R.length?': '+R.map(x=>esc(x.n)).join(', '):' (ยังไม่มีใครใส่อีเมล Teams)'}</p>
- <div class="actions" style="justify-content:flex-start"><button type="button" class="btn" id="tTest">${ico('bell')}ส่งการ์ดทดสอบถึงฉัน</button></div>
+ <div class="actions" style="justify-content:flex-start"><button type="button" class="btn" id="tTest">${ico('bell')}ส่งข้อความทดสอบถึงฉัน</button></div>
  <details class="tguide mt"><summary>วิธีสร้าง Workflow ใน Teams (ทำครั้งเดียว ประมาณ 5 นาที)</summary><ol>
   <li>ใน Teams เปิดแอป <b>Workflows</b> แล้วกด <b>สร้าง (Create)</b> เลือกเริ่มจากเทมเพลตว่าง ใช้ทริกเกอร์ <b>When a Teams webhook request is received</b> ตั้ง "Who can trigger the flow" เป็น <b>Anyone</b></li>
   <li>เพิ่มขั้น <b>Parse JSON</b> ช่อง Content ใส่ expression <code>triggerBody()</code> ช่อง Schema วางข้อความด้านล่าง</li>
   <li>เพิ่มขั้น <b>Apply to each</b> เลือกค่า <code>emails</code> จาก Parse JSON</li>
-  <li>ข้างใน Apply to each เพิ่ม <b>Post card in a chat or channel</b>: Post as = <b>Flow bot</b>, Post in = <b>Chat with Flow bot</b>, Recipient = <b>Current item</b>, Adaptive Card = ค่า <code>card</code> จาก Parse JSON</li>
-  <li>กดบันทึก แล้วคัดลอกลิงก์ (HTTP URL) จากขั้นแรกมาวางในช่องด้านบน กด "บันทึกการตั้งค่า" แล้วกด "ส่งการ์ดทดสอบถึงฉัน"</li></ol>
+  <li>ข้างใน Apply to each เพิ่ม <b>Post message in a chat or channel</b>: Post as = <b>Flow bot</b>, Post in = <b>Chat with Flow bot</b>, Recipient = expression <code>item()</code>, Message = expression <code>triggerBody()?['html']</code> (ข้อความนี้จะขึ้นในการแจ้งเตือนบนมือถือ)</li>
+  <li>กดบันทึก แล้วคัดลอกลิงก์ (HTTP URL) จากขั้นแรกมาวางในช่องด้านบน กด "บันทึกการตั้งค่า" แล้วกด "ส่งข้อความทดสอบถึงฉัน"</li></ol>
   <div class="row between"><b style="font-size:13px">Schema สำหรับ Parse JSON</b><button type="button" class="btn sm" id="tCopy">คัดลอก</button></div><pre id="tSchema">${esc(TEAMS_SCHEMA)}</pre></details></div>`;}
 
 /* ================= start ================= */
@@ -1029,10 +1029,14 @@ function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pat
  const card={type:'AdaptiveCard',$schema:'http://adaptivecards.io/schemas/adaptive-card.json',version:'1.4',
   body:[{type:'TextBlock',text:title,weight:'Bolder',size:'Medium',wrap:true,color:j.iurg==='S'?'Attention':'Default'},{type:'FactSet',facts:facts.map(([t,v])=>({title:t,value:String(v)}))}],
   actions:[{type:'Action.OpenUrl',title:'เปิดใบแจ้งซ่อม',url:link}]};
- return {title,link,facts,card};}
+ // chat message: Teams builds the phone notification preview from this text, so the first lines carry the job itself
+ const head=ev==='assign'?'มอบหมายงานให้คุณ':ev==='test'?'ทดสอบการแจ้งเตือน':'ใบแจ้งซ่อมใหม่',urg=(IURG[j.iurg]||[])[1]||'–';
+ const html=`<b>${esc(head)}: ${esc(j.id)} ${esc(j.m)}</b><br>${esc(a.name||'')}<br>อาการ: ${esc(j.reqNeed||'–')}<br>`+
+  `ความเร่งด่วน: ${j.iurg==='S'?`<b>${esc(urg)}</b>`:esc(urg)} | แผนก: ${esc(j.dept||ZDEPT[j.z]||'–')}<br>ผู้แจ้ง: ${esc(j.reqName||'–')} | ${esc(enDT(j.repAt))}<br><a href="${esc(link)}">เปิดใบแจ้งซ่อม</a>`;
+ return {title,link,facts,card,html};}
 function teamsSend(ev,j,to){const c=DB.cfg,url=(c.teamsUrl||'').trim();if(!/^https:\/\//.test(url))return false;if(ev!=='test'&&!(c.teamsOn||{})[ev])return false;
- const emails=[...new Set((to||[]).filter(Boolean))];if(!emails.length)return false;const {title,link,facts,card}=teamsCard(ev,j);
- const body={event:ev,title,text:facts.map(([t,v])=>t+': '+v).join('\n'),url:link,recipients:emails.join(';'),emails,
+ const emails=[...new Set((to||[]).filter(Boolean))];if(!emails.length)return false;const {title,link,facts,card,html}=teamsCard(ev,j);
+ const body={event:ev,title,html,text:facts.map(([t,v])=>t+': '+v).join('\n'),url:link,recipients:emails.join(';'),emails,
   job:{id:j.id,machine:j.m,dept:j.dept||ZDEPT[j.z]||'',symptom:j.reqNeed||'',urgency:(IURG[j.iurg]||[])[1]||'',reporter:j.reqName||'',reportedAt:j.repAt,techs:j.techs||[]},
   card,type:'message',attachments:[{contentType:'application/vnd.microsoft.card.adaptive',contentUrl:null,content:card}]};
  try{return fetch(url,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.ok,()=>false);}catch(e){return false;}}
