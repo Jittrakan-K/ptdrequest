@@ -259,7 +259,7 @@ function vNew(){
  if(lastDone){const j=DB.jobs.find(x=>x.id===lastDone);if(j){const a=AMAP[j.m]||{};
   return `<div class="card done-card"><div class="ok-ic">${ico('check')}</div><h1 style="margin:0">บันทึกใบแจ้งซ่อมแล้ว</h1><p class="m" style="margin:4px 0 6px">เลขที่ใบแจ้งซ่อม</p>
    <div class="bigno" id="dNo">${esc(j.id)}</div><div><button class="btn sm" id="dCopy" type="button">คัดลอกเลขที่</button></div>
-   <div class="info"><div><small>เครื่อง</small>${esc(j.m)} ${esc(a.name||'')}</div><div><small>พื้นที่ / แผนก</small>${esc(ZSHORT[j.z]||'')} · ${esc(deptName(j.dept))}</div><div><small>ผู้แจ้ง</small>${esc(j.reqName)}</div><div><small>วันเวลาที่แจ้ง</small>${thDT(j.repAt)}</div><div class="wide"><small>สภาพและอาการ</small>${esc(j.reqNeed)}</div></div>
+   <div class="info"><div><small>เครื่อง</small>${esc(j.m)} ${esc(a.name||'')}</div><div><small>พื้นที่ / แผนก</small>${esc(ZSHORT[j.z]||'')}${j.dept?` (${esc(deptName(j.dept))})`:''}</div><div><small>ผู้แจ้ง</small>${esc(j.reqName)}</div><div><small>วันเวลาที่แจ้ง</small>${thDT(j.repAt)}</div><div class="wide"><small>สภาพและอาการ</small>${esc(j.reqNeed)}</div></div>
    <p class="m" style="margin:0 0 16px">เขียนเลขนี้ลงบนใบแจ้งซ่อมกระดาษ เพื่อใช้อ้างอิงและติดตามงาน · ระบบแจ้งเตือนช่างทุกคนแล้ว</p>
    <button class="btn pri" id="dNew" type="button">แจ้งซ่อมใบใหม่</button></div>`;}}
  return `<h1>แจ้งซ่อมเครื่องจักร</h1><p class="sub">กรอกจากใบแจ้งซ่อม · ไม่ต้องเข้าสู่ระบบ · บันทึกแล้วระบบจะรันเลขที่และแจ้งเตือนช่างทุกคน</p>
@@ -471,7 +471,7 @@ function renderJob(){const j=DB.jobs.find(x=>x.id===curJob);if(!j){closeJob();re
  $('#mbox').innerHTML=`<button class="x" data-x aria-label="ปิด">×</button>
  <h2 class="mono">${esc(j.id)}</h2>
  <div class="row">${stChip(j)} ${urgChip(j)} ${j.cat?catChip(j):''} <span class="m">${esc(j.m)} ${esc(a.name||'')} · ${esc(ZONES[j.z]||'')}</span></div>
- <div class="info mt"><div><small>ผู้แจ้ง / แผนก</small>${esc(j.reqName)} · ${esc(deptName(j.dept))}</div><div><small>วันเวลาที่แจ้ง</small>${thDT(j.repAt)}</div><div><small>หมวดงาน</small>${esc(j.cat||'รอช่างระบุตอนตรวจสอบ')}</div><div><small>รุ่นเครื่อง</small>${esc(a.model||'–')}</div>
+ <div class="info mt"><div><small>ผู้แจ้ง / แผนก</small>${esc(j.reqName)}${j.dept?` (${esc(deptName(j.dept))})`:''}</div><div><small>วันเวลาที่แจ้ง</small>${thDT(j.repAt)}</div><div><small>หมวดงาน</small>${esc(j.cat||'รอช่างระบุตอนตรวจสอบ')}</div><div><small>รุ่นเครื่อง</small>${esc(a.model||'–')}</div>
   <div><small>ทีมช่าง</small>${j.techs.length?esc(j.techs[0])+' (หลัก)'+(j.techs.length>1?', '+esc(j.techs.slice(1).join(', ')):''):'ยังไม่มีช่างรับ'}</div><div><small>ใบตรวจ TPM</small>${esc(a.tpm||'ยังไม่มี')}</div>
   <div class="wide"><small>สภาพและอาการ</small>${j.reqNeed?`<div>ผู้แจ้ง: ${esc(j.reqNeed)}</div>`:''}${j.need&&j.need!==j.reqNeed?`<div>ช่าง: ${esc(j.need)}</div>`:''}${j.syms&&j.syms.length?`<div class="m">${j.syms.map(s=>esc(SYM[s]||s)).join(' · ')}</div>`:''}</div></div>
  ${timeSec(j)}
