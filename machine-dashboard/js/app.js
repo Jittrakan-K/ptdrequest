@@ -278,7 +278,7 @@ function route(){document.body.classList.toggle('v-home',curView==='home');fitZo
  if(openAfter&&ME&&dataReady){const id=openAfter;openAfter='';if(DB.jobs.some(x=>x.id===id))openJob(id);else toast('ไม่พบใบแจ้งซ่อม '+id);}}
 let openAfter='';
 function go(v){if(!canView(v)){if(!ME){afterLogin=v;showLogin=true;renderShell();return;}v='home';}curView=v;try{history.replaceState(null,'','#'+(v==='scan'?'m='+encodeURIComponent(scanM):v));}catch(e){}route();window.scrollTo(0,0);}
-document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#nav a[data-v]');if(!a)return;e.preventDefault();go(a.dataset.v);});
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#nav a[data-v]');if(!a)return;e.preventDefault();if(a.dataset.v==='list'){LF={q:'',st:'',z:'',c:''};page=0;}go(a.dataset.v);});
 
 /* ================= tooltip ================= */
 const tip=$('#gTip');tip.className='tip';
@@ -576,7 +576,7 @@ function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onc
  document.querySelectorAll('[data-golist]').forEach(el=>el.onclick=()=>{const g=JSON.parse(el.dataset.golist);LF={q:g.q||'',st:g.st===undefined?'open':g.st,z:g.z||HF.z,c:HF.c};go('list');});}
 
 /* ================= หน้า: รายการงาน ================= */
-let LF={q:'',st:'open',z:'',c:''},page=0;const PAGE=50;
+let LF={q:'',st:'',z:'',c:''},page=0;const PAGE=50;
 function filtered(){const q=LF.q.trim().toLowerCase();return DB.jobs.filter(j=>{const k=curStep(j);
  if(LF.st==='open'&&!k)return false;if(LF.st==='closed'&&k)return false;if(LF.st==='bd'&&!(k&&isDown(j)))return false;if(LF.st==='parts'&&!['M3','M4'].includes(k))return false;
  if(/^M\d$/.test(LF.st)&&k!==LF.st)return false;if(LF.z&&j.z!==LF.z)return false;if(LF.c&&catOf(j)!==LF.c)return false;
@@ -584,7 +584,7 @@ function filtered(){const q=LF.q.trim().toLowerCase();return DB.jobs.filter(j=>{
 function vList(){const L=filtered(),P=L.slice(page*PAGE,page*PAGE+PAGE),pages=Math.max(1,Math.ceil(L.length/PAGE));
  return `<h1>รายการงาน</h1><p class="sub">พบ ${L.length} งาน คลิกแถวเพื่อเปิดรายละเอียดและอัปเดตขั้นตอน</p>
  <div class="filters card"><label class="q"><span class="vh">ค้นหา</span>${ico('search')}<input type="search" id="lQ" value="${esc(LF.q)}" placeholder="ค้นหาเลขที่ เครื่อง อาการ ผู้แจ้ง หรือช่าง"></label>
-  <label><span class="vh">สถานะ</span><select id="lSt">${opt([['open','ยังไม่ปิด'],['','ทั้งหมด'],['bd','Breakdown ที่ยังไม่ปิด'],['parts','รออนุมัติ / รออะไหล่'],...Object.keys(MSTEPS).map(k=>[k,k+' '+MSTEPS[k][1]]),['closed','ปิดงานแล้ว']],LF.st)}</select></label>
+  <label><span class="vh">สถานะ</span><select id="lSt">${opt([['','ทั้งหมด'],['open','ยังไม่ปิด'],['bd','Breakdown ที่ยังไม่ปิด'],['parts','รออนุมัติ / รออะไหล่'],...Object.keys(MSTEPS).map(k=>[k,k+' '+MSTEPS[k][1]]),['closed','ปิดงานแล้ว']],LF.st)}</select></label>
   <label><span class="vh">พื้นที่</span><select id="lZ"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),LF.z)}</select></label>
   <label><span class="vh">หมวดงาน</span><select id="lC"><option value="">ทุกหมวด</option>${opt(CATK.map(c=>[c,c]),LF.c)}</select></label></div>
  <div class="card jlist">${jobTable(P,'ไม่พบงาน')}</div>
