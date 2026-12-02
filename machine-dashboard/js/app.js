@@ -51,7 +51,7 @@ function startData(){stopData();
  unsub.push(FB.db.collection('users').onSnapshot(s=>{const old=Object.fromEntries(DB.users.map(u=>[u.code,u]));lastUsers={};
   DB.users=s.docs.map(d=>{const n=d.data();lastUsers[n.code]=canon(userDoc(n));const o=old[n.code];if(!o)return n;Object.keys(o).forEach(k=>{if(!(k in n))delete o[k];});return Object.assign(o,n);});
   if(!meUser()||!meUser().active){logout('บัญชีนี้ถูกปิดใช้งาน');return;}onRemote();},fbErr));
- unsub.push(STORE.listen(d=>{STORE.apply(DB,d);dataReady=true;storageOK=true;onRemote();},fbErr));
+ unsub.push(STORE.listen(d=>{STORE.apply(DB,d);dataReady=true;storageOK=true;onRemote();FB.ready();},e=>{FB.ready();fbErr(e);}));
  if(has('admin'))unsub.push(FB.db.collection('logins').onSnapshot(s=>{LOGINS={};s.forEach(d=>LOGINS[d.id]=d.data());if(curView==='users')refreshView();},fbErr));}
 const isLocked=code=>!!(LOGINS[code]||{}).locked;
 /* เพิ่มใบแจ้งซ่อม: รันเลขที่จากตัวนับบนเซิร์ฟเวอร์ ใช้ได้ทั้งตอนยังไม่ login */
@@ -687,11 +687,11 @@ renderShell();
 FB.db.collection('config').doc('app').onSnapshot(d=>{DB.cfg=cfgOf(d.exists?d.data():{});lastCfg=canon(DB.cfg);onRemote();},fbErr);
 /* เปิดหน้าเว็บใหม่: ถ้ายังล็อกอินค้างอยู่ ตรวจบัญชีแล้วเข้าระบบให้ */
 FB.auth.onAuthStateChanged(async user=>{if(loggingIn)return;
- if(!user){if(ME){ME=null;stopData();DB.users=[];renderShell();}return;}
+ if(!user){if(ME){ME=null;stopData();DB.users=[];renderShell();}FB.ready();return;}
  if(ME)return;const code=FB.codeOf(user);
  try{const [ud,ld]=await Promise.all([FB.db.collection('users').doc(code).get(),FB.db.collection('logins').doc(code).get()]);const u=ud.exists&&ud.data(),L=ld.exists&&ld.data();
   if(!u||!u.active||u.uid!==user.uid||(L&&L.locked)){await FB.auth.signOut();return;}
   DB.users=[u];startSession(code);startData();if(!canView(curView))curView=(has('tech')||isSup())?'mine':'home';renderShell();checkNew(true);}
- catch(e){fbErr(e);}});
+ catch(e){FB.ready();fbErr(e);}});
 function setTheme(d){document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.theme=d?'dark':'light';const b=document.getElementById('thm');if(b){b.innerHTML=ico(d?'sun':'moon');b.title=d?'เปลี่ยนเป็นโหมดกลางวัน':'เปลี่ยนเป็นโหมดกลางคืน';}try{localStorage.setItem('pt-theme',d?'dark':'light');}catch(e){}}
 (function(){let t=null;try{t=localStorage.getItem('pt-theme');}catch(e){}setTheme(t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches));const b=document.getElementById('thm');if(b)b.onclick=()=>setTheme(!document.documentElement.classList.contains('dark'));})();

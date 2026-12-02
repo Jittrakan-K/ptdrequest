@@ -92,5 +92,9 @@ const FB=(()=>{
       return tx?tx.set(ref,data,opt):ref.set(data,opt);}
     return {listen,apply,save,addOne,get loaded(){return loaded;}};
   }
-  return {auth,db,FP,FV,EMU,emailOf,codeOf,canon,createAccount,msg,Store};
+  /* hide the page loader once the app has something to show (at least 0.7 s, so it never flashes) */
+  const T0=Date.now();
+  function ready(){const el=document.getElementById('loadingpage');if(el&&!el.hidden)setTimeout(()=>{el.hidden=true;},Math.max(0,700-(Date.now()-T0)));}
+  setTimeout(ready,8000); // a slow server never blocks the page
+  return {auth,db,FP,FV,EMU,emailOf,codeOf,canon,createAccount,msg,Store,ready};
 })();

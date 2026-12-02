@@ -1589,7 +1589,7 @@ function gateLogin(m){gate(gBox(`<p class="sub">เข้าสู่ระบ�
  <label class="f">PIN<input id="gPin" type="password" inputmode="numeric" autocomplete="current-password"></label>
  <p class="gerr" id="gMsg" role="alert">${esc(m||'')}</p><button class="btn pri" id="gGo">เข้าสู่ระบบ</button></form>`));
  const pin=$g('gPin');pin.addEventListener('input',()=>{const v=pin.value.replace(/\D/g,'').slice(0,6);if(v!==pin.value)pin.value=v;});
- $g('gCode').focus();$g('gForm').onsubmit=gLogin;}
+ $g('gCode').focus();$g('gForm').onsubmit=gLogin;FB.ready();}
 async function gLogin(e){e.preventDefault();if(gateBusy)return;const code=$g('gCode').value.trim(),pin=$g('gPin').value,m=t=>{$g('gMsg').textContent=t;gateBusy=false;$g('gGo').disabled=false;};
  if(!/^\d{3,10}$/.test(code))return m('รหัสพนักงานต้องเป็นตัวเลข 3–10 หลัก');if(!/^\d{6}$/.test(pin))return m('PIN ต้องเป็นตัวเลข 6 หลัก');
  gateBusy=true;$g('gGo').disabled=true;$g('gMsg').textContent='';let L=null;
@@ -1614,11 +1614,11 @@ FB.auth.onAuthStateChanged(async user=>{
  try{const [ud,ld]=await Promise.all([FB.db.collection('users').doc(code).get(),FB.db.collection('logins').doc(code).get()]);const u=ud.exists&&ud.data(),L=ld.exists&&ld.data();
   if(!u||!u.active||u.uid!==user.uid||(L&&L.locked)){await FB.auth.signOut();return gateLogin('บัญชีนี้ใช้งานไม่ได้ ติดต่อผู้ดูแลระบบ');}
   if(u.mustChange){gate(gBox(`<p class="sub">บัญชีนี้ต้องตั้ง PIN ใหม่ก่อนใช้งาน<br>เข้าสู่ระบบที่ระบบแจ้งซ่อม Machine Repair หนึ่งครั้งเพื่อตั้ง PIN ใหม่</p>
-   <div class="actions" style="justify-content:center"><a class="btn pri" href="../machine-dashboard/index.html#mine">ไปที่ระบบแจ้งซ่อม</a><button class="btn" onclick="logoutWS()">ออกจากระบบ</button></div>`));return;}
+   <div class="actions" style="justify-content:center"><a class="btn pri" href="../machine-dashboard/index.html#mine">ไปที่ระบบแจ้งซ่อม</a><button class="btn" onclick="logoutWS()">ออกจากระบบ</button></div>`));FB.ready();return;}
   ME=code;MEU=u;$g('who').hidden=false;if(L&&L.fails)FB.db.collection('logins').doc(code).update({fails:0}).catch(()=>{});$g('whoName').textContent=u.name;
   gate(gBox('<p class="sub">กำลังโหลดข้อมูล…</p>'));stopWS();
   wsUnsub=WS.listen(d=>{
-   if(!wsReady){if(d.empty){const r=S.role;S=seed();S.role=r;}else WS.apply(S,d);normalize();wsReady=true;WS.save(S).catch(e=>toast(FB.msg(e)));gate('');render();return;}
+   if(!wsReady){if(d.empty){const r=S.role;S=seed();S.role=r;}else WS.apply(S,d);normalize();wsReady=true;WS.save(S).catch(e=>toast(FB.msg(e)));gate('');render();FB.ready();return;}
    WS.apply(S,d);normalize();remoteRender();},
-   e=>{gate(gBox(`<p class="gerr">${esc(FB.msg(e))}</p><div class="actions" style="justify-content:center"><button class="btn" onclick="location.reload()">ลองใหม่</button><button class="btn" onclick="logoutWS()">ออกจากระบบ</button></div>`));});}
+   e=>{FB.ready();gate(gBox(`<p class="gerr">${esc(FB.msg(e))}</p><div class="actions" style="justify-content:center"><button class="btn" onclick="location.reload()">ลองใหม่</button><button class="btn" onclick="logoutWS()">ออกจากระบบ</button></div>`));});}
  catch(e){gateLogin(FB.msg(e));}});
