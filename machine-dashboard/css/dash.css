@@ -191,7 +191,7 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   /* bar cards: rows share the card height evenly instead of bunching at the top */
   .dash .hrows{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly}
   .dash .hrows .hbar,.dash .hrows .hbar.drow{margin:0}
-  .dash .hbar{font-size:14px;gap:12px}
+  .dash .hbar{gap:12px}
   .dash .dcard .hbar.drow{grid-template-columns:minmax(0,132px) minmax(0,1fr) 28px}
   .dash .drow .cl small{margin-top:2px}
   .dash .dcard .legend{margin:2px 0 4px}
