@@ -6,11 +6,15 @@ const ZONES={A:'Ferrule Production Area',B:'Optical (Fiber) Production Area',E:'
 const ZSHORT={A:'Ferrule',B:'Optical',E:'Motor'};
 const ZDEPT={A:'Ferrule Production',B:'Optical Production',E:'Motor Production'};
 const deptName=d=>String(d||'').replace(/^\d+\s+/,''); // older jobs stored '01 Ferrule Production'
-const CATS=[['01 Breakdown','เครื่องเสีย / หยุดผลิต','เครื่องหยุด หรือผลิตต่อไม่ได้ (นับ Downtime)'],
-            ['02 Abnormality','ยังทำงานได้ แต่ผิดปกติ','ยังผลิตได้ แต่พบสิ่งผิดปกติ'],
-            ['03 Machine Modification','ดัดแปลง / ย้าย / ติดตั้ง','ไม่ได้เสีย แต่ต้องการดัดแปลง ย้าย ติดตั้ง หรือเปลี่ยนโปรแกรม']];
+/* job types as in the monthly report; 'down' marks a stopped machine (Breakdown, counts downtime and MTTR) */
+const CATS=[['M/C Repair','ซ่อมเครื่องจักร','เครื่องเสีย ผิดปกติ หรือชิ้นส่วนชำรุด ต้องซ่อม'],
+            ['Setting','ปรับตั้งเครื่อง','เครื่องไม่เสีย แต่ต้องปรับตั้งค่า ตั้งเครื่อง หรือเปลี่ยนรุ่นงาน'],
+            ['Other','งานอื่น ๆ','ดัดแปลง ย้าย ติดตั้ง เปลี่ยนโปรแกรม หรืองานอื่น']];
+const OLDCAT={'01 Breakdown':'M/C Repair','02 Abnormality':'M/C Repair','03 Machine Modification':'Other'}; // jobs saved before the change
+const catOf=j=>OLDCAT[j.cat]||j.cat||'';
+const isDown=j=>j.cat==='01 Breakdown'||(catOf(j)==='M/C Repair'&&!!j.down);
 const CATK=CATS.map(c=>c[0]);
-const CSHORT={'01 Breakdown':'Breakdown','02 Abnormality':'Abnormality','03 Machine Modification':'Modification','':'รอช่างระบุ'};
+const CSHORT={'M/C Repair':'M/C Repair','Setting':'Setting','Other':'Other','':'รอช่างระบุ'};
 const SYMS=[['stop','เครื่องหยุดเอง ค้าง หรือไม่ตอบสนอง'],['alarm','ขึ้น Alarm / ข้อความ Error'],['power','เครื่องไม่ติด มอเตอร์ไม่หมุน หรือไฟไม่เข้า'],
  ['noise','มีเสียงดัง สั่น หรือร้อนผิดปกติ'],['leak','มีน้ำมัน ลม หรือน้ำรั่ว'],['broken','ชิ้นส่วนหัก หลวม หรือสึก'],
  ['quality','ชิ้นงานผิดขนาด หรือคุณภาพไม่ได้'],['safety','ระบบความปลอดภัยไม่ทำงาน (ปุ่มฉุกเฉิน ประตู เซนเซอร์)'],['utility','ไฟ ลม หรือน้ำ ไม่เข้าเครื่อง'],['other','อื่น ๆ']];
@@ -19,7 +23,7 @@ const IURG={S:['ด้านความปลอดภัย, กระบว�
 const MSTEPS={M1:['รับงาน','รอช่างรับงาน'],M2:['ตรวจสอบหาสาเหตุ','กำลังตรวจสอบ'],M3:['ใบเสนอราคา / อนุมัติ','รออนุมัติ'],M4:['สั่งซื้อ / รับอะไหล่','รออะไหล่'],M5:['ซ่อมและปิดงาน','กำลังซ่อม']};
 const MROUTES={fix:['M1','M2','M5'],buy:['M1','M2','M3','M4','M5']};
 const PAL=['var(--chart-1)','var(--chart-1)','var(--chart-3)','var(--chart-1)','var(--chart-3)','var(--ok)','var(--chart-1)','var(--bad)'];
-const CC={'01 Breakdown':'var(--dot-bad)','02 Abnormality':'var(--dot-warn)','03 Machine Modification':'var(--chart-1)','':'var(--dot-idle)'};
+const CC={'M/C Repair':'var(--chart-1)','Setting':'var(--dot-warn)','Other':'var(--chart-3)','':'var(--dot-idle)'};
 
 /* ================= storage: Firebase (Firestore) ================= */
 let DB,storageOK=true,dataReady=false,loggingIn=false;
@@ -79,6 +83,10 @@ const addH=(t,h)=>{const x=new Date(t);x.setMinutes(x.getMinutes()+Math.round(h*
 const hrs=(a,b)=>(new Date(b)-new Date(a))/3600000;
 const TH_M=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const thD=s=>{if(!s)return '–';const x=new Date(s);return x.getDate()+' '+TH_M[x.getMonth()]+' '+String(x.getFullYear()+543).slice(2);};
+/* '2 Dec 2026' and '2 Dec 2026 (12:45)' for the job window */
+const EN_M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const enD=s=>s?`${+s.slice(8,10)} ${EN_M[+s.slice(5,7)-1]} ${s.slice(0,4)}`:'–';
+const enDT=s=>s?`${enD(s)} (${s.slice(11,16)})`:'–';
 const thDT=s=>s?thD(s)+' '+s.slice(11,16):'–';
 /* live timers: <b class="tmr" data-from="..."> is refreshed every 20 s */
 const dur=h=>{const m=Math.max(0,Math.round(h*60));return m<60?m+' นาที':m<2880?Math.floor(m/60)+' ชม. '+pad(m%60)+' นาที':Math.floor(m/1440)+' วัน '+Math.floor(m%1440/60)+' ชม.';};
@@ -99,7 +107,7 @@ const pct=j=>{if(!isOpen(j))return 100;const r=jRoute(j);return Math.round(r.fil
 const ST_CLS={M1:'',M2:'info',M3:'bad',M4:'warn',M5:'info'};
 function stChip(j){const k=curStep(j);if(j.cancelled)return '<span class="chip">ปิดงาน (ไม่ดำเนินการ)</span>';if(!k)return '<span class="chip ok">ปิดงาน</span>';return `<span class="chip ${ST_CLS[k]}">${k} ${MSTEPS[k][1]}</span>`;}
 function urgChip(j){const u=IURG[j.iurg];if(!u)return '';return `<span class="chip ${j.iurg==='S'?'sh':j.iurg==='Q'?'bad':j.iurg==='E'?'info':''}">${u[1]}</span>`;}
-function catChip(j){return j.cat==='01 Breakdown'?'<span class="chip bad">Breakdown</span>':`<span class="chip">${esc(CSHORT[j.cat||''])}</span>`;}
+function catChip(j){return isDown(j)?'<span class="chip bad">M/C Repair (Breakdown)</span>':`<span class="chip">${esc(CSHORT[catOf(j)])}</span>`;}
 /* เลขที่: MR<ปี ค.ศ. 2 หลัก>-<ลำดับ 4 หลัก> เช่น MR26-0123 (รันต่อทั้งปี เริ่ม 0001 ใหม่ทุกปี) */
 const idPre=t=>'MR'+t.slice(2,4);
 
@@ -123,7 +131,7 @@ const TECHS=()=>DB.users.filter(u=>u.active&&u.roles.includes('tech')).map(tName
 const isTech=()=>has('tech')||has('admin'); // the admin can also claim, join and update jobs
 const isSup=()=>has('supervisor')||has('admin');
 const NAV=[
- {g:'ติดตามงาน'},{v:'home',ic:'overview',t:'ภาพรวม'},{v:'list',ic:'list',t:'รายการงาน',s:'รายการ'},{v:'tpm',ic:'tpm',t:'ทบทวน TPM',s:'TPM'},
+ {g:'ติดตามงาน'},{v:'home',ic:'overview',t:'ภาพรวม'},{v:'list',ic:'list',t:'รายการงาน',s:'รายการ'},{v:'report',ic:'pie',t:'รายงานประจำเดือน',s:'รายงาน'},{v:'tpm',ic:'tpm',t:'ทบทวน TPM',s:'TPM'},
  {g:'แจ้งซ่อม'},{v:'new',ic:'plus',t:'แจ้งซ่อมเครื่องจักร',s:'แจ้งซ่อม',pub:true},
  {g:'ช่างซ่อมบำรุง'},{v:'mine',ic:'mine',t:'งานของฉัน',roles:['tech','supervisor','admin'],badge:true},
  {g:'ข้อมูล'},{v:'data',ic:'data',t:'นำเข้า / นำออก',s:'ข้อมูล',roles:['supervisor','admin']},{v:'users',ic:'users',t:'จัดการผู้ใช้',s:'ผู้ใช้',roles:['admin']},{v:'settings',ic:'settings',t:'ตั้งค่า',roles:['admin']}];
@@ -222,8 +230,8 @@ function pinDialog(){const u=meUser();const d=document.createElement('div');d.cl
 
 /* ================= shell / router ================= */
 let curView='new';
-const VIEWS={scan:vScan,qr:vQr,new:vNew,mine:vMine,home:vHome,list:vList,tpm:vTpm,data:vData,users:vUsers,settings:vSettings};
-const AFTER={scan:bindScan,qr:bindQr,new:bindNew,home:bindHome,list:bindList,tpm:bindTpm,data:bindData,users:bindUsers,settings:bindSettings};
+const VIEWS={report:vReport,scan:vScan,qr:vQr,new:vNew,mine:vMine,home:vHome,list:vList,tpm:vTpm,data:vData,users:vUsers,settings:vSettings};
+const AFTER={report:bindReport,scan:bindScan,qr:bindQr,new:bindNew,home:bindHome,list:bindList,tpm:bindTpm,data:bindData,users:bindUsers,settings:bindSettings};
 function renderShell(){
  const app=document.querySelector('.app'),top=document.querySelector('.top');
  if(showLogin&&!ME){app.hidden=true;top.hidden=true;$('#loginBox').hidden=false;if(needSetup()){$('#loginBox').innerHTML=setupView();bindSetup();}else{$('#loginBox').innerHTML=loginView();bindLogin();}return;}
@@ -314,7 +322,7 @@ function bindNew(){
   const t=frm.reqNeed.value.trim();
   try{localStorage.setItem('md-need-hist',JSON.stringify([t,...hist().filter(x=>x!==t)].slice(0,30)));}catch(e){}
   const j={id:'',m:a.id,z:a.z,dept:frm.dept.value||ZDEPT[a.z]||'',reqName:frm.reqName.value.trim(),repAt:frm.repAt.value,downAt:'',cat:'',syms:[],reqNeed:t,need:t,
-   iurg,recAt:nw,recBy:ME||'',techs:[],route:'fix',done:{},log:[{t:nw,x:'บันทึกใบแจ้งซ่อม'+(ME?' [บันทึกโดย '+(meUser()||{}).name+']':'')}],rcause:'',fix:''};
+   iurg,recAt:nw,recBy:ME||'',techs:[],route:'fix',done:{},log:[{t:nw,x:'บันทึกใบแจ้งซ่อม'+(ME?' [By '+(meUser()||{}).name+']':'')}],rcause:'',fix:''};
   const go=$('#frmGo');go.disabled=true;go.textContent='กำลังบันทึก…';
   addJob(j).then(id=>{lastDone=id;route();window.scrollTo(0,0);updateBell();}).catch(e=>{go.disabled=false;go.textContent='บันทึกใบแจ้งซ่อม';toast(FB.msg(e));});};
  sync();}
@@ -393,8 +401,66 @@ function bindQr(){$('#qZ').onchange=e=>{qrZ=e.target.value;route();};
  $('#qQ').onchange=e=>{qrQ=e.target.value.trim();route();};$('#qPrint').onclick=()=>window.print();
  loadQR().then(()=>document.querySelectorAll('.qrc[data-q]').forEach(el=>{const c=qrcode(0,'M');c.addData(scanURL(el.dataset.q));c.make();el.innerHTML=c.createSvgTag({cellSize:3,margin:2,scalable:true});})).catch(()=>toast('โหลดตัวสร้าง QR ไม่สำเร็จ'));}
 
+/* ================= รายงานประจำเดือน (same tables as the team's monthly report) ================= */
+let RM='';
+const ymOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1);
+const mName=k=>{const [y,m]=k.split('-').map(Number);return TH_M[m-1]+' '+(y+543);};
+const prevYM=k=>{const [y,m]=k.split('-').map(Number);return ymOf(new Date(y,m-2,1));};
+const endOf=k=>{const [y,m]=k.split('-').map(Number);return ymOf(new Date(y,m,1))+'-01T00:00';};
+const pctT=(a,b)=>b?Math.round(a/b*1000)/10+'%':'–';
+const chg=(a,b)=>b?`${a>b?'+':a<b?'−':''}${Math.abs(Math.round((a-b)/b*1000)/10)}%`:'–';
+function monthStats(k){const L=DB.jobs.filter(j=>j.repAt.startsWith(k)),end=endOf(k);
+ const done=j=>!isOpen(j)&&closedAt(j)<end;
+ const row=js=>({n:js.length,t:[...CATK,''].map(c=>js.filter(j=>catOf(j)===c).length),f:js.filter(done).length});
+ return {L,Z:Object.keys(ZONES).map(z=>({z,...row(L.filter(j=>j.z===z))})),all:row(L)};}
+function cohort(Y){const ms=[...Array(12).keys()].map(i=>Y+'-'+pad(i+1));
+ return ms.map(k=>{const L=DB.jobs.filter(j=>j.repAt.startsWith(k));return {k,n:L.length,fin:ms.map(f=>L.filter(j=>!isOpen(j)&&closedAt(j).startsWith(f)).length),open:L.filter(isOpen).length};});}
+function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
+ const opts=[...Array(13).keys()].map(i=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);return ymOf(d);});
+ const S=monthStats(RM),P=monthStats(prevYM(RM)),Y=+RM.slice(0,4),C=cohort(Y),selM=+RM.slice(5)-1;
+ const dim=new Date(Y,selM+1,0).getDate(),days=RM===nowK?new Date().getDate():dim;
+ const head=`<tr><th>แผนก</th><th class="num">งานเข้า</th>${CATK.map(c=>`<th class="num">${CSHORT[c]}</th>`).join('')}<th class="num">รอระบุ</th><th class="num">เสร็จ</th><th class="num">ค้าง</th><th class="num">สัดส่วน</th></tr>`;
+ const tr=(name,x,cls='')=>`<tr class="${cls}"><td>${name}</td><td class="num">${x.n}</td>${x.t.map(v=>`<td class="num">${v}</td>`).join('')}<td class="num">${x.f}</td><td class="num">${x.n-x.f}</td><td class="num">${pctT(x.n,S.all.n)}</td></tr>`;
+ const cmpRows=[...CATK.map((c,i)=>[CSHORT[c],P.all.t[i],S.all.t[i]]),['รอระบุ',P.all.t[CATK.length],S.all.t[CATK.length]]];
+ const cmpZ=S.Z.map((x,i)=>[ZDEPT[x.z],P.Z[i].n,x.n]);
+ const cmpT=(rows,label)=>`<table class="rtab"><thead><tr><th>${label}</th><th class="num">${mName(prevYM(RM))}</th><th class="num">${mName(RM)}</th><th class="num">เปลี่ยนแปลง</th><th class="num">%</th></tr></thead><tbody>${rows.map(([n,a,b])=>`<tr><td>${esc(n)}</td><td class="num">${a}</td><td class="num">${b}</td><td class="num">${b-a>0?'+':''}${b-a}</td><td class="num">${chg(b,a)}</td></tr>`).join('')}
+  <tr class="tot"><td>รวม</td><td class="num">${P.all.n}</td><td class="num">${S.all.n}</td><td class="num">${S.all.n-P.all.n>0?'+':''}${S.all.n-P.all.n}</td><td class="num">${chg(S.all.n,P.all.n)}</td></tr></tbody></table>`;
+ const pairMax=Math.max(1,...cmpZ.flatMap(x=>[x[1],x[2]]));
+ const pairs=`<div class="legend"><span><b style="background:var(--chart-2)"></b>${mName(prevYM(RM))}</span><span><b style="background:var(--chart-1)"></b>${mName(RM)}</span></div>`+cmpZ.map(([n,a,b])=>`<div class="pair"><span>${esc(n)}</span><div><i style="width:${a/pairMax*100}%;background:var(--chart-2)"></i><em>${a}</em></div><div><i style="width:${b/pairMax*100}%;background:var(--chart-1)"></i><em>${b}</em></div></div>`).join('');
+ const coh=`<table class="rtab coh"><thead><tr><th>เดือนที่แจ้ง</th><th class="num">งานเข้า</th>${TH_M.map((m,i)=>`<th class="num ${i===selM?'sel':''}">${m}</th>`).join('')}<th class="num">ค้าง</th></tr></thead><tbody>
+  ${C.map((r,ri)=>`<tr class="${ri===selM?'sel':''}"><td>${TH_M[ri]}</td><td class="num">${r.n||''}</td>${r.fin.map((v,ci)=>`<td class="num ${ci<ri?'na':v?'hit':''} ${ci===selM?'sel':''}">${ci<ri?'':v||''}</td>`).join('')}<td class="num ${r.open?'opn':''}">${r.n?r.open:''}</td></tr>`).join('')}
+  <tr class="tot"><td>รวม</td><td class="num">${C.reduce((a,r)=>a+r.n,0)}</td>${TH_M.map((m,ci)=>`<td class="num ${ci===selM?'sel':''}">${C.reduce((a,r)=>a+r.fin[ci],0)||''}</td>`).join('')}<td class="num opn">${C.reduce((a,r)=>a+r.open,0)}</td></tr></tbody></table>`;
+ const ins=C.map(r=>r.n).slice(0,Y===new Date().getFullYear()?new Date().getMonth()+1:12),outs=ins.map((_,i)=>DB.jobs.filter(j=>!isOpen(j)&&closedAt(j).startsWith(Y+'-'+pad(i+1))).length);
+ return `<div class="rhead"><div><h1>รายงานประจำเดือน</h1><p class="sub">Machine Repair and Maintenance Team ข้อมูลจากใบแจ้งซ่อมในระบบ</p></div>
+  <div class="row"><select id="rM" aria-label="เดือนของรายงาน">${opts.map(k=>`<option value="${k}" ${k===RM?'selected':''}>${mName(k)}</option>`).join('')}</select><button class="btn pri" id="rX">${ico('sheet')}ส่งออก Excel</button></div></div>
+ <div class="card"><div class="chd"><div><h3>1. งานแจ้งซ่อม ${mName(RM)} แยกแผนก</h3><p class="m">งานเข้า ${S.all.n} งาน เสร็จภายในเดือน ${S.all.f} งาน (${pctT(S.all.f,S.all.n)}) เฉลี่ย ${(S.all.n/days).toFixed(1)} งานต่อวัน</p></div></div>
+  <div class="tw"><table class="rtab"><thead>${head}</thead><tbody>${S.Z.map(x=>tr(esc(ZDEPT[x.z]),x)).join('')}${tr('รวม',S.all,'tot')}
+  <tr class="pct"><td>สัดส่วน</td><td></td>${S.all.t.map(v=>`<td class="num">${pctT(v,S.all.n)}</td>`).join('')}<td class="num">${pctT(S.all.f,S.all.n)}</td><td class="num">${pctT(S.all.n-S.all.f,S.all.n)}</td><td></td></tr></tbody></table></div></div>
+ <div class="cols2 mt"><div class="card"><div class="chd"><div><h3>2. เทียบกับเดือนก่อน แยกประเภทงาน</h3></div></div><div class="tw">${cmpT(cmpRows,'ประเภทงาน')}</div></div>
+  <div class="card"><div class="chd"><div><h3>3. เทียบกับเดือนก่อน แยกแผนก</h3></div></div><div class="tw">${cmpT(cmpZ,'แผนก')}</div><div class="pairs mt">${pairs}</div></div></div>
+ <div class="card mt"><div class="chd"><div><h3>4. งานเข้าและงานที่เสร็จ ปี ${Y+543}</h3><p class="m">แถวคือเดือนที่แจ้ง คอลัมน์คือเดือนที่ทำเสร็จ ช่องค้างคืองานที่ยังไม่ปิด ณ วันนี้</p></div></div><div class="tw">${coh}</div></div>
+ <div class="card mt"><div class="chd"><div><h3>5. งานเข้าและปิดงาน รายเดือน ปี ${Y+543}</h3></div></div>${ins.some(Boolean)||outs.some(Boolean)?monthChart(ins,outs,1100,250):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
+ <p class="m mt">แผน TPM Maintenance (Plan / Complete / Pending) ยังไม่มีในระบบนี้ ต้องเพิ่มระบบแผน PM ก่อนจึงจะรายงานส่วนนั้นได้</p>`;}
+function bindReport(){$('#rM').onchange=e=>{RM=e.target.value;route();};
+ $('#rX').onclick=()=>{if(typeof XLSX==='undefined')return toast('โหลดตัวสร้าง Excel ไม่สำเร็จ ลองรีเฟรชหน้า');
+  const wb=XLSX.utils.book_new();
+  const T=document.querySelectorAll('#main table.rtab');
+  [['แยกแผนก',T[0]],['เทียบเดือนก่อน-ประเภท',T[1]],['เทียบเดือนก่อน-แผนก',T[2]],['งานเข้าและงานที่เสร็จ',T[3]]].forEach(([n,t])=>{if(t)XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([...t.querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>{const v=td.textContent.trim().replace('−','-');return /^[+-]?\d+(\.\d+)?$/.test(v)?+v:v;}))),n);});
+  XLSX.writeFile(wb,`Machine-Repair-Report-${RM}.xlsx`);};}
+
 /* ================= หน้า: ภาพรวม ================= */
 let HF={p:'month',z:'',c:''};
+/* the period before the chosen one, for "compared with last month" */
+function prevRange(){const d=new Date(),y=d.getFullYear(),m=d.getMonth();return HF.p==='month'?[new Date(y,m-1,1),new Date(y,m,1)]:HF.p==='m3'?[new Date(y,m-5,1),new Date(y,m-2,1)]:HF.p==='year'?[new Date(y-1,0,1),new Date(y,0,1)]:null;}
+function periodStart(){const d=new Date(),y=d.getFullYear(),m=d.getMonth();return HF.p==='month'?new Date(y,m,1):HF.p==='m3'?new Date(y,m-2,1):HF.p==='year'?new Date(y,0,1):null;}
+const inPrev=t=>{const R=prevRange();if(!R||!t)return false;const x=new Date(t);return x>=R[0]&&x<R[1];};
+const PREVL={month:'เดือนก่อน',m3:'3 เดือนก่อนหน้า',year:'ปีก่อน'};
+const delta=(now_,prev)=>{const L=PREVL[HF.p];if(!L)return '';if(!prev)return now_?`${L} 0 งาน`:`${L} 0 งาน`;const d=Math.round((now_-prev)/prev*100);return d===0?`เท่ากับ${L}`:`${d>0?'+':'−'}${Math.abs(d)}% จาก${L}`;};
+/* jobs in the period by department, split by job type, with done / still open */
+function deptBars(L){const rows=Object.keys(ZONES).filter(z=>!HF.z||z===HF.z).map(z=>{const js=L.filter(j=>j.z===z),segs=[...CATK,''].map(c=>({c,n:js.filter(j=>catOf(j)===c).length}));return {z,js,segs,done:js.filter(j=>!isOpen(j)).length};}),M=Math.max(1,...rows.map(r=>r.js.length));
+ if(!rows.some(r=>r.js.length))return '<p class="empty">ยังไม่มีงานเข้าในช่วงนี้</p>';
+ return `<div class="legend">${[...CATK,''].map(c=>`<span><b style="background:${CC[c]}"></b>${CSHORT[c]}</span>`).join('')}</div>`+rows.map(r=>`<div class="hbar drow" data-golist='${JSON.stringify({z:r.z,st:''})}' data-tip="${esc(ZDEPT[r.z]+'\n'+r.segs.filter(x=>x.n).map(x=>CSHORT[x.c]+' '+x.n).join('\n'))}">
+  <span class="cl">${esc(ZDEPT[r.z])}<small>เสร็จ ${r.done} ค้าง ${r.js.length-r.done}</small></span><div class="bar">${r.segs.filter(x=>x.n).map(x=>`<i style="width:${x.n/M*100}%;background:${CC[x.c]}"></i>`).join('')}</div><b>${r.js.length}</b></div>`).join('');}
 function inPeriod(t){if(!t)return false;const d=new Date(),y=d.getFullYear(),m=d.getMonth();if(HF.p==='all')return true;if(HF.p==='year')return t.startsWith(String(y));if(HF.p==='month')return t.startsWith(y+'-'+pad(m+1));return new Date(t)>=new Date(y,m-2,1);}
 const pLabel=()=>({month:'เดือนนี้',m3:'3 เดือนล่าสุด',year:'ปีนี้',all:'ทั้งหมด'})[HF.p];
 const segP=()=>`<span class="seg">${[['month','เดือนนี้'],['m3','3 เดือน'],['year','ปีนี้'],['all','ทั้งหมด']].map(([k,t])=>`<button type="button" data-p="${k}" class="${HF.p===k?'on':''}">${t}</button>`).join('')}</span>`;
@@ -408,12 +474,13 @@ function monthChart(ins,outs,W=640,H=230){const l=30,r=6,t=12,b=26,n=ins.length,
   <text x="${cx}" y="${H-8}" text-anchor="middle">${TH_M[i]}</text></g>`;}
  return `<div class="legend"><span><b style="background:var(--chart-2)"></b>งานเข้า</span><span><b style="background:var(--chart-1)"></b>ปิดงาน</span></div><svg class="mchart" viewBox="0 0 ${W} ${H}">${g}</svg>`;}
 function vHome(){
- const nw=now(),base=DB.jobs.filter(j=>(!HF.z||j.z===HF.z)&&(!HF.c||j.cat===HF.c));
+ const nw=now(),base=DB.jobs.filter(j=>(!HF.z||j.z===HF.z)&&(!HF.c||catOf(j)===HF.c));
  const open=base.filter(isOpen),inP=base.filter(j=>inPeriod(j.repAt)),clP=base.filter(j=>!isOpen(j)&&inPeriod(closedAt(j)));
- const bdOpen=open.filter(j=>j.cat==='01 Breakdown'),wait=open.filter(j=>curStep(j)==='M1'),waitOver=wait.filter(canAssign),parts=open.filter(j=>['M3','M4'].includes(curStep(j)));
+ const bdOpen=open.filter(isDown),wait=open.filter(j=>curStep(j)==='M1'),waitOver=wait.filter(canAssign),parts=open.filter(j=>['M3','M4'].includes(curStep(j)));
  const arrP=base.filter(j=>arrived(j)&&inPeriod(j.arrive.t)),resp=arrP.length?arrP.reduce((x,j)=>x+hrs(j.repAt,j.arrive.t),0)/arrP.length:null;
  const fixC=clP.filter(j=>arrived(j)&&!j.cancelled&&j.done.M5),fixH=fixC.length?fixC.reduce((x,j)=>x+hrs(j.arrive.t,j.done.M5.t),0)/fixC.length:null;
- const bdCl=clP.filter(j=>j.cat==='01 Breakdown'&&!j.cancelled&&j.done.M5),mttr=bdCl.length?bdCl.reduce((a,j)=>a+hrs(j.downAt||j.repAt,j.done.M5.t),0)/bdCl.length:null;
+ const PS=periodStart(),carry=PS?open.filter(j=>new Date(j.repAt)<PS).length:null;
+ const bdCl=clP.filter(j=>isDown(j)&&!j.cancelled&&j.done.M5),mttr=bdCl.length?bdCl.reduce((a,j)=>a+hrs(j.downAt||j.repAt,j.done.M5.t),0)/bdCl.length:null;
  const T=(v,l,s,c,go,al,ic)=>`<button class="kt ${al&&v>0?'al':''} ${v===0||v==='–'?'zero':''}" style="--c:${c}" ${go?`data-golist='${JSON.stringify(go)}'`:''}><span class="kic">${ico(ic)}</span><span class="kb"><span class="kl">${l}</span><span class="kv">${v}</span><span class="ks">${s}</span></span></button>`;
  // live queue: jobs nobody has taken first (most urgent, oldest), then the rest by age
  const Q=open.slice().sort((a,b)=>(curStep(a)==='M1'?0:1)-(curStep(b)==='M1'?0:1)||(a.iurg==='S'?0:1)-(b.iurg==='S'?0:1)||a.repAt.localeCompare(b.repAt)),QN=8;
@@ -422,8 +489,6 @@ function vHome(){
    <span class="qs">${stChip(j)}<small>${j.techs.length?esc(j.techs.join(', ')):'ยังไม่มีช่างรับ'}</small></span>
    <span class="qt">${tmr(on?j.arrive.t:j.repAt)}<small>${on?'กำลังซ่อม':'รอช่าง'}</small></span></button>`;};
  const TE=TECHS(),tRows=TE.map(t=>{const o=open.filter(j=>j.techs.includes(t)).length,c=clP.filter(j=>j.techs.includes(t)).length;return {l:t,v:o,c:PAL[6],tip:`${t}\nงานที่ยังเปิด ${o} งาน\nปิดงาน (${pLabel()}) ${c} งาน`,go:{q:t}};}).sort((a,b)=>b.v-a.v).slice(0,3);
- const Y=new Date().getFullYear(),mN=new Date().getMonth()+1,mc=[...Array(mN).keys()];
- const ins=mc.map(m=>base.filter(j=>j.repAt.startsWith(Y+'-'+pad(m+1))).length),outs=mc.map(m=>base.filter(j=>!isOpen(j)&&closedAt(j).startsWith(Y+'-'+pad(m+1))).length);
  const P=pool().slice().sort((a,b)=>b.repAt.localeCompare(a.repAt));
  const feed=j=>{const a=AMAP[j.m]||{};return `<div class="fc ${freshIds.has(j.id)?'flash':''}"><span class="adot"></span><div class="popb"><small>รอช่าง ${tmr(j.repAt)}</small><b>${esc(j.id)} ${esc(j.m)}</b><span>${esc(a.name||'')}</span>${j.reqNeed?`<span class="popn">${esc(j.reqNeed)}</span>`:''}
   <div class="popa"><button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</div></div></div>`;};
@@ -433,17 +498,18 @@ function vHome(){
  <div class="hfil" role="group" aria-label="ตัวกรอง">${segP()}<select id="hZ" aria-label="พื้นที่"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),HF.z)}</select><select id="hC" aria-label="หมวดงาน"><option value="">ทุกหมวดงาน</option>${opt(CATK.map(c=>[c,c]),HF.c)}</select></div></div>
  ${storageOK?'':'<div class="note bad">เชื่อมต่อฐานข้อมูลไม่ได้ – ตรวจสอบอินเทอร์เน็ต แล้วรีเฟรชหน้านี้</div>'}
  <div class="kgrid mt"><div class="kgrp"><h4>ตอนนี้</h4><div class="krow">
-   ${T(open.length,'งานที่ยังเปิด','ทุกขั้นตอน','var(--chart-1)',{st:'open'},0,'clip')}${T(wait.length,'รอช่างรับงาน',waitOver.length?`เกินเวลา ${waitOver.length} งาน`:'ไม่มีงานเกินเวลา','var(--dot-warn)',{st:'M1'},waitOver.length,'clock')}
+   ${T(open.length,'งานที่ยังเปิด','ค้างสะสมทุกขั้นตอน','var(--chart-1)',{st:'open'},0,'clip')}${T(wait.length,'รอช่างรับงาน',waitOver.length?`เกินเวลา ${waitOver.length} งาน`:'ไม่มีงานเกินเวลา','var(--dot-warn)',{st:'M1'},waitOver.length,'clock')}
    ${T(bdOpen.length,'Breakdown ยังไม่ปิด','เครื่องหยุด ผลิตไม่ได้','var(--dot-bad)',{st:'bd'},1,'siren')}${T(parts.length,'รออนุมัติ / อะไหล่','ขั้น M3–M4','var(--dot-idle)',{st:'parts'},0,'package')}</div></div>
   <div class="kgrp"><h4>${pLabel()}</h4><div class="krow">
-   ${T(inP.length,'งานเข้า',`Breakdown ${inP.filter(j=>j.cat==='01 Breakdown').length} งาน`,'var(--chart-1)',{st:''},0,'inbox')}${T(clP.length,'ปิดงาน',inP.length?`เทียบงานเข้า ${Math.round(clP.length/inP.length*100)}%`:'ยังไม่มีงานเข้า','var(--dot-ok)',{st:'closed'},0,'done')}
+   ${T(inP.length,'งานเข้า',delta(inP.length,base.filter(j=>inPrev(j.repAt)).length)||`Breakdown ${inP.filter(isDown).length} งาน`,'var(--chart-1)',{st:''},0,'inbox')}${T(clP.length,'ปิดงาน',inP.length?`เสร็จ ${Math.round(inP.filter(j=>!isOpen(j)).length/inP.length*100)}% ของงานเข้า`:'ยังไม่มีงานเข้า','var(--dot-ok)',{st:'closed'},0,'done')}
+   ${T(carry==null?'–':carry,'ค้างยกมา',carry==null?'ทุกช่วงเวลา':`แจ้งก่อน${pLabel()}`,'var(--dot-warn)',{st:'open'},0,'track')}
    ${T(resp==null?'–':age(resp),'เวลารอช่างเฉลี่ย',arrP.length?`จาก ${arrP.length} งาน`:'ยังไม่มีงานที่เริ่มซ่อม','var(--chart-1)',null,0,'clock')}${T(fixH==null?'–':age(fixH),'เวลาซ่อมเฉลี่ย',mttr==null?(fixC.length?`จาก ${fixC.length} งาน`:'ยังไม่มีงานที่ปิด'):`MTTR Breakdown ${mttr.toFixed(1)} ชม.`,'var(--chart-1)',null,0,'wrench')}</div></div></div>
  <div class="cols2 mt dgrid">
   <div class="card qcard"><div class="chd"><div><h3>งานที่ยังเปิด (${open.length})</h3><p class="m">งานที่ยังไม่มีช่างรับขึ้นก่อน เวลานับสดทุก 20 วินาที</p></div>${open.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div>
    ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${open.length>QN?`<p class="m qmore">และอีก ${open.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>ไม่มีงานค้าง</b><span>เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่</span></div>`}</div>
   <div class="card fcard ${P.length?'on':''}" aria-live="polite"><div class="chd"><div><h3>${P.length?'<span class="adot"></span>':''}แจ้งซ่อมใหม่ (${P.length})</h3><p class="m">งานที่ยังไม่มีช่างรับ ใหม่สุดขึ้นก่อน</p></div></div>
    ${P.length?`<div class="feed">${P.map(feed).join('')}</div>`:`<div class="qempty sm">${ico('done')}<b>ไม่มีงานรอช่างรับ</b></div>`}</div>
-  <div class="card"><div class="chd"><div><h3>งานเข้าและปิดงาน รายเดือน ปี ${Y+543}</h3><p class="m">ปิดงานทันงานที่เข้ามาหรือไม่</p></div></div>${ins.some(Boolean)||outs.some(Boolean)?monthChart(ins,outs,380,240):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
+  <div class="card"><div class="chd"><div><h3>งานเข้า แยกแผนก</h3><p class="m">${pLabel()} แยกตามประเภทงาน</p></div></div>${deptBars(inP)}</div>
   <div class="card duo"><div><div class="chd"><div><h3>ภาระงานช่าง</h3><p class="m">3 อันดับ งานที่ยังเปิดของแต่ละคน</p></div></div>${TE.length?hbars(tRows,0,'ช่างทุกคนว่าง'):'<p class="empty">ยังไม่มีช่างในระบบ</p>'}</div>
    <div><div class="chd"><div><h3>เครื่องที่แจ้งซ่อมบ่อย</h3><p class="m">3 อันดับ ${pLabel()}</p></div></div>${hbars(top,0,'ยังไม่มีการแจ้งซ่อมในช่วงนี้')}</div></div>
  </div></div>`;}
@@ -454,8 +520,8 @@ function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onc
 /* ================= หน้า: รายการงาน ================= */
 let LF={q:'',st:'open',z:'',c:''},page=0;const PAGE=50;
 function filtered(){const q=LF.q.trim().toLowerCase();return DB.jobs.filter(j=>{const k=curStep(j);
- if(LF.st==='open'&&!k)return false;if(LF.st==='closed'&&k)return false;if(LF.st==='bd'&&!(k&&j.cat==='01 Breakdown'))return false;if(LF.st==='parts'&&!['M3','M4'].includes(k))return false;
- if(/^M\d$/.test(LF.st)&&k!==LF.st)return false;if(LF.z&&j.z!==LF.z)return false;if(LF.c&&j.cat!==LF.c)return false;
+ if(LF.st==='open'&&!k)return false;if(LF.st==='closed'&&k)return false;if(LF.st==='bd'&&!(k&&isDown(j)))return false;if(LF.st==='parts'&&!['M3','M4'].includes(k))return false;
+ if(/^M\d$/.test(LF.st)&&k!==LF.st)return false;if(LF.z&&j.z!==LF.z)return false;if(LF.c&&catOf(j)!==LF.c)return false;
  if(q){const a=AMAP[j.m]||{};if(![j.id,j.m,a.name,j.need,j.reqNeed,j.reqName,...j.techs].join(' ').toLowerCase().includes(q))return false;}return true;}).sort((a,b)=>b.repAt.localeCompare(a.repAt));}
 function vList(){const L=filtered(),P=L.slice(page*PAGE,page*PAGE+PAGE),pages=Math.max(1,Math.ceil(L.length/PAGE));
  return `<h1>รายการงาน</h1><p class="sub">พบ ${L.length} งาน คลิกแถวเพื่อเปิดรายละเอียดและอัปเดตขั้นตอน</p>
@@ -493,18 +559,18 @@ $('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeJob()
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeJob();});
 const tpmText=tp=>tp.rel==='no'?'ไม่เกี่ยวข้องกับ TPM':tp.rel==='unsure'?'ไม่แน่ใจ – รอหัวหน้าทบทวน':tp.rel==='item'?`เกี่ยวข้อง – มีจุดตรวจอยู่แล้ว: ${tp.part} – ${tp.chk} (${whoT(tp.who)} ทุก ${tp.cur} วัน) ควรทบทวนรอบตรวจ`:`เกี่ยวข้อง – เสนอเพิ่มจุดตรวจใหม่: ${tp.part} ทุก ${tp.freq} วัน (${whoT(tp.who)})`;
 function renderJob(){const j=DB.jobs.find(x=>x.id===curJob);if(!j){closeJob();return;}const a=AMAP[j.m]||{},k=curStep(j),r=jRoute(j),keepY=$('#modal').scrollTop;
- const steps=MROUTES.buy.map((s,i)=>{const inR=r.includes(s),d=j.done[s];const passed=!inR&&j.done.M5;return `<li class="${d?'d':s===k?'c':''} ${inR?'':'off'} ${passed?'skipd':''}" style="${inR?'':'opacity:.55'}"><span>${i+1}</span><em>${MSTEPS[s][0]}${d?`<small class="sdt">${thDT(d.t)}</small>`:inR?'':'<small class="sdt" style="color:var(--muted)">ไม่ต้องทำ</small>'}</em></li>`;}).join('');
+ const steps=MROUTES.buy.map((s,i)=>{const inR=r.includes(s),d=j.done[s];const passed=!inR&&j.done.M5;return `<li class="${d?'d':s===k?'c':''} ${inR?'':'off'} ${passed?'skipd':''}" style="${inR?'':'opacity:.55'}"><span>${i+1}</span><em>${MSTEPS[s][0]}${d?`<small class="sdt">${enDT(d.t)}</small>`:inR?'':'<small class="sdt" style="color:var(--muted)">ไม่ต้องทำ</small>'}</em></li>`;}).join('');
  $('#mbox').innerHTML=`<button class="x" data-x aria-label="ปิด">×</button>
  <h2 class="mono">${esc(j.id)}</h2>
  <div class="row">${stChip(j)} ${urgChip(j)} ${j.cat?catChip(j):''} <span class="m">${esc(j.m)} ${esc(a.name||'')} · ${esc(ZONES[j.z]||'')}</span></div>
- <div class="info mt"><div><small>ผู้แจ้ง / แผนก</small>${esc(j.reqName)}${j.dept?` (${esc(deptName(j.dept))})`:''}</div><div><small>วันเวลาที่แจ้ง</small>${thDT(j.repAt)}</div><div><small>หมวดงาน</small>${esc(j.cat||'รอช่างระบุตอนตรวจสอบ')}</div><div><small>รุ่นเครื่อง</small>${esc(a.model||'–')}</div>
+ <div class="info mt"><div><small>ผู้แจ้ง / แผนก</small>${esc(j.reqName)}${j.dept?` (${esc(deptName(j.dept))})`:''}</div><div><small>วันเวลาที่แจ้ง</small>${enDT(j.repAt)}</div><div><small>หมวดงาน</small>${j.cat?esc(CSHORT[catOf(j)])+(isDown(j)?' (Breakdown)':''):'รอช่างระบุตอนตรวจสอบ'}</div><div><small>รุ่นเครื่อง</small>${esc(a.model||'–')}</div>
   <div><small>ทีมช่าง</small>${j.techs.length?esc(j.techs[0])+' (หลัก)'+(j.techs.length>1?', '+esc(j.techs.slice(1).join(', ')):''):'ยังไม่มีช่างรับ'}</div><div><small>ใบตรวจ TPM</small>${esc(a.tpm||'ยังไม่มี')}</div>
-  <div class="wide"><small>สภาพและอาการ</small>${j.reqNeed?`<div>ผู้แจ้ง: ${esc(j.reqNeed)}</div>`:''}${j.need&&j.need!==j.reqNeed?`<div>ช่าง: ${esc(j.need)}</div>`:''}${j.syms&&j.syms.length?`<div class="m">${j.syms.map(s=>esc(SYM[s]||s)).join(' · ')}</div>`:''}</div></div>
+  <div class="span2"><small>สภาพและอาการ</small>${j.reqNeed?`<div>${esc(j.reqNeed)}</div>`:''}${j.need&&j.need!==j.reqNeed?`<div>ช่าง: ${esc(j.need)}</div>`:''}${j.syms&&j.syms.length?`<div class="m">${j.syms.map(s=>esc(SYM[s]||s)).join(' · ')}</div>`:''}</div></div>
  ${timeSec(j)}
  <div class="sec" style="border-color:var(--accent-line)"><h4>ขั้นตอนงาน</h4><ol class="steps">${steps}</ol></div>
  ${k&&k!=='M1'?teamSec(j):''}
  ${k?actionSec(j,k):closedSec(j)}
- <div class="sec"><h4>ประวัติ</h4><ol class="log">${j.log.slice().sort((x,y)=>x.t.localeCompare(y.t)).map(l=>`<li>${thDT(l.t)} – ${esc(l.x)}</li>`).join('')}</ol></div>
+ <div class="sec"><h4>ประวัติ</h4><ol class="log">${j.log.slice().sort((x,y)=>x.t.localeCompare(y.t)).map(l=>`<li>(${enD(l.t)} – ${l.t.slice(11,16)}) ${esc(l.x.replace(/\[\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E42\u0E14\u0E22 /g,'[By '))}</li>`).join('')}</ol></div>
  ${has('admin')?adminSec(j):''}`;
  $('#mbox').querySelector('[data-x]').onclick=closeJob;
  bindJob(j,k);$('#modal').scrollTop=keepY;}
@@ -528,7 +594,7 @@ function adminSec(j){return `<details class="sec adm"><summary>${ico('edit')}แ
   <label class="full">สภาพและอาการที่ผู้แจ้งเขียน<textarea name="reqNeed" rows="2">${esc(j.reqNeed||'')}</textarea></label>
  </form><div class="ferr" id="admErr" role="alert"></div>
  <div class="actions"><button type="button" class="btn bad" data-adel>ลบงานนี้</button><button type="button" class="btn pri" data-asave>บันทึกการแก้ไข</button></div></details>`;}
-function bindAdmin(j){const f=$('#admF');if(!f)return;const by=' [บันทึกโดย '+meUser().name+']';
+function bindAdmin(j){const f=$('#admF');if(!f)return;const by=' [By '+meUser().name+']';
  f.onsubmit=e=>e.preventDefault();
  $('#mbox').querySelector('[data-asave]').onclick=()=>{const v=k=>f.elements[k].value.trim(),a=AMAP[v('m')],err=t=>$('#admErr').textContent=t;
   if(!v('reqName'))return err('กรอกชื่อผู้แจ้ง');if(!v('repAt'))return err('ระบุวันเวลาที่แจ้ง');if(!a)return err('ไม่พบรหัสเครื่องนี้ในทะเบียน');if(!v('reqNeed'))return err('กรอกสภาพและอาการ');
@@ -555,7 +621,8 @@ function actionSec(j,k){const u=meUser();
  const by=`<label><span>ผู้ดำเนินการ <b class="req">*</b></span><select name="by">${opt(TECHS().map(t=>[t,t]),j.techs.includes(tName(u))?tName(u):j.techs[0])}</select></label>`;
  const tm=`<label><span>วันเวลาที่เสร็จขั้นนี้ <b class="req">*</b></span><input type="datetime-local" name="t" value="${now()}"></label>`;
  let body='',btn='บันทึก';
- const cls=`<label><span>สภาพเครื่อง (ช่างระบุ) <b class="req">*</b></span></label><div class="choice">${CATS.map(([v,t,s])=>`<label><input type="radio" name="cat" value="${v}" ${j.cat===v?'checked':''}><span>${esc(t)}<small>${esc(v)}</small></span></label>`).join('')}</div>
+ const cls=`<label><span>สภาพเครื่อง (ช่างระบุ) <b class="req">*</b></span></label><div class="choice">${CATS.map(([v,t,s])=>`<label><input type="radio" name="cat" value="${v}" ${catOf(j)===v?'checked':''}><span>${esc(v)}<small>${esc(t)}: ${esc(s)}</small></span></label>`).join('')}</div>
+  <label class="downchk"><input type="checkbox" name="down" value="1" ${isDown(j)?'checked':''}> เครื่องหยุด / ผลิตไม่ได้ (Breakdown นับ Downtime)</label>
   <label class="mt">อาการที่พบ (เลือกได้หลายข้อ)</label><div class="checks">${SYMS.map(([s,t])=>`<label><input type="checkbox" name="syms" value="${s}" ${(j.syms||[]).includes(s)?'checked':''}> ${esc(t)}</label>`).join('')}</div>
   <label class="mt"><span>รายละเอียดอาการ (แก้ไขเพิ่มเติมได้) <b class="req">*</b></span><textarea name="need">${esc(j.need)}</textarea></label>`;
  if(k==='M2'){body=`${cls}<label class="mt"><span>ผลการตรวจสอบ <b class="req">*</b></span></label><div class="choice"><label><input type="radio" name="route" value="fix" ${j.route!=='buy'?'checked':''}><span>แก้ไขได้ทันที<small>ไม่ต้องซื้ออะไหล่ ไปขั้นซ่อมและปิดงาน</small></span></label><label><input type="radio" name="route" value="buy" ${j.route==='buy'?'checked':''}><span>ต้องซื้ออะไหล่ / มีค่าใช้จ่าย<small>ไปขั้นใบเสนอราคาและอนุมัติ</small></span></label></div>
@@ -601,9 +668,9 @@ function wireTpm(j,form){const box=form&&form.querySelector('.tpmbox');if(!box)r
  ['rcause','fix'].forEach(n=>form[n]&&form[n].addEventListener('input',upd));upd();}
 
 function bindJob(j,k){const mb=$('#mbox');bindAdmin(j);
- const f=mb.querySelector('#act');if(f){f.onsubmit=e=>e.preventDefault();wireTechs(f);f.querySelector('[data-act]').onclick=()=>doAct(j,k,f);wireTpm(j,f);}
+ const f=mb.querySelector('#act');if(f){f.onsubmit=e=>e.preventDefault();wireTechs(f);const dn=f.querySelector('[name=down]');if(dn){const upd=()=>{const c=f.querySelector('[name=cat]:checked');dn.closest('label').hidden=!(c&&c.value==='M/C Repair');};f.addEventListener('change',upd);upd();}f.querySelector('[data-act]').onclick=()=>doAct(j,k,f);wireTpm(j,f);}
  const rv=mb.querySelector('#tpmRev');if(rv){rv.onsubmit=e=>e.preventDefault();wireTpm(j,rv);rv.querySelector('[data-rev]').onclick=()=>{const rt=readTpm(new FormData(rv),j);if(rt.err){$('#revErr').textContent=rt.err;return;}
-  j.tpmChk={...rt.tp,reviewBy:meUser().name};j.log.push({t:now(),x:'ทบทวน TPM: '+tpmText(rt.tp)+' [บันทึกโดย '+meUser().name+']'});save();renderJob();refreshView();};}
+  j.tpmChk={...rt.tp,reviewBy:meUser().name};j.log.push({t:now(),x:'ทบทวน TPM: '+tpmText(rt.tp)+' [By '+meUser().name+']'});save();renderJob();refreshView();};}
  if(mb.querySelector('[data-join]'))mb.querySelector('[data-join]').onclick=()=>teamEdit(j,'','join');
  if(mb.querySelector('[data-quit]'))mb.querySelector('[data-quit]').onclick=()=>teamEdit(j,'','quit');
  if(mb.querySelector('[data-addm]'))mb.querySelector('[data-addm]').onclick=()=>{const v=$('#addM').value;if(!v)return toast('เลือกช่างที่จะเพิ่มก่อน');teamEdit(j,v,'add');};}
@@ -613,14 +680,14 @@ function doAct(j,k,f){const u=meUser();if(!u)return;const fd=new FormData(f),t=f
  if(k==='M1'){if(!canAssign(j)){err.textContent='ยังไม่ถึงเวลามอบหมาย ให้ช่างสมัครใจรับก่อน';return;}const v=fd.getAll('tech').filter(Boolean);if(!v.length){err.textContent='เลือกช่างอย่างน้อย 1 คน';return;}if(new Set(v).size!==v.length){err.textContent='เลือกช่างคนเดียวกันซ้ำ';return;}
   j.techs=v;j.done.M1={t,by:v[0]};j.log.push({t,x:'ไม่มีช่างรับงานตามเวลา หัวหน้างานมอบหมาย '+v.join(', ')});}
  if(k==='M2'){if(!fd.get('cat')){err.textContent='กรุณาเลือกสภาพเครื่อง';return;}if(!(fd.get('need')||'').trim()){err.textContent='กรุณากรอกรายละเอียดอาการ';return;}
-  j.cat=fd.get('cat');j.syms=fd.getAll('syms');j.need=fd.get('need').trim();j.route=fd.get('route')||'fix';j.done.M2={t,by:fd.get('by')};j.log.push({t,x:'ตรวจสอบแล้ว: '+CSHORT[j.cat]+' · '+(j.route==='buy'?'ต้องซื้ออะไหล่':'แก้ไขได้ทันที')+(fd.get('note')?' – '+fd.get('note'):'')});}
+  j.cat=fd.get('cat');j.down=j.cat==='M/C Repair'&&!!fd.get('down');j.syms=fd.getAll('syms');j.need=fd.get('need').trim();j.route=fd.get('route')||'fix';j.done.M2={t,by:fd.get('by')};j.log.push({t,x:'ตรวจสอบแล้ว: '+CSHORT[j.cat]+(j.down?' (Breakdown)':'')+' · '+(j.route==='buy'?'ต้องซื้ออะไหล่':'แก้ไขได้ทันที')+(fd.get('note')?' – '+fd.get('note'):'')});}
  if(k==='M3'){if(fd.get('dec')==='no'){if(!(fd.get('note')||'').trim()){err.textContent='กรุณาระบุเหตุผลที่ไม่อนุมัติ';return;}j.cancelled=true;j.cancelAt=t;j.fix='ไม่ดำเนินการ: '+fd.get('note');j.log.push({t,x:'ผู้แจ้งไม่อนุมัติ ปิดงาน – '+fd.get('note')});}
   else{j.done.M3={t,by:fd.get('by')};j.log.push({t,x:'ผู้แจ้งอนุมัติค่าใช้จ่าย'+(fd.get('note')?' – '+fd.get('note'):'')});}}
  if(k==='M4'){j.done.M4={t,by:fd.get('by')};j.log.push({t,x:'ได้รับอะไหล่'+(fd.get('note')?' – '+fd.get('note'):'')});}
  if(k==='M5'){const rc=(fd.get('rcause')||'').trim(),fx=(fd.get('fix')||'').trim();if(!rc||!fx){err.textContent='กรุณากรอกสาเหตุที่พบและวิธีแก้ไข';return;}
   const rt=readTpm(fd,j);if(rt.err){err.textContent=rt.err;return;}j.tpmChk=rt.tp;j.log.push({t,x:'TPM: '+tpmText(rt.tp)});
   j.rcause=rc;j.fix=fx;j.done.M5={t,by:fd.get('by')};j.log.push({t,x:'ซ่อมเสร็จ ปิดงาน'});}
- j.log.slice(L0).forEach(l=>l.x+=' [บันทึกโดย '+u.name+']');save();renderJob();refreshView();toast('บันทึกแล้ว');}
+ j.log.slice(L0).forEach(l=>l.x+=' [By '+u.name+']');save();renderJob();refreshView();toast('บันทึกแล้ว');}
 function claim(id){const u=meUser();if(!u||!isTech())return;const j=DB.jobs.find(x=>x.id===id);if(!j||curStep(j)!=='M1'||j.techs.length){toast('งานนี้มีช่างรับไปแล้ว');refreshView();return;}
  const t=now(),tn=tName(u);j.techs=[tn];j.done.M1={t,by:tn};j.log.push({t,x:tn+' กดรับงาน เริ่มตรวจสอบ'});save();toast(`รับงาน ${j.id} แล้ว เพิ่มสมาชิกเข้าทีมได้ทีหลัง`);
  const p=$('#npanel');if(p)p.remove();curJob=j.id;renderJob();$('#modal').hidden=false;refreshView();}
@@ -691,7 +758,7 @@ function checkNew(silent){if(!ME)return;const ids=pool().map(j=>j.id);if(knownPo
 
 /* ================= นำเข้า / นำออก ================= */
 const XCOLS=[['เลขที่','id'],['วันเวลาที่แจ้ง',j=>j.repAt.replace('T',' ')],['ผู้แจ้ง','reqName'],['แผนก','dept'],['พื้นที่',j=>ZSHORT[j.z]||''],['รหัสเครื่อง','m'],['ชื่อเครื่อง',j=>(AMAP[j.m]||{}).name||''],
- ['สภาพและอาการ (ผู้แจ้ง)','reqNeed'],['ความเร่งด่วน',j=>(IURG[j.iurg]||[])[1]||''],['หมวดงาน','cat'],['อาการ (ช่าง)','need'],['ทีมช่าง',j=>j.techs.join(', ')],['ขั้นตอนปัจจุบัน',j=>{const k=curStep(j);return j.cancelled?'ปิดงาน (ไม่ดำเนินการ)':k?k+' '+MSTEPS[k][1]:'ปิดงาน';}],
+ ['สภาพและอาการ (ผู้แจ้ง)','reqNeed'],['ความเร่งด่วน',j=>(IURG[j.iurg]||[])[1]||''],['หมวดงาน',j=>catOf(j)+(isDown(j)?' (Breakdown)':'')],['อาการ (ช่าง)','need'],['ทีมช่าง',j=>j.techs.join(', ')],['ขั้นตอนปัจจุบัน',j=>{const k=curStep(j);return j.cancelled?'ปิดงาน (ไม่ดำเนินการ)':k?k+' '+MSTEPS[k][1]:'ปิดงาน';}],
  ['เส้นทาง',j=>j.route==='buy'?'ซื้ออะไหล่':'แก้ไขทันที'],...Object.keys(MSTEPS).map(s=>[s+' เสร็จ',j=>j.done[s]?j.done[s].t.replace('T',' '):'']),['วันปิดงาน',j=>closedAt(j).replace('T',' ')],
  ['ใช้เวลารวม (ชม.)',j=>closedAt(j)?Math.round(hrs(j.repAt,closedAt(j))*10)/10:''],['สาเหตุที่พบ','rcause'],['วิธีแก้ไข','fix'],['TPM',j=>j.tpmChk?tpmText(j.tpmChk):'']];
 const stamp=()=>{const d=new Date();return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;};
