@@ -51,4 +51,4 @@ html.dark,:root[data-theme="dark"]{
   }
 }
 /* page loader (same look as orbray.co.th) */
-:root{ --loader-bg:#3f4859; --loader-ring:#465062; --loader-spin:#3784ba; }
+:root{ --loader-bg:#3f4859; --loader-ring:transparent; --loader-spin:#3784ba; }

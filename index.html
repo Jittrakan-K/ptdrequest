@@ -13,8 +13,12 @@
   b{display:block;font-size:16px}
   small{color:#5f6b76}
 </style>
+<link rel="stylesheet" href="shared/tokens.css?v=20261202b">
+<link rel="stylesheet" href="shared/loader.css?v=20261202b">
 </head>
 <body>
+<div id="loadingpage" role="status" aria-label="กำลังโหลด"><div class="loader"></div><img src="machine-dashboard/assets/logo.png" alt="Orbray"></div>
+<script>setTimeout(function(){document.getElementById('loadingpage').hidden=true;},3000);</script>
 <main>
   <h1>PT Job Request</h1>
   <a href="machine-dashboard/index.html"><b>Machine Repair</b><small>ระบบแจ้งซ่อมทีม Machine (ซ่อมบำรุง)</small></a>
