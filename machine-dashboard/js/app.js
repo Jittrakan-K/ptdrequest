@@ -270,8 +270,7 @@ function vNew(){
   <div class="sec"><h4><span class="sn">2</span>เครื่องจักร</h4><div class="g2">
    <label><span>พื้นที่</span><select name="zone"><option value="">ทุกพื้นที่</option>${Object.entries(ZONES).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
    <label><span>แผนก</span><select name="dept"><option value="">เลือกแผนก</option>${[...new Set(Object.values(ZDEPT))].map(d=>`<option>${esc(d)}</option>`).join('')}</select></label>
-   <label class="full"><span>รหัส / ชื่อเครื่อง <b class="req">*</b></span><input type="search" name="machine" list="mlist" placeholder="พิมพ์หรือเลือกรหัสเครื่อง เช่น AVP-001" autocomplete="off"><em class="ferr"></em></label></div>
-   <datalist id="mlist"></datalist>
+   <label class="full"><span>รหัส / ชื่อเครื่อง <b class="req">*</b></span><select name="machine"></select><em class="ferr"></em></label></div>
    <div class="note mt" id="minfo">ยังไม่ได้เลือกเครื่อง</div></div>
   <div class="sec"><h4><span class="sn">3</span>สภาพและอาการ</h4>
    <label><span>รายละเอียดสภาพเครื่องและอาการที่พบ <b class="req">*</b></span><textarea name="reqNeed" placeholder="เขียนตามที่ผู้แจ้งระบุในใบแจ้งซ่อม เช่น เครื่องหยุด ขึ้น Alarm ที่หน้าจอ มีเสียงดังที่ Spindle"></textarea><em class="ferr"></em></label>
@@ -286,7 +285,9 @@ function bindNew(){
   $('#dCopy').onclick=()=>{const t=$('#dNo').textContent,ok=()=>toast('คัดลอก '+t+' แล้ว');try{navigator.clipboard.writeText(t).then(ok,()=>{});}catch(e){}};return;}
  const frm=$('#frm');frm.onsubmit=e=>e.preventDefault();
  const mFrom=()=>{const v=frm.machine.value.trim().toUpperCase();return AMAP[v]||ASSETS.find(a=>a.id.toUpperCase()===v.split(' ')[0])||null;};
- const fillM=()=>{const z=frm.zone.value;$('#mlist').innerHTML=ASSETS.filter(a=>!z||a.z===z).map(a=>`<option value="${esc(a.id)}">${esc(a.name)} (${esc(ZSHORT[a.z])})</option>`).join('');};
+ const fillM=()=>{const z=frm.zone.value,v=frm.machine.value,o=a=>`<option value="${esc(a.id)}">${esc(a.id)}  ${esc(a.name)}</option>`;
+  frm.machine.innerHTML='<option value="">เลือกเครื่อง</option>'+Object.keys(ZONES).filter(k=>!z||k===z).map(k=>`<optgroup label="${esc(ZONES[k])}">${ASSETS.filter(a=>a.z===k).map(o).join('')}</optgroup>`).join('');
+  frm.machine.value=AMAP[v]&&(!z||AMAP[v].z===z)?v:'';};
  let lastM=null;
  const sync=()=>{const a=mFrom();$('#minfo').innerHTML=a?`<b>${esc(a.id)}</b> ${esc(a.name)} · รุ่น ${esc(a.model||'–')}`:(frm.machine.value?'<span style="color:var(--bad)">ไม่พบรหัสเครื่องนี้ในทะเบียน</span>':'ยังไม่ได้เลือกเครื่อง');
   if(a&&a!==lastM){frm.zone.value=a.z;frm.dept.value=ZDEPT[a.z]||'';fillM();}lastM=a;suggest();};
@@ -698,14 +699,14 @@ function vUsers(){
   <div class="actions">${uEdit?'<button class="btn" id="uCancel">ยกเลิกการแก้ไข</button>':''}<button class="btn pri" id="uSave">${uEdit?'บันทึกการแก้ไข':'สร้างบัญชี'}</button></div></div>
 
  <div class="card mt"><div class="row between"><h3 style="margin:0">รายชื่อผู้ใช้ (${DB.users.length})</h3><input id="uQ" placeholder="ค้นหารหัส / ชื่อ / ตำแหน่ง" value="${esc(uQ)}" style="max-width:260px"></div>
- <div class="tw mt"><table class="utab"><thead><tr><th>ผู้ใช้</th><th>ระดับ</th><th>ชื่อตำแหน่ง</th><th>ชื่อในทีม</th><th>สิทธิ์</th><th>สถานะ</th><th>เข้าใช้ล่าสุด</th><th class="num">จัดการ</th></tr></thead><tbody>
+ <div class="tw mt"><table class="utab"><thead><tr><th>ผู้ใช้</th><th>ระดับ</th><th>ชื่อตำแหน่ง</th><th>ชื่อในทีม</th><th>สิทธิ์</th><th class="ctr">สถานะ</th><th>เข้าใช้ล่าสุด</th><th class="num">จัดการ</th></tr></thead><tbody>
  ${L.map(x=>`<tr>
   <td><div class="uwho"><span class="uav">${esc(Chrome.initials(x.name))}</span><div><b>${esc(x.name)}</b>${x.code===ME?' <span class="me">(Me)</span>':''}<div class="m">${esc(x.code)}</div></div></div></td>
   <td><select data-ug="${esc(x.code)}" aria-label="ระดับของ ${esc(x.name)}">${['',...GRADES].map(g=>`<option value="${g}" ${(x.grade||'')===g?'selected':''}>${g||'– เลือก –'}</option>`).join('')}</select></td>
   <td><input data-up="${esc(x.code)}" value="${esc(x.position||'')}" placeholder="–" aria-label="ชื่อตำแหน่งของ ${esc(x.name)}"></td>
   <td><input data-ut="${esc(x.code)}" value="${esc(x.team||'')}" placeholder="–" aria-label="ชื่อในทีมของ ${esc(x.name)}"></td>
   <td><div class="uroles">${x.roles.map(r=>`<span class="chip ${r==='admin'?'ok':r==='supervisor'?'warn':'info'}">${ROLES[r]}</span>`).join('')}</div></td>
-  <td><div class="ustat">${isLocked(x.code)?`<button class="ust bad" data-uu="${esc(x.code)}" title="กดเพื่อปลดล็อก">ล็อกอยู่</button>`:x.code===ME?'<span class="ust on">ใช้งาน</span>':`<button class="ust ${x.active?'on':''}" data-ua="${esc(x.code)}" title="${x.active?'กดเพื่อปิดใช้งาน':'กดเพื่อเปิดใช้งาน'}">${x.active?'ใช้งาน':'ปิดอยู่'}</button>`}${x.mustChange&&!isLocked(x.code)?'<small>รอตั้ง PIN</small>':''}</div></td>
+  <td class="ctr"><div class="ustat">${isLocked(x.code)?`<button class="ust bad" data-uu="${esc(x.code)}" title="กดเพื่อปลดล็อก">ล็อกอยู่</button>`:x.code===ME?'<span class="ust on">ใช้งาน</span>':`<button class="ust ${x.active?'on':''}" data-ua="${esc(x.code)}" title="${x.active?'กดเพื่อปิดใช้งาน':'กดเพื่อเปิดใช้งาน'}">${x.active?'ใช้งาน':'ปิดอยู่'}</button>`}${x.mustChange&&!isLocked(x.code)?'<small>รอตั้ง PIN</small>':''}</div></td>
   <td class="m nowrap">${x.lastLogin?thDT(loc(new Date(x.lastLogin))):'ยังไม่เคย'}</td>
   <td class="num nowrap"><button class="ib2" data-ue="${esc(x.code)}" title="แก้ไข" aria-label="แก้ไข ${esc(x.name)}">${ico('edit')}</button><button class="ib2" data-ur="${esc(x.code)}" title="รีเซ็ต PIN" aria-label="รีเซ็ต PIN ของ ${esc(x.name)}">${ico('key')}</button>${x.code!==ME?`<button class="ib2 bad" data-ux="${esc(x.code)}" title="${x.lastLogin?'ลบไม่ได้เพราะเคยเข้าใช้แล้ว กดเพื่อปิดใช้งานแทน':'ลบ'}" aria-label="ลบ ${esc(x.name)}">${ico('trash')}</button>`:''}</td></tr>`).join('')||'<tr><td colspan="8" class="m">ไม่พบผู้ใช้</td></tr>'}
  </tbody></table></div>
