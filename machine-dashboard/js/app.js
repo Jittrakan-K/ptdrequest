@@ -713,7 +713,7 @@ function actionSec(j,k){const u=meUser();
  if(k==='M5'){body=`<label><span>สาเหตุที่พบ <b class="req">*</b></span><textarea name="rcause" maxlength="1000">${esc(j.rcause||'')}</textarea></label><label class="mt"><span>วิธีแก้ไข <b class="req">*</b></span><textarea name="fix" maxlength="1000">${esc(j.fix&&!j.fix.startsWith('ไม่ดำเนินการ')?j.fix:'')}</textarea></label><div class="mt">${tpmForm(j,true)}</div><div class="g2 mt">${by}${tm}</div>`;btn='ซ่อมเสร็จ ปิดงาน';}
  return `<form class="sec" id="act" novalidate><h3>ขั้นปัจจุบัน: ${k} ${MSTEPS[k][0]}</h3>${body}<div class="ferr mt" id="actErr"></div><div class="actions"><button class="btn pri" type="button" data-act>${btn}</button></div></form>`;}
 // label / value list; stacks label over value on phones
-const kv=rows=>`<dl class="kv">${rows.filter(r=>r&&r[1]!=null&&r[1]!=='').map(([l,v])=>`<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+const kv=rows=>`<dl class="kvl">${rows.filter(r=>r&&r[1]!=null&&r[1]!=='').map(([l,v])=>`<div><dt>${l}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 const tpmRows=tp=>!tp?[]:tp.rel==='no'?[['TPM','ไม่เกี่ยวข้องกับ TPM']]:tp.rel==='unsure'?[['TPM','ไม่แน่ใจ – รอหัวหน้าทบทวน']]:
  tp.rel==='item'?[['TPM','เกี่ยวข้อง – มีจุดตรวจอยู่แล้ว'],['จุดตรวจ',esc(tp.part+' – '+tp.chk)],['รอบตรวจเดิม',esc(`${whoT(tp.who)} ทุก ${tp.cur} วัน`)],['ข้อเสนอ','ควรทบทวนรอบตรวจ']]:
  [['TPM','เกี่ยวข้อง – เสนอเพิ่มจุดตรวจใหม่'],['จุดตรวจใหม่',esc(tp.part)],['รอบตรวจ',esc(`${whoT(tp.who)} ทุก ${tp.freq} วัน`)]];

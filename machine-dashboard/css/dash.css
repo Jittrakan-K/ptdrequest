@@ -546,11 +546,11 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 .sdet{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line2)}
 .sdet h4{margin:0 0 8px;font-size:14px;font-weight:700;color:var(--ink)}
 /* label / value list */
-.kv{display:grid;gap:8px;margin:0}
-.kv>div{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px;align-items:baseline}
-.kv dt{color:var(--muted);font-size:13px}
-.kv dd{margin:0;color:var(--ink);overflow-wrap:anywhere;line-height:1.5}
-.kv .bad{color:var(--bad)}
+.kvl{display:grid;gap:8px;margin:0}
+.kvl>div{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px;align-items:baseline}
+.kvl dt{color:var(--muted);font-size:13px}
+.kvl dd{margin:0;color:var(--ink);overflow-wrap:anywhere;line-height:1.5}
+.kvl .bad{color:var(--bad)}
 /* closed-job summary */
 .csec .chead h3{display:flex;align-items:center;gap:8px}
 .csec .chead h3::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
@@ -559,9 +559,9 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 .csec .chead h3{margin:0}
 .csec .chead p{margin:2px 0 0}
 @media (max-width:640px){
-  .kv{gap:10px}
-  .kv>div{grid-template-columns:1fr;gap:1px}
-  .kv dt{font-size:12.5px}
+  .kvl{gap:10px}
+  .kvl>div{grid-template-columns:1fr;gap:1px}
+  .kvl dt{font-size:12.5px}
 }
 
 /* M2 symptom picker: even tiles in a grid instead of a ragged run of checkboxes */
