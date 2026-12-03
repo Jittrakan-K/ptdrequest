@@ -1040,12 +1040,12 @@ function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pat
   body:[{type:'TextBlock',text:title,weight:'Bolder',size:'Medium',wrap:true,color:j.iurg==='S'?'Attention':'Default'},{type:'FactSet',facts:facts.map(([t,v])=>({title:t,value:String(v)}))}],
   actions:[{type:'Action.OpenUrl',title:'เปิดใบแจ้งซ่อม',url:link}]};
  // chat message: Teams builds the phone notification preview from this text, so the first lines carry the job itself
- const head=ev==='assign'?'มอบหมายงานให้คุณ':ev==='test'?'ทดสอบการแจ้งเตือน':'ใบแจ้งซ่อมใหม่',urg=(IURG[j.iurg]||[])[1]||'–';
- // iPhone joins the lines with spaces in its banner, so every line after the first starts with its own label;
- // all-caps words longer than 3 letters are softened (AUTOMATIC -> Automatic) so the banner is easier to read
+ const urg=(IURG[j.iurg]||[])[1]||'–';
+ // the user's pattern: machine (urgency) / symptom | department / reporter – time; the job number rides on the link line
+ // all-caps words longer than 3 letters are softened (AUTOMATIC -> Automatic) so the phone banner is easier to read
  const soft=t=>String(t||'').replace(/\b[A-Z]{4,}\b/g,w=>w[0]+w.slice(1).toLowerCase());
- const html=`<b>${esc(head)} ${esc(j.id)}</b> · ${esc(urg)}<br>เครื่อง: <b>${esc(j.m)}</b> ${esc(soft(a.name))}<br>อาการ: ${esc(j.reqNeed||'–')}<br>`+
-  `แผนก: ${esc(j.dept||ZDEPT[j.z]||'–')}<br>ผู้แจ้ง: ${esc(j.reqName||'–')} · ${esc(enDT(j.repAt))}<br><a href="${esc(link)}">เปิดใบแจ้งซ่อม</a>`;
+ const html=`${ev==='assign'?'มอบหมายงานให้คุณ: ':''}<b>${esc(j.m)}</b>${a.name?' – '+esc(soft(a.name)):''} (${esc(urg)})<br>${esc(j.reqNeed||'–')} | ${esc(j.dept||ZDEPT[j.z]||'–')}<br>`+
+  `ผู้แจ้ง: ${esc(j.reqName||'–')} – ${esc(enDT(j.repAt))}<br><a href="${esc(link)}">เปิดใบแจ้งซ่อม ${esc(j.id)}</a>`;
  return {title,link,facts,card,html};}
 function teamsSend(ev,j,to){const c=DB.cfg,url=(c.teamsUrl||'').trim();if(!/^https:\/\//.test(url))return false;if(ev!=='test'&&!(c.teamsOn||{})[ev])return false;
  const emails=[...new Set((to||[]).filter(Boolean))];if(!emails.length)return false;const {title,link,facts,card,html}=teamsCard(ev,j);
