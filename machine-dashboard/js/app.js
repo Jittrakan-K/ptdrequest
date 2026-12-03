@@ -547,7 +547,7 @@ function vHome(){
    <span class="qs">${stChip(j)}<small>${j.techs.length?teamL(j.techs):'ยังไม่มีช่างรับ'}</small></span>
    <span class="qt">${tmr(on?j.arrive.t:j.repAt)}<small>${on?'กำลังซ่อม':'รอช่าง'}</small></span></button>`;};
  // recently closed: same row shape, the right column is the repair time (arrival to close)
- const DA=base.filter(j=>!isOpen(j)&&closedAt(j)&&(!HF.u||j.iurg===HF.u)).sort((a,b)=>closedAt(b).localeCompare(closedAt(a))),DN=8;
+ const DA=base.filter(j=>!isOpen(j)&&closedAt(j)&&(!HF.u||j.iurg===HF.u)).sort((a,b)=>closedAt(b).localeCompare(closedAt(a))),DN=3;
  const dRow=j=>{const a=AMAP[j.m]||{},fx=!j.cancelled&&arrived(j)&&j.done.M5;return `<button class="qr" data-open="${esc(j.id)}">
    <span class="qid">${esc(j.id)}<small>ปิด ${shortDT(closedAt(j))}</small></span><span class="qm"><b>${esc(j.m)}</b><small>${esc(a.name||'')}</small></span>
    <span class="qs">${stChip(j)}<small>${j.techs.length?teamL(j.techs):'ไม่มีทีมช่าง'}</small></span>
