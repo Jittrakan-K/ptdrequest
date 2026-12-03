@@ -532,3 +532,29 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 .tlist{display:flex;flex-direction:column;gap:3px;line-height:1.45}
 .tlist>span{display:flex;gap:6px;align-items:center;white-space:nowrap}
 .tlist em{flex:none;padding:0 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-style:normal;font-size:11px;font-weight:500;line-height:1.6}
+
+/* job window: finished steps open what was recorded */
+.steps li{cursor:default}
+.steps li.sv{cursor:pointer}
+.steps li.sv:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.steps li.sel{background:var(--accent-soft)}
+.steps li.sel em{color:var(--ink)}
+.shint{margin:6px 0 0;font-size:12.5px}
+.sdet{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line2)}
+.sdet h4{margin:0 0 8px;font-size:14px;font-weight:700;color:var(--ink)}
+/* label / value list */
+.kv{display:grid;gap:8px;margin:0}
+.kv>div{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px;align-items:baseline}
+.kv dt{color:var(--muted);font-size:13px}
+.kv dd{margin:0;color:var(--ink);overflow-wrap:anywhere;line-height:1.5}
+.kv .bad{color:var(--bad)}
+/* closed-job summary */
+.csec{border-left:4px solid var(--ok)}
+.csec .chead{margin-bottom:12px}
+.csec .chead h3{margin:0}
+.csec .chead p{margin:2px 0 0}
+@media (max-width:640px){
+  .kv{gap:10px}
+  .kv>div{grid-template-columns:1fr;gap:1px}
+  .kv dt{font-size:12.5px}
+}
