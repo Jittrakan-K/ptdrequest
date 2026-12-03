@@ -1041,8 +1041,9 @@ function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pat
   actions:[{type:'Action.OpenUrl',title:'เปิดใบแจ้งซ่อม',url:link}]};
  // chat message: Teams builds the phone notification preview from this text, so the first lines carry the job itself
  const head=ev==='assign'?'มอบหมายงานให้คุณ':ev==='test'?'ทดสอบการแจ้งเตือน':'ใบแจ้งซ่อมใหม่',urg=(IURG[j.iurg]||[])[1]||'–';
- const html=`<b>${esc(head)}: ${esc(j.id)} ${esc(j.m)}</b><br>${esc(a.name||'')}<br>อาการ: ${esc(j.reqNeed||'–')}<br>`+
-  `ความเร่งด่วน: ${j.iurg==='S'?`<b>${esc(urg)}</b>`:esc(urg)} | แผนก: ${esc(j.dept||ZDEPT[j.z]||'–')}<br>ผู้แจ้ง: ${esc(j.reqName||'–')} | ${esc(enDT(j.repAt))}<br><a href="${esc(link)}">เปิดใบแจ้งซ่อม</a>`;
+ // line order = what the phone shows: what happened, job + machine, machine name, symptom; details follow
+ const html=`${esc(head)}${j.iurg==='S'?' (Super High)':''}<br><b>${esc(j.id)} ${esc(j.m)}</b><br>${esc(a.name||'')}<br>${esc(j.reqNeed||'–')}<br><br>`+
+  `ความเร่งด่วน: ${esc(urg)} | แผนก: ${esc(j.dept||ZDEPT[j.z]||'–')}<br>ผู้แจ้ง: ${esc(j.reqName||'–')} | ${esc(enDT(j.repAt))}<br><a href="${esc(link)}">เปิดใบแจ้งซ่อม</a>`;
  return {title,link,facts,card,html};}
 function teamsSend(ev,j,to){const c=DB.cfg,url=(c.teamsUrl||'').trim();if(!/^https:\/\//.test(url))return false;if(ev!=='test'&&!(c.teamsOn||{})[ev])return false;
  const emails=[...new Set((to||[]).filter(Boolean))];if(!emails.length)return false;const {title,link,facts,card,html}=teamsCard(ev,j);
