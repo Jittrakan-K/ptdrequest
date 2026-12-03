@@ -317,7 +317,10 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 .fcard .fc small{font-size:13px}
 .duo{display:flex;flex-direction:column;gap:18px}
 .duo>div+div{padding-top:16px;border-top:1px solid var(--hz-track)}
-.downchk{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:500;color:var(--bad)}
+.downchk{display:flex;flex-direction:row;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border:1px solid var(--bad-soft);border-radius:10px;background:var(--bad-soft);font-weight:500;color:var(--bad);font-size:14px;cursor:pointer}
+.downchk input{flex:none;width:16px;height:16px;margin:0}
+.flab{font-size:13px;font-weight:600;color:var(--ink2)}
+.flab .m{font-weight:400}
 .downchk[hidden]{display:none}
 
 /* Overview: by-department bars */
@@ -560,3 +563,11 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .kv>div{grid-template-columns:1fr;gap:1px}
   .kv dt{font-size:12.5px}
 }
+
+/* M2 symptom picker: even tiles in a grid instead of a ragged run of checkboxes */
+.checks.symgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:6px}
+.checks.symgrid label{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--panel);line-height:1.4;cursor:pointer}
+.checks.symgrid label:hover{border-color:var(--accent-line)}
+.checks.symgrid label:has(input:checked){border-color:var(--accent-line);background:var(--accent-soft)}
+.checks.symgrid input{flex:none;margin:2px 0 0;width:16px;height:16px}
+@media (max-width:640px){.checks.symgrid{grid-template-columns:1fr;gap:6px}}

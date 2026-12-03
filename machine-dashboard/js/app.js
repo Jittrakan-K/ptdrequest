@@ -659,7 +659,7 @@ function adminSec(j){return `<details class="sec adm"><summary>${ico('edit')}แ
   <label>ชื่อผู้แจ้ง<input name="reqName" value="${esc(j.reqName)}"></label>
   <label>วันเวลาที่แจ้ง<input type="datetime-local" name="repAt" value="${esc(j.repAt)}"></label>
   <label>รหัสเครื่อง<input name="m" value="${esc(j.m)}" autocomplete="off"></label>
-  <label>ความเร่งด่วน<select name="iurg">${Object.entries(IURG).map(([k,[t,l]])=>`<option value="${k}" ${j.iurg===k?'selected':''}>${esc(l)} (${esc(t)})</option>`).join('')}</select></label>
+  <label>ความเร่งด่วน<select name="iurg">${j.iurg?'':'<option value="" selected>– ยังไม่ประเมิน –</option>'}${Object.entries(IURG).map(([k,[t,l]])=>`<option value="${k}" ${j.iurg===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
   <label class="full">สภาพและอาการที่ผู้แจ้งเขียน<textarea name="reqNeed" maxlength="1000" rows="2">${esc(j.reqNeed||'')}</textarea></label>
  </form><div class="ferr" id="admErr" role="alert"></div>
  <div class="actions"><button type="button" class="btn bad" data-adel>ลบงานนี้</button><button type="button" class="btn pri" data-asave>บันทึกการแก้ไข</button></div></details>`;}
@@ -703,9 +703,9 @@ function actionSec(j,k){const u=meUser();
  let body='',btn='บันทึก';
  const cls=`<label><span>ประเภทงาน (ช่างยืนยัน) <b class="req">*</b></span></label><div class="choice">${CATS.map(([v,t,s])=>`<label><input type="radio" name="cat" value="${v}" ${catOf(j)===v?'checked':''}><span>${esc(v)}<small>${esc(t)}: ${esc(s)}</small></span></label>`).join('')}</div>
   <label class="downchk"><input type="checkbox" name="down" value="1" ${isDown(j)?'checked':''}> เครื่องหยุด / ผลิตไม่ได้ (Breakdown นับ Downtime)</label>
-  <label class="mt">อาการที่พบ (เลือกได้หลายข้อ)</label><div class="checks">${SYMS.map(([s,t])=>`<label><input type="checkbox" name="syms" value="${s}" ${(j.syms||[]).includes(s)?'checked':''}> ${esc(t)}</label>`).join('')}</div>
+  <div class="flab mt">อาการที่พบ <span class="m">(เลือกได้หลายข้อ)</span></div><div class="checks symgrid">${SYMS.map(([s,t])=>`<label><input type="checkbox" name="syms" value="${s}" ${(j.syms||[]).includes(s)?'checked':''}> ${esc(t)}</label>`).join('')}</div>
   <label class="mt"><span>รายละเอียดอาการ (แก้ไขเพิ่มเติมได้) <b class="req">*</b></span><textarea name="need" maxlength="1000">${esc(j.need)}</textarea></label>
-  <label class="mt"><span>ความเร่งด่วน (Job Level) <b class="req">*</b></span><select name="iurg"><option value="">– เลือกระดับ –</option>${Object.entries(IURG).map(([k2,[t2,l2]])=>`<option value="${k2}" ${j.iurg===k2?'selected':''}>${esc(l2)} – ${esc(t2)}</option>`).join('')}</select></label>`;
+  <label class="mt"><span>ความเร่งด่วน (Job Level) <b class="req">*</b></span><select name="iurg"><option value="">– เลือกระดับ –</option>${Object.entries(IURG).map(([k2,[t2,l2]])=>`<option value="${k2}" ${j.iurg===k2?'selected':''}>${esc(l2)}</option>`).join('')}</select></label>`;
  if(k==='M2'){body=`${cls}<label class="mt"><span>ผลการตรวจสอบ <b class="req">*</b></span></label><div class="choice"><label><input type="radio" name="route" value="fix" ${j.route!=='buy'?'checked':''}><span>แก้ไขได้ทันที<small>ไม่ต้องซื้ออะไหล่ ไปขั้นซ่อมและปิดงาน</small></span></label><label><input type="radio" name="route" value="buy" ${j.route==='buy'?'checked':''}><span>ต้องซื้ออะไหล่ / มีค่าใช้จ่าย<small>ไปขั้นใบเสนอราคาและอนุมัติ</small></span></label></div>
   <label class="mt">บันทึกการตรวจสอบ<textarea name="note" maxlength="1000"></textarea></label><div class="g2 mt">${by}${tm}</div>`;btn='บันทึกผลตรวจสอบ';}
  if(k==='M3'){body=`<label><span>ผลการพิจารณาของผู้แจ้ง <b class="req">*</b></span></label><div class="choice"><label><input type="radio" name="dec" value="ok" checked><span>อนุมัติ<small>ไปขั้นสั่งซื้อ</small></span></label><label><input type="radio" name="dec" value="no"><span>ไม่อนุมัติ<small>ปิดงานโดยไม่ดำเนินการ</small></span></label></div><label class="mt">หมายเหตุ / เหตุผล<textarea name="note" maxlength="1000"></textarea></label><div class="g2 mt">${by}${tm}</div>`;}
