@@ -98,7 +98,7 @@ const shortDT=s=>s?(s.slice(0,10)===now().slice(0,10)?'วันนี้ ':`${+
 /* live timers: <b class="tmr" data-from="..."> is refreshed every 20 s */
 const dur=h=>{const m=Math.max(0,Math.round(h*60));return m<60?m+' นาที':m<2880?Math.floor(m/60)+' ชม. '+pad(m%60)+' นาที':Math.floor(m/1440)+' วัน '+Math.floor(m%1440/60)+' ชม.';};
 const tmr=from=>`<b class="tmr" data-from="${esc(from)}">${dur(hrs(from,new Date()))}</b>`;
-setInterval(()=>document.querySelectorAll('.tmr').forEach(e=>{e.textContent=dur(hrs(e.dataset.from,new Date()));}),20000);
+setInterval(()=>{const n=new Date();document.querySelectorAll('.tmr').forEach(e=>{e.textContent=dur(hrs(e.dataset.from,n));});document.querySelectorAll('.qr[data-rep]').forEach(r=>r.classList.toggle('late',hrs(r.dataset.rep,n)>=1));},20000);
 const arrived=j=>!!(j.arrive&&j.arrive.t);
 const age=h=>h<1?Math.max(1,Math.round(h*60))+' นาที':h<48?(+h.toFixed(h<10?1:0))+' ชม.':Math.round(h/24)+' วัน';
 const opt=(arr,sel)=>arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(t)}</option>`).join('');
@@ -475,6 +475,12 @@ function monthStats(k){const L=DB.jobs.filter(j=>j.repAt.startsWith(k)),end=endO
  return {L,Z:Object.keys(ZONES).map(z=>({z,...row(L.filter(j=>j.z===z))})),all:row(L)};}
 function cohort(Y){const ms=[...Array(12).keys()].map(i=>Y+'-'+pad(i+1));
  return ms.map(k=>{const L=DB.jobs.filter(j=>j.repAt.startsWith(k));return {k,n:L.length,fin:ms.map(f=>L.filter(j=>!isOpen(j)&&closedAt(j).startsWith(f)).length),open:L.filter(isOpen).length};});}
+/* report section 6: every technician, open jobs now (bar) plus jobs taken and closed in the chosen month */
+function techLoad(k){const open=DB.jobs.filter(isOpen),TE=[...new Set([...TECHS(),...DB.jobs.flatMap(j=>j.techs)])];
+ if(!TE.length)return '<p class="empty">ยังไม่มีช่างในระบบ</p>';
+ const R=TE.map(t=>({t,o:open.filter(j=>j.techs.includes(t)).length,r:DB.jobs.filter(j=>j.techs.includes(t)&&j.done.M1&&j.done.M1.t.startsWith(k)).length,
+  c:DB.jobs.filter(j=>j.techs.includes(t)&&!isOpen(j)&&closedAt(j).startsWith(k)).length})).sort((a,b)=>b.o-a.o||b.c-a.c||a.t.localeCompare(b.t)),M=Math.max(1,...R.map(x=>x.o));
+ return `<div class="tw"><table class="rtab tload"><thead><tr><th>ช่าง</th><th>งานที่ยังเปิด</th><th class="num">ยังเปิด</th><th class="num">รับงานในเดือน</th><th class="num">ปิดงานในเดือน</th></tr></thead><tbody>${R.map(x=>`<tr><td>${esc(x.t)}</td><td><span class="lbar"><i style="width:${x.o/M*100}%"></i></span></td><td class="num">${x.o}</td><td class="num">${x.r}</td><td class="num">${x.c}</td></tr>`).join('')}</tbody></table></div>`;}
 function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
  const opts=[...Array(13).keys()].map(i=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);return ymOf(d);});
  const S=monthStats(RM),P=monthStats(prevYM(RM)),Y=+RM.slice(0,4),C=cohort(Y),selM=+RM.slice(5)-1;
@@ -500,12 +506,13 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
   <div class="card"><div class="chd"><div><h2>3. เทียบกับเดือนก่อน แยกแผนก</h2></div></div><div class="tw">${cmpT(cmpZ,'แผนก')}</div><div class="pairs mt">${pairs}</div></div></div>
  <div class="card mt"><div class="chd"><div><h2>4. งานเข้าและงานที่เสร็จ ปี ${Y+543}</h2><p class="m">แถวคือเดือนที่แจ้ง คอลัมน์คือเดือนที่ทำเสร็จ ช่องค้างคืองานที่ยังไม่ปิด ณ วันนี้</p></div></div><div class="tw">${coh}</div></div>
  <div class="card mt"><div class="chd"><div><h2>5. งานเข้าและปิดงาน รายเดือน ปี ${Y+543}</h2></div></div>${ins.some(Boolean)||outs.some(Boolean)?(innerWidth<641?monthChart(ins,outs,360,220):monthChart(ins,outs,1100,250)):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
+ <div class="card mt"><div class="chd"><div><h2>6. ภาระงานช่าง</h2><p class="m">ช่างทุกคน · งานที่ยังเปิดคือข้อมูล ณ ตอนนี้ · รับงานและปิดงานนับใน ${mName(RM)}</p></div></div>${techLoad(RM)}</div>
  <p class="m mt">แผน TPM Maintenance (Plan / Complete / Pending) ยังไม่มีในระบบนี้ ต้องเพิ่มระบบแผน PM ก่อนจึงจะรายงานส่วนนั้นได้</p>`;}
 function bindReport(){$('#rM').onchange=e=>{RM=e.target.value;route();};
  $('#rX').onclick=async()=>{try{await loadXLSX();}catch(e){return toast('โหลดตัวสร้าง Excel ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');}
   const wb=XLSX.utils.book_new();
   const T=document.querySelectorAll('#main table.rtab');
-  [['แยกแผนก',T[0]],['เทียบเดือนก่อน-ประเภท',T[1]],['เทียบเดือนก่อน-แผนก',T[2]],['งานเข้าและงานที่เสร็จ',T[3]]].forEach(([n,t])=>{if(t)XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([...t.querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>{const v=td.textContent.trim().replace('−','-');return /^[+-]?\d+(\.\d+)?$/.test(v)?+v:v;}))),n);});
+  [['แยกแผนก',T[0]],['เทียบเดือนก่อน-ประเภท',T[1]],['เทียบเดือนก่อน-แผนก',T[2]],['งานเข้าและงานที่เสร็จ',T[3]],['ภาระงานช่าง',T[4]]].forEach(([n,t])=>{if(t)XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([...t.querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>{const v=td.textContent.trim().replace('−','-');return /^[+-]?\d+(\.\d+)?$/.test(v)?+v:v;}))),n);});
   XLSX.writeFile(wb,`Machine-Repair-Report-${RM}.xlsx`);};}
 
 /* ================= หน้า: ภาพรวม ================= */
@@ -544,22 +551,17 @@ function vHome(){
  const T=(v,u,l,s,c,go,al)=>`<button class="kt ${al?'al':''} ${v===0||v==='–'?'zero':''}" style="--c:${c}" title="${esc(l+' – '+s)}" ${go?`data-golist='${JSON.stringify(go)}'`:''}><span class="kl">${l}</span><span class="kv">${u?`${v}<small>${u}</small>`:U(v)}</span><span class="ks">${s}</span></button>`;
  // live queue: optional urgency filter, longest running timer first (wait time, or repair time once the tech arrived)
  const qT=j=>arrived(j)?j.arrive.t:j.repAt,QA=open.filter(j=>!HF.u||j.iurg===HF.u),Q=QA.slice().sort((a,b)=>qT(a).localeCompare(qT(b))),QN=8;
- const qRow=j=>{const a=AMAP[j.m]||{},on=arrived(j);return `<button class="qr ${j.iurg==='S'?'urg':''}" data-open="${esc(j.id)}">
+ // row colour: green once a technician has started at the machine, else yellow while waiting under 1 h, red after
+ const qRow=j=>{const a=AMAP[j.m]||{},on=arrived(j),st=on?'on':hrs(j.repAt,new Date())>=1?'wait late':'wait';return `<button class="qr ${st} ${j.iurg==='S'?'urg':''}" data-open="${esc(j.id)}"${on?'':` data-rep="${esc(j.repAt)}"`}>
    <span class="qid">${j.iurg==='S'?`<em>${ico('siren')}Super High</em>`:''}${esc(j.id)}<small>${shortDT(j.repAt)}</small></span><span class="qm"><b>${esc(j.m)}</b><small>${esc(a.name||'')}</small></span>
    <span class="qs">${stChip(j)}<small>${j.techs.length?teamL(j.techs):'ยังไม่มีช่างรับ'}</small></span>
+   <span class="qd" title="${esc(deptName(j.dept||ZDEPT[j.z]))}"><small>แผนก</small><b>${esc(deptName(j.dept||ZDEPT[j.z]).replace(/\s*Production$/i,'')||'–')}</b></span>
    <span class="qt">${tmr(on?j.arrive.t:j.repAt)}<small>${on?'กำลังซ่อม':'รอช่าง'}</small></span></button>`;};
- // recently closed: same row shape, the right column is the repair time (arrival to close)
- const DA=base.filter(j=>!isOpen(j)&&closedAt(j)&&(!HF.u||j.iurg===HF.u)).sort((a,b)=>closedAt(b).localeCompare(closedAt(a))),DN=3;
- const dRow=j=>{const a=AMAP[j.m]||{},fx=!j.cancelled&&arrived(j)&&j.done.M5;return `<button class="qr" data-open="${esc(j.id)}">
-   <span class="qid">${esc(j.id)}<small>ปิด ${shortDT(closedAt(j))}</small></span><span class="qm"><b>${esc(j.m)}</b><small>${esc(a.name||'')}</small></span>
-   <span class="qs">${stChip(j)}<small>${j.techs.length?teamL(j.techs):'ไม่มีทีมช่าง'}</small></span>
-   <span class="qt"><b class="tdur">${fx?dur(hrs(j.arrive.t,j.done.M5.t)):'–'}</b><small>${j.cancelled?'ไม่ดำเนินการ':'เวลาซ่อม'}</small></span></button>`;};
- const TE=[...new Set([...TECHS(),...open.flatMap(j=>j.techs)])],tRows=TE.map(t=>{const o=open.filter(j=>j.techs.includes(t)).length,c=clP.filter(j=>j.techs.includes(t)).length;return {l:t,v:o,c:PAL[6],tip:`${t}\nงานที่ยังเปิด ${o} งาน\nปิดงาน (${pLabel()}) ${c} งาน`,go:{q:t}};}).sort((a,b)=>b.v-a.v).slice(0,3);
  const P=pool().slice().sort((a,b)=>b.repAt.localeCompare(a.repAt));
  const feed=j=>{const a=AMAP[j.m]||{};return `<div class="fc ${freshIds.has(j.id)?'flash':''}"><span class="adot"></span><div class="popb"><small>รอช่าง ${tmr(j.repAt)}</small><b>${esc(j.id)} ${esc(j.m)}</b><span>${esc(a.name||'')}</span>${j.reqNeed?`<span class="popn">${esc(j.reqNeed)}</span>`:''}
   <div class="popa"><button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</div></div></div>`;};
  const cnt={};inP.forEach(j=>cnt[j.m]=(cnt[j.m]||0)+1);
- const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
+ const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
  return `<div class="hz dash"><div class="hzhead"><div><p class="crumb">ติดตามงาน / ภาพรวม</p><h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร – ${thDT(nw)}</p></div>
  <div class="hfil" role="group" aria-label="ตัวกรอง">${segP()}<select id="hZ" aria-label="พื้นที่"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),HF.z)}</select><select id="hC" aria-label="หมวดงาน"><option value="">ทุกหมวดงาน</option>${opt(CATK.map(c=>[c,c]),HF.c)}</select></div></div>
  ${storageOK?'':'<div class="note bad">เชื่อมต่อฐานข้อมูลไม่ได้ – ตรวจสอบอินเทอร์เน็ต แล้วรีเฟรชหน้านี้</div>'}
@@ -574,14 +576,11 @@ function vHome(){
    ${T(fixC.length?dur(fixT):'–','','เวลาซ่อมรวม',fixC.length?`จาก ${fixC.length} งานที่ปิดแล้ว`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0)}</div></section></div>
  <div class="cols2 mt dgrid">
   <div class="card qcard"><div class="chd"><div><h2>งานที่ยังเปิด (${QA.length})</h2><p class="m">เรียงจากเวลานานที่สุด นับเวลาสดทุก 20 วินาที</p></div><div class="row qtools"><select id="hU" aria-label="ระดับความเร่งด่วน"><option value="">ทุกระดับ</option>${opt(Object.entries(IURG).map(([k,v])=>[k,v[1]]),HF.u)}</select>${QA.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div></div>
-   ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${QA.length>QN?`<p class="m qmore">และอีก ${QA.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>${HF.u?'ไม่มีงานค้างในระดับนี้':'ไม่มีงานค้าง'}</b><span>${HF.u?`ไม่มีงานระดับ ${IURG[HF.u][1]} ที่เปิดอยู่`:'เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่'}</span></div>`}
-   <section class="qsec" aria-label="ปิดงานล่าสุด"><div class="chd"><div><h2>ปิดงานล่าสุด</h2><p class="m">${DA.length?`${Math.min(DN,DA.length)} งานที่ปิดล่าสุด`:'ยังไม่มีงานที่ปิด'}</p></div>${DA.length>DN?`<button class="btn sm" data-golist='{"st":"closed"}'>ดูทั้งหมด</button>`:''}</div>
-   ${DA.length?`<div class="q">${DA.slice(0,DN).map(dRow).join('')}</div>`:`<div class="qempty sm"><span>${HF.u?`ยังไม่มีงานระดับ ${IURG[HF.u][1]} ที่ปิด`:'งานที่ปิดแล้วจะแสดงที่นี่'}</span></div>`}</section></div>
+   ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${QA.length>QN?`<p class="m qmore">และอีก ${QA.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>${HF.u?'ไม่มีงานค้างในระดับนี้':'ไม่มีงานค้าง'}</b><span>${HF.u?`ไม่มีงานระดับ ${IURG[HF.u][1]} ที่เปิดอยู่`:'เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่'}</span></div>`}</div>
   <div class="card fcard ${P.length?'on':''}" aria-live="polite"><div class="chd"><div><h2>${P.length?'<span class="adot"></span>':''}แจ้งซ่อมใหม่ (${P.length})</h2><p class="m">งานที่ยังไม่มีช่างรับ ใหม่สุดขึ้นก่อน</p></div></div>
    ${P.length?`<div class="feed">${P.slice(0,4).map(feed).join('')}</div>${P.length>4?`<p class="m qmore">และอีก ${P.length-4} งาน ดูได้ในงานที่ยังเปิด</p>`:''}`:`<div class="qempty sm">${ico('done')}<b>ไม่มีงานรอช่างรับ</b></div>`}</div>
   <div class="card dcard"><div class="chd"><div><h2>งานเข้า แยกแผนก</h2><p class="m">${pLabel()} แยกตามประเภทงาน</p></div></div>${deptBars(inP)}</div>
-  <div class="card duo"><div><div class="chd"><div><h2>ภาระงานช่าง</h2><p class="m">3 อันดับ งานที่ยังเปิดของแต่ละคน</p></div></div><div class="hrows">${TE.length?hbars(tRows,0,'ช่างทุกคนว่าง'):'<p class="empty">ยังไม่มีช่างในระบบ</p>'}</div></div>
-   <div><div class="chd"><div><h2>เครื่องที่แจ้งซ่อมบ่อย</h2><p class="m">3 อันดับ ${pLabel()}</p></div></div><div class="hrows">${hbars(top,0,'ยังไม่มีการแจ้งซ่อมในช่วงนี้')}</div></div></div>
+  <div class="card duo"><div><div class="chd"><div><h2>เครื่องที่แจ้งซ่อมบ่อย</h2><p class="m">5 อันดับ ${pLabel()}</p></div></div><div class="hrows">${hbars(top,0,'ยังไม่มีการแจ้งซ่อมในช่วงนี้')}</div></div></div>
  </div></div>`;}
 function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onclick=()=>{HF.p=b.dataset.p;route();});
  $('#hZ').onchange=e=>{HF.z=e.target.value;route();};$('#hC').onchange=e=>{HF.c=e.target.value;route();};$('#hU').onchange=e=>{HF.u=e.target.value;route();};
@@ -690,7 +689,7 @@ async function undoStep(j){const s=undoOf(j);if(!s||!canEdit(j))return;
  if(!await askDialog(`<p>ย้อนกลับขั้นตอน <b>${esc(what)}</b> ของงาน ${esc(j.id)}?</p>${more}`,'ย้อนกลับ'))return;
  const u=meUser(),t=now();
  if(j.cancelled){j.redo={s:'M3',t:j.cancelAt};j.cancelled=false;delete j.cancelAt;j.fix='';}
- else{j.redo={s,t:j.done[s].t};delete j.done[s];if(s==='M1'){j.techs=[];delete j.arrive;}}
+ else{j.redo={s,t:j.done[s].t};delete j.done[s];if(s==='M1'){j.techs=[];delete j.arrive;}if(s==='M2'&&j.arrive&&j.arrive.via==='M2')delete j.arrive;}
  j.log.push({t,x:`ย้อนกลับขั้นตอน ${what} เพื่อแก้ไขข้อมูล [By ${u.name}]`});save();renderJob();refreshView();toast('ย้อนกลับแล้ว แก้ไขข้อมูลแล้วกดบันทึกอีกครั้ง');}
 function canEdit(j){const u=meUser();return isSup()||(isTech()&&j.techs.includes(tName(u)));}
 function actionSec(j,k){const u=meUser();
@@ -768,6 +767,7 @@ function doAct(j,k,f){const u=meUser();if(!u)return;const fd=new FormData(f),ti=
  if(k==='M1'){if(!canAssign(j)){err.textContent='ยังไม่ถึงเวลามอบหมาย ให้ช่างสมัครใจรับก่อน';return;}const v=fd.getAll('tech').filter(Boolean);if(!v.length){err.textContent='เลือกช่างอย่างน้อย 1 คน';return;}if(new Set(v).size!==v.length){err.textContent='เลือกช่างคนเดียวกันซ้ำ';return;}
   j.techs=v;j.done.M1={t,by:v[0]};j.log.push({t,x:'ไม่มีช่างรับงานตามเวลา หัวหน้างานมอบหมาย '+v.join(', ')});teamsSend('assign',j,(DB.cfg.teamsTo||[]).filter(x=>v.includes(x.n)).map(x=>x.e));}
  if(k==='M2'){if(!fd.get('cat')){err.textContent='กรุณาเลือกประเภทงาน';return;}if(!fd.get('iurg')){err.textContent='กรุณาเลือกความเร่งด่วน (Job Level)';return;}if(!(fd.get('need')||'').trim()){err.textContent='กรุณากรอกรายละเอียดอาการ';return;}
+  if(!arrived(j)){j.arrive={t,by:fd.get('by'),via:'M2'};j.log.push({t,x:`${fd.get('by')} ตรวจสอบที่หน้าเครื่อง (นับเป็นเวลาที่ช่างถึงหน้าเครื่อง) ใช้เวลารอช่าง ${dur(hrs(j.repAt,t))}`});}
   j.cat=fd.get('cat');j.iurg=fd.get('iurg');j.down=j.cat==='M/C Repair'&&!!fd.get('down');j.syms=fd.getAll('syms');j.need=fd.get('need').trim();j.route=fd.get('route')||'fix';j.done.M2={t,by:fd.get('by')};j.log.push({t,x:'ตรวจสอบแล้ว: '+CSHORT[j.cat]+(j.down?' (Breakdown)':'')+' · '+(j.route==='buy'?'ต้องซื้ออะไหล่':'แก้ไขได้ทันที')+(fd.get('note')?' – '+fd.get('note'):'')});}
  if(k==='M3'){if(fd.get('dec')==='no'){if(!(fd.get('note')||'').trim()){err.textContent='กรุณาระบุเหตุผลที่ไม่อนุมัติ';return;}j.cancelled=true;j.cancelAt=t;j.fix='ไม่ดำเนินการ: '+fd.get('note');j.log.push({t,x:'ผู้แจ้งไม่อนุมัติ ปิดงาน – '+fd.get('note')});}
   else{j.done.M3={t,by:fd.get('by')};j.log.push({t,x:'ผู้แจ้งอนุมัติค่าใช้จ่าย'+(fd.get('note')?' – '+fd.get('note'):'')});}}
