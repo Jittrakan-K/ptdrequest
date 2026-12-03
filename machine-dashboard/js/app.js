@@ -311,9 +311,9 @@ function vNew(){
   <div class="sec"><h2><span class="sn">3</span>สภาพและอาการ</h2>
    <label><span>รายละเอียดสภาพเครื่องและอาการที่พบ <b class="req">*</b></span><textarea name="reqNeed" maxlength="1000" placeholder="เขียนตามที่ผู้แจ้งระบุในใบแจ้งซ่อม เช่น เครื่องหยุด ขึ้น Alarm ที่หน้าจอ มีเสียงดังที่ Spindle"></textarea><em class="ferr"></em></label>
    <div class="sugg" id="sugg" hidden><span class="m">เลือกจากที่เคยแจ้ง</span><div id="suggL"></div></div></div>
-  <div class="sec"><h2><span class="sn">4</span>ความเร่งด่วนเบื้องต้น (ผู้แจ้งประเมิน)</h2>
-   <div class="choice" id="urgChoice">${Object.entries(IURG).map(([k,[t,l]])=>`<label><input type="radio" name="iurg" value="${k}"><span>${esc(t)}<small>Job Level เริ่มต้น ${esc(l)}</small></span></label>`).join('')}</div><em class="ferr" data-for="iurg"></em>
-   <p class="m" style="margin:8px 0 0">ช่างจะระบุประเภทสภาพเครื่องและประเมินซ้ำตอนตรวจสอบ</p></div>
+  <div class="sec"><h2><span class="sn">4</span>ประเภทงาน</h2>
+   <div class="choice" id="typeChoice">${CATS.map(([v,t,d])=>`<label><input type="radio" name="cat" value="${esc(v)}"><span>${esc(v==='M/C Repair'?'Repair':v)}<small>${esc(t)}: ${esc(d)}</small></span></label>`).join('')}</div><em class="ferr" data-for="cat"></em>
+   <p class="m" style="margin:8px 0 0">ช่างจะยืนยันประเภทงานและประเมินความเร่งด่วนตอนตรวจสอบ</p></div>
   <div class="actions"><button type="button" class="btn" id="frmReset">ล้างฟอร์ม</button><button type="button" class="btn pri" id="frmGo">บันทึกใบแจ้งซ่อม</button></div>
  </form>`;}
 function bindNew(){
@@ -360,20 +360,20 @@ function bindNew(){
    try{localStorage.setItem('md-need-hist',JSON.stringify(hist().filter(v=>v!==t)));}catch(er){}save();suggest();toast('ลบ "'+t.slice(0,40)+'" ออกจากรายการแล้ว');return;}
   const b=e.target.closest('.sgc');if(!b)return;frm.reqNeed.value=b.textContent;frm.reqNeed.dispatchEvent(new Event('input',{bubbles:true}));frm.reqNeed.focus();};
  if(prefillM){const a=AMAP[prefillM];prefillM='';if(a)mPick(a);}
- frm.addEventListener('input',e=>{sync();const l=e.target.closest('label');if(l){const er=l.querySelector('.ferr');if(er)er.textContent='';}e.target.classList.remove('err');if(e.target.name==='iurg'){frm.querySelector('[data-for=iurg]').textContent='';$('#urgChoice').classList.remove('err');}});
+ frm.addEventListener('input',e=>{sync();const l=e.target.closest('label');if(l){const er=l.querySelector('.ferr');if(er)er.textContent='';}e.target.classList.remove('err');if(e.target.name==='cat'){frm.querySelector('[data-for=cat]').textContent='';$('#typeChoice').classList.remove('err');}});
  $('#frmReset').onclick=async()=>{const typed=frm.reqName.value.trim()||frm.reqNeed.value.trim()||mq.value.trim();if(typed&&!await askDialog('<p>ล้างข้อมูลที่กรอกไว้ทั้งหมด?</p>','ล้างฟอร์ม'))return;route();};
- $('#frmGo').onclick=()=>{let ok=true;const er=(n,m)=>{ok=false;const el=frm.querySelector(`[name=${n}]`);if(n==='iurg'){frm.querySelector('[data-for=iurg]').textContent=m;$('#urgChoice').classList.add('err');return;}el.classList.add('err');el.closest('label').querySelector('.ferr').textContent=m;};
-  const a=mFrom(),iurg=(frm.querySelector('[name=iurg]:checked')||{}).value,nw=now();
+ $('#frmGo').onclick=()=>{let ok=true;const er=(n,m)=>{ok=false;const el=frm.querySelector(`[name=${n}]`);if(n==='cat'){frm.querySelector('[data-for=cat]').textContent=m;$('#typeChoice').classList.add('err');return;}el.classList.add('err');el.closest('label').querySelector('.ferr').textContent=m;};
+  const a=mFrom(),cat=(frm.querySelector('[name=cat]:checked')||{}).value,nw=now();
   if(!frm.reqName.value.trim())er('reqName','กรุณากรอกชื่อผู้แจ้ง');
   if(!frm.repAt.value)er('repAt','กรุณาระบุวันเวลา');else if(frm.repAt.value>addH(nw,.1))er('repAt','วันเวลาที่แจ้งต้องไม่เป็นอนาคต');
   if(!a)er('mq',mq.value.trim()?'ไม่พบเครื่องนี้ในทะเบียน เลือกจากรายการที่ขึ้นมา':'กรุณาพิมพ์หรือเลือกเครื่อง');
   if(!frm.reqNeed.value.trim())er('reqNeed','กรุณากรอกสภาพและอาการ');
-  if(!iurg)er('iurg','กรุณาเลือกความเร่งด่วน');
+  if(!cat)er('cat','กรุณาเลือกประเภทงาน');
   if(!ok){const f=frm.querySelector('.err');if(f)f.scrollIntoView({behavior:'smooth',block:'center'});return;}
   const t=frm.reqNeed.value.trim();
   try{localStorage.setItem('md-need-hist',JSON.stringify([t,...hist().filter(x=>x!==t)].slice(0,30)));}catch(e){}
-  const j={id:'',m:a.id,z:a.z,dept:frm.dept.value||ZDEPT[a.z]||'',reqName:frm.reqName.value.trim(),repAt:frm.repAt.value,downAt:'',cat:'',syms:[],reqNeed:t,need:t,
-   iurg,recAt:nw,recBy:ME||'',techs:[],route:'fix',done:{},log:[{t:nw,x:'บันทึกใบแจ้งซ่อม'+(ME?' [By '+(meUser()||{}).name+']':'')}],rcause:'',fix:''};
+  const j={id:'',m:a.id,z:a.z,dept:frm.dept.value||ZDEPT[a.z]||'',reqName:frm.reqName.value.trim(),repAt:frm.repAt.value,downAt:'',cat,syms:[],reqNeed:t,need:t,
+   iurg:'',recAt:nw,recBy:ME||'',techs:[],route:'fix',done:{},log:[{t:nw,x:'บันทึกใบแจ้งซ่อม'+(ME?' [By '+(meUser()||{}).name+']':'')}],rcause:'',fix:''};
   const go=$('#frmGo');go.disabled=true;go.textContent='กำลังบันทึก…';
   addJob(j).then(id=>{lastDone=id;teamsSend('new',j,(DB.cfg.teamsTo||[]).map(x=>x.e));route();window.scrollTo(0,0);updateBell();}).catch(e=>{go.disabled=false;go.textContent='บันทึกใบแจ้งซ่อม';toast(FB.msg(e));});};
  sync();}
@@ -637,7 +637,7 @@ function renderJob(){const j=DB.jobs.find(x=>x.id===curJob);if(!j){closeJob();re
   <div><small>ทีมช่าง</small>${j.techs.length?teamL(j.techs):'ยังไม่มีช่างรับ'}</div><div><small>ใบตรวจ TPM</small>${esc(a.tpm||'ยังไม่มี')}</div>
   <div class="span2"><small>สภาพและอาการ</small>${j.reqNeed?`<div>${esc(j.reqNeed)}</div>`:''}${j.need&&j.need!==j.reqNeed?`<div>ช่าง: ${esc(j.need)}</div>`:''}${j.syms&&j.syms.length?`<div class="m">${j.syms.map(s=>esc(SYM[s]||s)).join(' · ')}</div>`:''}</div></div>
  ${timeSec(j)}
- <div class="sec" style="border-color:var(--accent-line)"><h3>ขั้นตอนงาน</h3><ol class="steps">${steps}</ol></div>
+ <div class="sec" style="border-color:var(--accent-line)"><div class="row between"><h3>ขั้นตอนงาน</h3>${undoOf(j)&&canEdit(j)?`<button class="btn sm" type="button" data-undo>${ico('undo')}ย้อนกลับขั้นตอนล่าสุด</button>`:''}</div><ol class="steps">${steps}</ol></div>
  ${k&&k!=='M1'?teamSec(j):''}
  ${k?actionSec(j,k):closedSec(j)}
  <div class="sec"><h3>ประวัติ</h3><ol class="log">${j.log.slice().sort((x,y)=>x.t.localeCompare(y.t)).map(l=>`<li>(${enD(l.t)} – ${l.t.slice(11,16)}) ${esc(l.x.replace(/\[\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E42\u0E14\u0E22 /g,'[By '))}</li>`).join('')}</ol></div>
@@ -681,6 +681,17 @@ async function fixCounter(pre){const m=Math.max(0,...DB.jobs.filter(x=>x.id.star
  try{const d=await ref.get();if(!d.exists||d.data().n<=m)return;await ref.set({n:m});}
  catch(e){ // rules published before this change only allow +1 steps: rebuild the counter step by step
   try{await ref.delete();for(let n=1;n<=m;n++)await(n===1?ref.set({n:1}):ref.update({n}));}catch(e2){fbErr(e2);}}}
+/* step undo: the newest finished step (or a 'not approved' close) can be taken back to correct it; the form then
+   reopens with the saved answers and the original time, and the log keeps both entries */
+function undoOf(j){if(j.cancelled)return 'M3';return jRoute(j).filter(s=>j.done[s]).pop()||null;}
+async function undoStep(j){const s=undoOf(j);if(!s||!canEdit(j))return;
+ const what=j.cancelled?'การไม่อนุมัติ (ปิดงานโดยไม่ดำเนินการ)':`${s} ${MSTEPS[s][0]}`;
+ const more=s==='M1'?'<p class="m">ทีมช่างจะถูกล้าง และงานกลับไปรอช่างรับ</p>':s==='M5'||j.cancelled?'<p class="m">งานจะกลับมาเปิดอีกครั้ง ข้อมูลที่กรอกไว้ยังอยู่ในฟอร์มให้แก้ไข</p>':'<p class="m">ข้อมูลที่กรอกไว้ยังอยู่ในฟอร์มให้แก้ไข</p>';
+ if(!await askDialog(`<p>ย้อนกลับขั้นตอน <b>${esc(what)}</b> ของงาน ${esc(j.id)}?</p>${more}`,'ย้อนกลับ'))return;
+ const u=meUser(),t=now();
+ if(j.cancelled){j.redo={s:'M3',t:j.cancelAt};j.cancelled=false;delete j.cancelAt;j.fix='';}
+ else{j.redo={s,t:j.done[s].t};delete j.done[s];if(s==='M1'){j.techs=[];delete j.arrive;}}
+ j.log.push({t,x:`ย้อนกลับขั้นตอน ${what} เพื่อแก้ไขข้อมูล [By ${u.name}]`});save();renderJob();refreshView();toast('ย้อนกลับแล้ว แก้ไขข้อมูลแล้วกดบันทึกอีกครั้ง');}
 function canEdit(j){const u=meUser();return isSup()||(isTech()&&j.techs.includes(tName(u)));}
 function actionSec(j,k){const u=meUser();
  if(k==='M1'){return `<div class="sec"><h3>ขั้นปัจจุบัน: M1 รอช่างกดรับงาน</h3><p class="m" style="margin:0 0 8px">ช่างที่ว่างกดรับได้เลย รับคนเดียวก็เริ่มงานได้ทันที แล้วค่อยเพิ่มสมาชิกเข้าทีมทีหลัง</p>
@@ -689,17 +700,18 @@ function actionSec(j,k){const u=meUser();
    :`<p class="m mt">ถ้าถึง ${thDT(assignAt(j))} ยังไม่มีช่างรับ หัวหน้างานจะมอบหมายได้ (รอ ${DB.cfg.assignAfter[j.iurg]||60} นาที ตามความเร่งด่วน)</p>`):''}</div>`;}
  if(!canEdit(j))return `<div class="sec"><h3>ขั้นปัจจุบัน: ${k} ${MSTEPS[k][0]}</h3><div class="note">${ico('lock')}อัปเดตได้เฉพาะช่างในทีมของงานนี้และหัวหน้างาน${isTech()?' · กด "ร่วมงานนี้" ด้านบนเพื่อเข้าทีม':''}</div></div>`;
  const by=`<label><span>ผู้ดำเนินการ <b class="req">*</b></span><select name="by">${opt(TECHS().map(t=>[t,t]),j.techs.includes(tName(u))?tName(u):j.techs[0])}</select></label>`;
- const tm=`<label><span>วันเวลาที่เสร็จขั้นนี้ <b class="req">*</b></span><input type="datetime-local" name="t" value="${now()}"></label>`;
+ const tm=`<label><span>วันเวลาที่เสร็จขั้นนี้ <b class="req">*</b></span><input type="datetime-local" name="t" value="${j.redo&&j.redo.s===k?j.redo.t:now()}"></label>`;
  let body='',btn='บันทึก';
- const cls=`<label><span>สภาพเครื่อง (ช่างระบุ) <b class="req">*</b></span></label><div class="choice">${CATS.map(([v,t,s])=>`<label><input type="radio" name="cat" value="${v}" ${catOf(j)===v?'checked':''}><span>${esc(v)}<small>${esc(t)}: ${esc(s)}</small></span></label>`).join('')}</div>
+ const cls=`<label><span>ประเภทงาน (ช่างยืนยัน) <b class="req">*</b></span></label><div class="choice">${CATS.map(([v,t,s])=>`<label><input type="radio" name="cat" value="${v}" ${catOf(j)===v?'checked':''}><span>${esc(v)}<small>${esc(t)}: ${esc(s)}</small></span></label>`).join('')}</div>
   <label class="downchk"><input type="checkbox" name="down" value="1" ${isDown(j)?'checked':''}> เครื่องหยุด / ผลิตไม่ได้ (Breakdown นับ Downtime)</label>
   <label class="mt">อาการที่พบ (เลือกได้หลายข้อ)</label><div class="checks">${SYMS.map(([s,t])=>`<label><input type="checkbox" name="syms" value="${s}" ${(j.syms||[]).includes(s)?'checked':''}> ${esc(t)}</label>`).join('')}</div>
-  <label class="mt"><span>รายละเอียดอาการ (แก้ไขเพิ่มเติมได้) <b class="req">*</b></span><textarea name="need" maxlength="1000">${esc(j.need)}</textarea></label>`;
+  <label class="mt"><span>รายละเอียดอาการ (แก้ไขเพิ่มเติมได้) <b class="req">*</b></span><textarea name="need" maxlength="1000">${esc(j.need)}</textarea></label>
+  <label class="mt"><span>ความเร่งด่วน (Job Level) <b class="req">*</b></span><select name="iurg"><option value="">– เลือกระดับ –</option>${Object.entries(IURG).map(([k2,[t2,l2]])=>`<option value="${k2}" ${j.iurg===k2?'selected':''}>${esc(l2)} – ${esc(t2)}</option>`).join('')}</select></label>`;
  if(k==='M2'){body=`${cls}<label class="mt"><span>ผลการตรวจสอบ <b class="req">*</b></span></label><div class="choice"><label><input type="radio" name="route" value="fix" ${j.route!=='buy'?'checked':''}><span>แก้ไขได้ทันที<small>ไม่ต้องซื้ออะไหล่ ไปขั้นซ่อมและปิดงาน</small></span></label><label><input type="radio" name="route" value="buy" ${j.route==='buy'?'checked':''}><span>ต้องซื้ออะไหล่ / มีค่าใช้จ่าย<small>ไปขั้นใบเสนอราคาและอนุมัติ</small></span></label></div>
   <label class="mt">บันทึกการตรวจสอบ<textarea name="note" maxlength="1000"></textarea></label><div class="g2 mt">${by}${tm}</div>`;btn='บันทึกผลตรวจสอบ';}
  if(k==='M3'){body=`<label><span>ผลการพิจารณาของผู้แจ้ง <b class="req">*</b></span></label><div class="choice"><label><input type="radio" name="dec" value="ok" checked><span>อนุมัติ<small>ไปขั้นสั่งซื้อ</small></span></label><label><input type="radio" name="dec" value="no"><span>ไม่อนุมัติ<small>ปิดงานโดยไม่ดำเนินการ</small></span></label></div><label class="mt">หมายเหตุ / เหตุผล<textarea name="note" maxlength="1000"></textarea></label><div class="g2 mt">${by}${tm}</div>`;}
  if(k==='M4'){body=`<label>หมายเหตุ (เลข PR / ผู้ขาย)<input type="text" name="note" maxlength="200"></label><div class="g2 mt">${by}${tm}</div>`;btn='ได้รับอะไหล่แล้ว';}
- if(k==='M5'){body=`<label><span>สาเหตุที่พบ <b class="req">*</b></span><textarea name="rcause" maxlength="1000"></textarea></label><label class="mt"><span>วิธีแก้ไข <b class="req">*</b></span><textarea name="fix" maxlength="1000"></textarea></label><div class="mt">${tpmForm(j,true)}</div><div class="g2 mt">${by}${tm}</div>`;btn='ซ่อมเสร็จ ปิดงาน';}
+ if(k==='M5'){body=`<label><span>สาเหตุที่พบ <b class="req">*</b></span><textarea name="rcause" maxlength="1000">${esc(j.rcause||'')}</textarea></label><label class="mt"><span>วิธีแก้ไข <b class="req">*</b></span><textarea name="fix" maxlength="1000">${esc(j.fix&&!j.fix.startsWith('ไม่ดำเนินการ')?j.fix:'')}</textarea></label><div class="mt">${tpmForm(j,true)}</div><div class="g2 mt">${by}${tm}</div>`;btn='ซ่อมเสร็จ ปิดงาน';}
  return `<form class="sec" id="act" novalidate><h3>ขั้นปัจจุบัน: ${k} ${MSTEPS[k][0]}</h3>${body}<div class="ferr mt" id="actErr"></div><div class="actions"><button class="btn pri" type="button" data-act>${btn}</button></div></form>`;}
 function closedSec(j){const tp=j.tpmChk;
  return `<div class="sec" style="border-left:4px solid var(--ok)"><h3>${j.cancelled?'ปิดงานโดยไม่ดำเนินการ':'ปิดงานแล้ว'} · ${thDT(closedAt(j))} · ใช้เวลารวม ${dur(hrs(j.repAt,closedAt(j)))}</h3>
@@ -737,8 +749,10 @@ function wireTpm(j,form){const box=form&&form.querySelector('.tpmbox');if(!box)r
    :`<div class="m">${txt.trim()?'ไม่พบจุดตรวจที่ใกล้เคียงกับคำที่พิมพ์ ลองเปิดดูรายการทั้งหมดด้านล่าง':'พิมพ์สาเหตุที่พบก่อน ระบบจะช่วยหาจุดตรวจที่อาจเกี่ยวข้อง'}</div>`;};
  ['rcause','fix'].forEach(n=>form[n]&&form[n].addEventListener('input',upd));upd();}
 
-function bindJob(j,k){const mb=$('#mbox');bindAdmin(j);
- const f=mb.querySelector('#act');if(f){f.onsubmit=e=>e.preventDefault();wireTechs(f);const dn=f.querySelector('[name=down]');if(dn){const upd=()=>{const c=f.querySelector('[name=cat]:checked');dn.closest('label').hidden=!(c&&c.value==='M/C Repair');};f.addEventListener('change',upd);upd();}f.querySelector('[data-act]').onclick=()=>doAct(j,k,f);wireTpm(j,f);}
+function bindJob(j,k){const mb=$('#mbox');bindAdmin(j);const ub=mb.querySelector('[data-undo]');if(ub)ub.onclick=()=>undoStep(j);
+ const f=mb.querySelector('#act');if(f){f.onsubmit=e=>e.preventDefault();wireTechs(f);const dn=f.querySelector('[name=down]');if(dn){const upd=()=>{const c=f.querySelector('[name=cat]:checked');dn.closest('label').hidden=!(c&&c.value==='M/C Repair');};f.addEventListener('change',upd);upd();}f.querySelector('[data-act]').onclick=()=>doAct(j,k,f);wireTpm(j,f);if(k==='M5'&&j.redo&&j.tpmChk){const tp=j.tpmChk,r=f.querySelector(`[name=tpmRel][value="${tp.rel}"]`);if(r){r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));}
+  const it=tpmItems(AMAP[j.m]||{}),ix=it.findIndex(x=>x[1]===tp.part&&x[2]===tp.chk),sv=(n,v)=>{const e=f.querySelector(`[name=${n}]`);if(e&&v!=null)e.value=v;};
+  if(tp.rel==='item'&&ix>=0)sv('tpmItem',ix);if(tp.rel==='new'){sv('tpmNew',tp.part);sv('tpmFreqN',tp.freq);sv('tpmWho',tp.who);}}}
  const rv=mb.querySelector('#tpmRev');if(rv){rv.onsubmit=e=>e.preventDefault();wireTpm(j,rv);rv.querySelector('[data-rev]').onclick=()=>{const rt=readTpm(new FormData(rv),j);if(rt.err){$('#revErr').textContent=rt.err;return;}
   j.tpmChk={...rt.tp,reviewBy:meUser().name};j.log.push({t:now(),x:'ทบทวน TPM: '+tpmText(rt.tp)+' [By '+meUser().name+']'});save();renderJob();refreshView();};}
  if(mb.querySelector('[data-join]'))mb.querySelector('[data-join]').onclick=()=>teamEdit(j,'','join');
@@ -746,22 +760,22 @@ function bindJob(j,k){const mb=$('#mbox');bindAdmin(j);
  if(mb.querySelector('[data-addm]'))mb.querySelector('[data-addm]').onclick=()=>{const v=$('#addM').value;if(!v)return toast('เลือกช่างที่จะเพิ่มก่อน');teamEdit(j,v,'add');};}
 function doAct(j,k,f){const u=meUser();if(!u)return;const fd=new FormData(f),ti=f.elements.t,err=f.querySelector('#actErr'),L0=j.log.length;err.textContent='';
  // time left as filled in when the window opened means "now", not the moment the window opened
- const t=!ti||!ti.value||ti.value===ti.defaultValue?now():ti.value;
+ const keep=j.redo&&j.redo.s===k,t=!ti||!ti.value||(ti.value===ti.defaultValue&&!keep)?now():ti.value;
  if(t>addH(now(),.1)){err.textContent='เวลาต้องไม่เป็นอนาคต';return;}
  if(t<j.repAt){err.textContent='เวลาต้องไม่ก่อนเวลาที่แจ้งซ่อม';return;}
  if(k==='M5'&&j.arrive&&t<j.arrive.t){err.textContent='เวลาปิดงานต้องไม่ก่อนเวลาเริ่มซ่อม ('+enDT(j.arrive.t)+')';return;}
  const prev=jRoute(j).filter(s=>j.done[s]).map(s=>j.done[s].t).sort().pop();if(prev&&t<prev){err.textContent='เวลาต้องไม่ก่อนขั้นตอนที่แล้ว ('+thDT(prev)+')';return;}
  if(k==='M1'){if(!canAssign(j)){err.textContent='ยังไม่ถึงเวลามอบหมาย ให้ช่างสมัครใจรับก่อน';return;}const v=fd.getAll('tech').filter(Boolean);if(!v.length){err.textContent='เลือกช่างอย่างน้อย 1 คน';return;}if(new Set(v).size!==v.length){err.textContent='เลือกช่างคนเดียวกันซ้ำ';return;}
   j.techs=v;j.done.M1={t,by:v[0]};j.log.push({t,x:'ไม่มีช่างรับงานตามเวลา หัวหน้างานมอบหมาย '+v.join(', ')});teamsSend('assign',j,(DB.cfg.teamsTo||[]).filter(x=>v.includes(x.n)).map(x=>x.e));}
- if(k==='M2'){if(!fd.get('cat')){err.textContent='กรุณาเลือกสภาพเครื่อง';return;}if(!(fd.get('need')||'').trim()){err.textContent='กรุณากรอกรายละเอียดอาการ';return;}
-  j.cat=fd.get('cat');j.down=j.cat==='M/C Repair'&&!!fd.get('down');j.syms=fd.getAll('syms');j.need=fd.get('need').trim();j.route=fd.get('route')||'fix';j.done.M2={t,by:fd.get('by')};j.log.push({t,x:'ตรวจสอบแล้ว: '+CSHORT[j.cat]+(j.down?' (Breakdown)':'')+' · '+(j.route==='buy'?'ต้องซื้ออะไหล่':'แก้ไขได้ทันที')+(fd.get('note')?' – '+fd.get('note'):'')});}
+ if(k==='M2'){if(!fd.get('cat')){err.textContent='กรุณาเลือกประเภทงาน';return;}if(!fd.get('iurg')){err.textContent='กรุณาเลือกความเร่งด่วน (Job Level)';return;}if(!(fd.get('need')||'').trim()){err.textContent='กรุณากรอกรายละเอียดอาการ';return;}
+  j.cat=fd.get('cat');j.iurg=fd.get('iurg');j.down=j.cat==='M/C Repair'&&!!fd.get('down');j.syms=fd.getAll('syms');j.need=fd.get('need').trim();j.route=fd.get('route')||'fix';j.done.M2={t,by:fd.get('by')};j.log.push({t,x:'ตรวจสอบแล้ว: '+CSHORT[j.cat]+(j.down?' (Breakdown)':'')+' · '+(j.route==='buy'?'ต้องซื้ออะไหล่':'แก้ไขได้ทันที')+(fd.get('note')?' – '+fd.get('note'):'')});}
  if(k==='M3'){if(fd.get('dec')==='no'){if(!(fd.get('note')||'').trim()){err.textContent='กรุณาระบุเหตุผลที่ไม่อนุมัติ';return;}j.cancelled=true;j.cancelAt=t;j.fix='ไม่ดำเนินการ: '+fd.get('note');j.log.push({t,x:'ผู้แจ้งไม่อนุมัติ ปิดงาน – '+fd.get('note')});}
   else{j.done.M3={t,by:fd.get('by')};j.log.push({t,x:'ผู้แจ้งอนุมัติค่าใช้จ่าย'+(fd.get('note')?' – '+fd.get('note'):'')});}}
  if(k==='M4'){j.done.M4={t,by:fd.get('by')};j.log.push({t,x:'ได้รับอะไหล่'+(fd.get('note')?' – '+fd.get('note'):'')});}
  if(k==='M5'){const rc=(fd.get('rcause')||'').trim(),fx=(fd.get('fix')||'').trim();if(!rc||!fx){err.textContent='กรุณากรอกสาเหตุที่พบและวิธีแก้ไข';return;}
   const rt=readTpm(fd,j);if(rt.err){err.textContent=rt.err;return;}j.tpmChk=rt.tp;j.log.push({t,x:'TPM: '+tpmText(rt.tp)});
   j.rcause=rc;j.fix=fx;j.done.M5={t,by:fd.get('by')};j.log.push({t,x:'ซ่อมเสร็จ ปิดงาน'});}
- j.log.slice(L0).forEach(l=>l.x+=' [By '+u.name+']');save();renderJob();refreshView();toast('บันทึกแล้ว');}
+ delete j.redo;j.log.slice(L0).forEach(l=>l.x+=' [By '+u.name+']');save();renderJob();refreshView();toast('บันทึกแล้ว');}
 function claim(id){const u=meUser();if(!u||!isTech())return;const j=DB.jobs.find(x=>x.id===id);if(!j||curStep(j)!=='M1'||j.techs.length){toast('งานนี้มีช่างรับไปแล้ว');refreshView();return;}
  const t=now(),tn=tName(u);j.techs=[tn];j.done.M1={t,by:tn};j.log.push({t,x:tn+' กดรับงาน เริ่มตรวจสอบ'});save();toast(`รับงาน ${j.id} แล้ว เพิ่มสมาชิกเข้าทีมได้ทีหลัง`);
  const p=$('#npanel');if(p)p.remove();curJob=j.id;renderJob();$('#modal').hidden=false;refreshView();}
@@ -1042,7 +1056,7 @@ function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pat
   body:[{type:'TextBlock',text:title,weight:'Bolder',size:'Medium',wrap:true,color:j.iurg==='S'?'Attention':'Default'},{type:'FactSet',facts:facts.map(([t,v])=>({title:t,value:String(v)}))}],
   actions:[{type:'Action.OpenUrl',title:'เปิดใบแจ้งซ่อม',url:link}]};
  // chat message: Teams builds the phone notification preview from this text, so the first lines carry the job itself
- const urg=(IURG[j.iurg]||[])[1]||'–';
+ const urg=(IURG[j.iurg]||[])[1]||CSHORT[catOf(j)]||'–';
  // the user's pattern: machine (urgency) / symptom | department / reporter – time; the job number rides on the link line
  // all-caps words longer than 3 letters are softened (AUTOMATIC -> Automatic) so the phone banner is easier to read
  const soft=t=>String(t||'').replace(/\b[A-Z]{4,}\b/g,w=>w[0]+w.slice(1).toLowerCase());
