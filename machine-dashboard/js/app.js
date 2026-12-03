@@ -731,7 +731,7 @@ function stepDetail(j,s){const d=j.done[s],no=s==='M3'&&j.cancelled;if(!d&&!no)r
  return `<div class="sdet" role="region" aria-label="ข้อมูลขั้นตอน ${s}"><h4>${s} ${MSTEPS[s][0]}</h4>${kv([...head,...rows])}</div>`;}
 let stepOpen=null;
 function closedSec(j){const tp=j.tpmChk;
- return `<div class="sec csec"><div class="chead"><h3>${j.cancelled?'ปิดงานโดยไม่ดำเนินการ':'ปิดงานแล้ว'}</h3><p class="m">${enDT(closedAt(j))} · ใช้เวลารวม ${dur(hrs(j.repAt,closedAt(j)))}</p></div>
+ return `<div class="sec csec ${j.cancelled?'no':''}"><div class="chead"><h3>${j.cancelled?'ปิดงานโดยไม่ดำเนินการ':'ปิดงานแล้ว'}</h3><p class="m">${enDT(closedAt(j))} · ใช้เวลารวม ${dur(hrs(j.repAt,closedAt(j)))}</p></div>
   ${kv([['สาเหตุที่พบ',esc(j.rcause||'')],[j.cancelled?'เหตุผล':'วิธีแก้ไข',esc(j.cancelled?(j.fix||'').replace(/^ไม่ดำเนินการ: /,''):j.fix||'')],...tpmRows(tp),tp&&tp.reviewBy?['ทบทวนโดย',esc(tp.reviewBy)]:null])}</div>
   ${tp&&tp.rel==='unsure'&&isSup()?`<form class="sec" id="tpmRev" novalidate><h3>ทบทวน TPM (หัวหน้างาน)</h3>${tpmForm(j,false)}<div class="ferr mt" id="revErr"></div><div class="actions"><button class="btn pri" type="button" data-rev>บันทึกผลทบทวน</button></div></form>`:''}`;}
 
