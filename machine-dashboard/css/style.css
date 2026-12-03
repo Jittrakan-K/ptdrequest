@@ -126,8 +126,8 @@ input[type=checkbox],input[type=radio]{width:auto;flex:none;margin-top:4px}
 .kpi,.hbar,.mchart .g{-webkit-tap-highlight-color:transparent;user-select:none}
 .steps em{display:block;font-style:normal;margin-top:4px;line-height:1.25;padding:0 2px}
 .log{font-size:13px;color:var(--muted);margin:0;padding-left:18px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--steel);color:var(--steel-ink);padding:10px 18px;border-radius:8px;z-index:80;font-size:14px;box-shadow:0 6px 20px var(--shadow);max-width:90vw}
-.dlg{position:fixed;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;z-index:90;padding:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--steel);color:var(--steel-ink);padding:10px 18px;border-radius:8px;z-index:220;font-size:14px;box-shadow:0 6px 20px var(--shadow);max-width:90vw}
+.dlg{position:fixed;inset:0;background:var(--scrim);display:flex;align-items:center;justify-content:center;z-index:150;padding:12px}
 .dlg .box{background:var(--panel);border-radius:10px;padding:20px;max-width:460px;width:100%;border-top:1px solid var(--line)}
 .mchart{width:100%;height:auto;display:block}
 .mchart text{font-size:11px;fill:var(--muted)}
