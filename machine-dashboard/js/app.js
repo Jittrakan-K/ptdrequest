@@ -263,9 +263,11 @@ function renderShell(){
  document.querySelectorAll('#nav .grp').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('grp')){if(n.tagName==='A')any=true;n=n.nextElementSibling;}g.hidden=!any;});
  if($('#navLogin'))$('#navLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
  if($('#navMore'))$('#navMore').onclick=e=>{e.stopPropagation();moreSheet();};
- $('#who').innerHTML=u?`<button class="ib" id="qrScan" title="สแกน QR เครื่องจักร" aria-label="สแกน QR เครื่องจักร">${ico('scan')}</button>${has('admin')?Chrome.previewBtn():''}<button class="bell ib" id="bell" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">${ico('bell')}<span id="bellN" hidden></span></button>
+ // links out: the start page and the Workspace (Design team), shown signed in or not
+ const out=`<a class="ib" href="../index.html" title="หน้าแรก" aria-label="กลับหน้าแรก">${ico('home')}</a><a class="ib" href="../pt-workspace/index.html" title="สลับไป Workspace (ทีม Design)" aria-label="สลับไป Workspace ทีม Design">${ico('design')}</a>`;
+ $('#who').innerHTML=out+(u?`<button class="ib" id="qrScan" title="สแกน QR เครื่องจักร" aria-label="สแกน QR เครื่องจักร">${ico('scan')}</button>${has('admin')?Chrome.previewBtn():''}<button class="bell ib" id="bell" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">${ico('bell')}<span id="bellN" hidden></span></button>
   ${Chrome.userMenu(u,[{id:'myPin',ic:'key',t:'เปลี่ยน PIN'},{id:'lgOut',ic:'logout',t:'ออกจากระบบ',cls:'danger'}])}`
-  :`<button class="btn sm pri" id="topLogin">เข้าสู่ระบบ</button>`;
+  :`<button class="btn sm pri" id="topLogin">เข้าสู่ระบบ</button>`);
  if(u){Chrome.bindMenu();$('#lgOut').onclick=()=>logout('ออกจากระบบแล้ว');$('#myPin').onclick=pinDialog;$('#bell').onclick=e=>{e.stopPropagation();toggleNotif();};
   if($('#mobPrev'))$('#mobPrev').onclick=Chrome.mobilePreview;$('#qrScan').onclick=openScanner;}
  else $('#topLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};

@@ -432,6 +432,8 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .moresheet svg.i{width:19px;height:19px;margin:0;flex:none;color:var(--accent)}
 }
 @media (min-width:641px){.nmore{display:none}}
+/* phone: the top bar holds home, Design, scan, bell and account, so the brand shows the logo only */
+@media (max-width:560px){.top .brand .bdiv,.top .brand>div{display:none}}
 @media (max-width:400px){
   .top .brand{gap:8px}
   .top .brand .logo{height:19px}
