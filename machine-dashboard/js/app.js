@@ -594,14 +594,15 @@ function filtered(){const q=LF.q.trim().toLowerCase();return DB.jobs.filter(j=>{
  if(/^M\d$/.test(LF.st)&&k!==LF.st)return false;if(LF.z&&j.z!==LF.z)return false;if(LF.c&&catOf(j)!==LF.c)return false;
  if(q){const a=AMAP[j.m]||{};if(![j.id,j.m,a.name,j.need,j.reqNeed,j.reqName,...j.techs].join(' ').toLowerCase().includes(q))return false;}return true;}).sort((a,b)=>b.repAt.localeCompare(a.repAt));}
 function vList(){const L=filtered(),P=L.slice(page*PAGE,page*PAGE+PAGE),pages=Math.max(1,Math.ceil(L.length/PAGE));
- return `<h1>รายการงาน</h1><p class="sub">พบ ${L.length} งาน คลิกแถวเพื่อเปิดรายละเอียดและอัปเดตขั้นตอน</p>
+ return `<div class="lhead"><div><h1>รายการงาน</h1><p class="sub">พบ ${L.length} งาน คลิกแถวเพื่อเปิดรายละเอียดและอัปเดตขั้นตอน</p></div><button class="btn" type="button" id="lX">${ico('sheet')}ส่งออก Excel</button></div>
  <div class="filters card"><label class="q"><span class="vh">ค้นหา</span>${ico('search')}<input type="search" id="lQ" value="${esc(LF.q)}" placeholder="ค้นหาเลขที่ เครื่อง อาการ ผู้แจ้ง หรือช่าง"></label>
   <label><span class="vh">สถานะ</span><select id="lSt">${opt([['','ทั้งหมด'],['open','ยังไม่ปิด'],['bd','Breakdown ที่ยังไม่ปิด'],['parts','รออนุมัติ / รออะไหล่'],...Object.keys(MSTEPS).map(k=>[k,k+' '+MSTEPS[k][1]]),['closed','ปิดงานแล้ว']],LF.st)}</select></label>
   <label><span class="vh">พื้นที่</span><select id="lZ"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),LF.z)}</select></label>
   <label><span class="vh">หมวดงาน</span><select id="lC"><option value="">ทุกหมวด</option>${opt(CATK.map(c=>[c,c]),LF.c)}</select></label></div>
  <div class="card jlist">${jobTable(P,'ไม่พบงาน')}</div>
  ${pages>1?`<div class="pager">หน้า ${page+1}/${pages} <button class="btn sm" id="pgP" ${page?'':'disabled'}>‹</button><button class="btn sm" id="pgN" ${page<pages-1?'':'disabled'}>›</button></div>`:''}`;}
-function bindList(){const re=()=>{page=0;const p=$('#lQ').selectionStart;route();const q=$('#lQ');q.focus();try{q.setSelectionRange(p,p);}catch(e){}};
+function bindList(){const lx=$('#lX');if(lx)lx.onclick=()=>exportDialog();
+const re=()=>{page=0;const p=$('#lQ').selectionStart;route();const q=$('#lQ');q.focus();try{q.setSelectionRange(p,p);}catch(e){}};
  $('#lQ').oninput=e=>{LF.q=e.target.value;re();};[['lSt','st'],['lZ','z'],['lC','c']].forEach(([id,k])=>$('#'+id).onchange=e=>{LF[k]=e.target.value;page=0;route();});
  if($('#pgP'))$('#pgP').onclick=()=>{page--;route();};if($('#pgN'))$('#pgN').onclick=()=>{page++;route();};}
 

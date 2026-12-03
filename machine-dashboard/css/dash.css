@@ -571,3 +571,7 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 .checks.symgrid label:has(input:checked){border-color:var(--accent-line);background:var(--accent-soft)}
 .checks.symgrid input{flex:none;margin:2px 0 0;width:16px;height:16px}
 @media (max-width:640px){.checks.symgrid{grid-template-columns:1fr;gap:6px}}
+
+/* job list header: title with the Excel export beside it */
+.lhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lhead .btn{flex:none;margin-bottom:6px}
