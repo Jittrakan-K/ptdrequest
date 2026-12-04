@@ -103,6 +103,13 @@ const dur=h=>{if(!Number.isFinite(h))return '–';const m=Math.max(0,Math.round(
 const tmr=from=>validT(from)?`<b class="tmr" data-from="${esc(from)}">${dur(hrs(from,new Date()))}</b>`:'<b>–</b>';
 setInterval(()=>{const n=new Date();document.querySelectorAll('.tmr').forEach(e=>{e.textContent=dur(hrs(e.dataset.from,n));});document.querySelectorAll('.qr[data-rep]').forEach(r=>r.classList.toggle('late',hrs(r.dataset.rep,n)>=1));},20000);
 const arrived=j=>!!(j.arrive&&j.arrive.t);
+function qStage(j){
+ if(arrived(j))return {cls:'on',st:'on',from:j.arrive.t,lbl:'กำลังซ่อม'};
+ const m1=j.done&&j.done.M1&&validT(j.done.M1.t)?j.done.M1.t:'';
+ const from=m1||j.repAt,late=validT(from)&&hrs(from,new Date())>=1;
+ if(m1)return {cls:late?'wait late':'wait',st:late?'late':'wait',from,lbl:'รอเริ่มซ่อม'};
+ return {cls:late?'claim late':'claim',st:late?'late':'claim',from,lbl:'รอรับงาน'};
+}
 const age=h=>h<1?Math.max(1,Math.round(h*60))+' นาที':h<48?(+h.toFixed(h<10?1:0))+' ชม.':Math.round(h/24)+' วัน';
 const opt=(arr,sel)=>arr.map(([v,t])=>`<option value="${esc(v)}" ${v===sel?'selected':''}>${esc(t)}</option>`).join('');
 function toast(t){document.querySelectorAll('.toast').forEach(x=>x.remove());const el=document.createElement('div');el.className='toast';el.textContent=t;document.body.appendChild(el);setTimeout(()=>el.remove(),3200);}
@@ -627,15 +634,15 @@ function vHome(){
  // KPI cell: value in large type, its unit set small beside it; caption turns the alert colour when al>0
  const U=v=>String(v).replace(/(\d+)\s*([^\d\s]+)/g,'$1<small>$2</small>');
  const T=(v,u,l,s,c,go,al)=>`<button class="kt ${al?'al':''} ${v===0||v==='–'?'zero':''}" style="--c:${c}" title="${esc(l+' – '+s)}" ${go?`data-golist='${JSON.stringify(go)}'`:''}><span class="kl">${l}</span><span class="kv">${u?`${v}<small>${u}</small>`:U(v)}</span><span class="ks">${s}</span></button>`;
- // live queue: optional urgency filter, longest running timer first (wait time, or repair time once the tech arrived)
- const qT=j=>arrived(j)?j.arrive.t:j.repAt,QA=open.filter(j=>!HF.u||j.iurg===HF.u),Q=QA.slice().sort((a,b)=>qT(a).localeCompare(qT(b))),QN=8;
- // row colour: light blue once a technician has started at the machine, else light yellow while waiting under 1 h, red at 1 h or more
- const qRow=j=>{const a=AMAP[j.m]||{},on=arrived(j),st=on?'on':hrs(j.repAt,new Date())>=1?'wait late':'wait',dept=deptName(j.dept||ZDEPT[j.z]);return `<button class="qr ${st} ${j.iurg==='S'?'urg':''}" data-open="${esc(j.id)}"${on?'':` data-rep="${esc(j.repAt)}"`}>
+ // live queue: optional urgency filter, longest running current-stage timer first
+ const qT=j=>qStage(j).from,QA=open.filter(j=>!HF.u||j.iurg===HF.u),Q=QA.slice().sort((a,b)=>qT(a).localeCompare(qT(b))),QN=8;
+ // row colour: light orange waiting for claim (<1h), light yellow waiting to start (<1h), red waiting >=1h, light blue repairing
+ const qRow=j=>{const a=AMAP[j.m]||{},sg=qStage(j),dept=deptName(j.dept||ZDEPT[j.z]);return `<button class="qr ${sg.cls} ${j.iurg==='S'?'urg':''}" data-open="${esc(j.id)}"${sg.st==='on'?'':` data-rep="${esc(sg.from)}"`}>
    <span class="qid"><b>${esc(j.id)}</b><small>${shortDT(j.repAt)}</small>${j.iurg==='S'?`<em>${ico('siren')}Super High</em>`:''}</span>
    <span class="qm"><b title="${esc(j.m)}">${esc(j.m)}</b><small title="${esc(a.name||'')}">${esc(a.name||'')}</small></span>
    <span class="qs">${stChip(j)}<span class="qtech">${j.techs.length?teamL(j.techs):'ยังไม่มีช่างรับ'}</span></span>
    <span class="qd" title="${esc(dept)}"><small>แผนก</small><b>${esc(dept.replace(/\s*Production$/i,'')||'–')}</b></span>
-   <span class="qt">${tmr(on?j.arrive.t:j.repAt)}<small>${on?'กำลังซ่อม':'รอช่าง'}</small></span></button>`;};
+   <span class="qt">${tmr(sg.from)}<small>${sg.lbl}</small></span></button>`;};
  const P=pool().slice().sort((a,b)=>b.repAt.localeCompare(a.repAt));
  const feed=j=>{const a=AMAP[j.m]||{};return `<div class="fc ${freshIds.has(j.id)?'flash':''}"><span class="adot"></span><div class="popb"><small>รอช่าง ${tmr(j.repAt)}</small><b>${esc(j.id)} ${esc(j.m)}</b><span>${esc(a.name||'')}</span>${j.reqNeed?`<span class="popn">${esc(j.reqNeed)}</span>`:''}
   <div class="popa"><button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</div></div></div>`;};
@@ -655,7 +662,7 @@ function vHome(){
    ${T(fixC.length?dur(fixT):'–','','เวลาซ่อมรวม',fixC.length?`จาก ${fixC.length} งานที่ปิดแล้ว`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0)}</div></section></div>
  <div class="cols2 mt dgrid">
   <div class="card qcard"><div class="chd"><div><h2>งานที่ยังเปิด (${QA.length})</h2><p class="m">เรียงจากเวลานานที่สุด นับเวลาสดทุก 20 วินาที</p></div><div class="row qtools"><button type="button" class="btn sm qcap" id="qCap" title="แคปภาพเฉพาะส่วนงานที่ยังเปิด (PNG)">${PH_ICO.cam}<span>แคปภาพ</span></button><select id="hU" aria-label="ระดับความเร่งด่วน"><option value="">ทุกระดับ</option>${opt(Object.entries(IURG).map(([k,v])=>[k,v[1]]),HF.u)}</select>${QA.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div></div>
-   <div class="legend qleg"><span><b style="background:var(--q-wait-dot)"></b>รอช่าง &lt; 1 ชม.</span><span><b style="background:var(--q-late-dot)"></b>รอช่าง ≥ 1 ชม.</span><span><b style="background:var(--q-on-dot)"></b>กำลังซ่อม</span></div>
+   <div class="legend qleg"><span><b style="background:var(--q-claim-dot)"></b>รอรับงาน &lt; 1 ชม.</span><span><b style="background:var(--q-wait-dot)"></b>รอเริ่มซ่อม &lt; 1 ชม.</span><span><b style="background:var(--q-late-dot)"></b>รอนาน ≥ 1 ชม.</span><span><b style="background:var(--q-on-dot)"></b>กำลังซ่อม</span></div>
    ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${QA.length>QN?`<p class="m qmore">และอีก ${QA.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>${HF.u?'ไม่มีงานค้างในระดับนี้':'ไม่มีงานค้าง'}</b><span>${HF.u?`ไม่มีงานระดับ ${IURG[HF.u][1]} ที่เปิดอยู่`:'เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่'}</span></div>`}</div>
   <div class="card fcard ${P.length?'on':''}" aria-live="polite"><div class="chd"><div><h2>${P.length?'<span class="adot"></span>':''}การแจ้งเตือน (${P.length})</h2><p class="m">งานที่ยังไม่มีช่างรับ ใหม่สุดขึ้นก่อน</p></div></div>
    ${P.length?`<div class="feed">${P.slice(0,4).map(feed).join('')}</div>${P.length>4?`<p class="m qmore">และอีก ${P.length-4} งาน ดูได้ในงานที่ยังเปิด</p>`:''}`:`<div class="qempty sm">${ico('done')}<b>ไม่มีงานรอช่างรับ</b></div>`}</div>
@@ -668,24 +675,23 @@ function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onc
  document.querySelectorAll('[data-golist]').forEach(el=>el.onclick=()=>{const g=JSON.parse(el.dataset.golist);LF={q:g.q||'',st:g.st===undefined?'open':g.st,z:g.z||HF.z,c:HF.c};go('list');});}
 function captureOpenJobs(){
  const base=DB.jobs.filter(j=>(!HF.z||j.z===HF.z)&&(!HF.c||catOf(j)===HF.c));
- const open=base.filter(isOpen),qT=j=>arrived(j)?j.arrive.t:j.repAt;
+ const open=base.filter(isOpen),qT=j=>qStage(j).from;
  const QA=open.filter(j=>!HF.u||j.iurg===HF.u),Q=QA.slice().sort((a,b)=>qT(a).localeCompare(qT(b)));
  const cs=getComputedStyle(document.documentElement),cv=(k,fb)=>cs.getPropertyValue(k).trim()||fb;
  const bg=cv('--panel','#ffffff'),line=cv('--line2','#d8dde6'),ink=cv('--ink','#171a21'),muted=cv('--muted','#647084'),
-  bad=cv('--bad','#dc2626'),warn=cv('--warn','#b45309'),accent=cv('--accent','#15366f'),
+  bad=cv('--bad','#dc2626'),warn=cv('--warn','#b45309'),claimInk=cv('--q-claim-ink','#c2410c'),accent=cv('--accent','#15366f'),
   pillBg=cv('--bad-soft','#fee2e2'),leadBg=cv('--accent-soft','#e8eef8');
  const font='"IBM Plex Sans Thai",system-ui,sans-serif',mono='"IBM Plex Mono",monospace';
  const W=1040,padX=24,padTop=22,padBot=22,dpr=2;
  const rr=(ctx,x,y,w,h,r)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();};
  const trunc=(ctx,txt,maxW)=>{txt=String(txt||'');if(ctx.measureText(txt).width<=maxW)return txt;let s=txt;while(s.length>1&&ctx.measureText(s+'…').width>maxW)s=s.slice(0,-1);return s+'…';};
  // measure row heights first
- const mCanvas=document.createElement('canvas'),mCtx=mCanvas.getContext('2d');
  const rowMeta=Q.map(j=>{
-  const a=AMAP[j.m]||{},on=arrived(j),waitH=safeHrs(j.repAt,new Date())||0,st=on?'on':waitH>=1?'late':'wait';
+  const a=AMAP[j.m]||{},sg=qStage(j);
   const techs=j.techs&&j.techs.length?j.techs:['ยังไม่มีช่างรับ'];
   const c1H=j.iurg==='S'?62:40,c3H=22+techs.length*19;
   const h=Math.max(66,Math.max(c1H,c3H)+22);
-  return {j,a,on,st,techs,h};
+  return {j,a,sg,techs,h};
  });
  const headH=86,gap=8;
  const bodyH=rowMeta.length?rowMeta.reduce((s,r)=>s+r.h,0)+gap*(rowMeta.length-1):96;
@@ -705,14 +711,14 @@ function captureOpenJobs(){
  ctx.textAlign='right';ctx.fillStyle=muted;ctx.font=`500 12.5px ${font}`;
  ctx.fillText('Production Technology (Machine)',W-padX,padTop+4);
  ctx.textAlign='left';
- // 3-dot legend
+ // 4-dot legend
  const legY=padTop+52;
- const legs=[[cv('--q-wait-dot','#d97706'),'รอช่าง < 1 ชม.'],[cv('--q-late-dot','#dc2626'),'รอช่าง ≥ 1 ชม.'],[cv('--q-on-dot','#2563eb'),'กำลังซ่อม']];
+ const legs=[[cv('--q-claim-dot','#ea580c'),'รอรับงาน < 1 ชม.'],[cv('--q-wait-dot','#d97706'),'รอเริ่มซ่อม < 1 ชม.'],[cv('--q-late-dot','#dc2626'),'รอนาน ≥ 1 ชม.'],[cv('--q-on-dot','#2563eb'),'กำลังซ่อม']];
  let lx=padX;ctx.font=`400 12px ${font}`;
  legs.forEach(([col,lbl])=>{
   ctx.fillStyle=col;ctx.beginPath();ctx.arc(lx+4.5,legY+7.5,4.5,0,Math.PI*2);ctx.fill();
   ctx.fillStyle=muted;ctx.fillText(lbl,lx+14,legY+1);
-  lx+=ctx.measureText(lbl).width+32;
+  lx+=ctx.measureText(lbl).width+30;
  });
  // rows
  let y=padTop+headH;
@@ -726,9 +732,10 @@ function captureOpenJobs(){
   ctx.textAlign='left';
  }else{
   const c1=padX+14,c2=padX+142,c3=padX+438,c4=padX+694,c5=W-padX-14;
-  rowMeta.forEach(({j,a,on,st,techs,h})=>{
-   const rBg=st==='on'?cv('--q-on-bg','#e3f0fe'):st==='late'?cv('--q-late-bg','#fde2e2'):cv('--q-wait-bg','#fef7d6');
-   const rBd=st==='on'?cv('--q-on-bd','#93c5fd'):st==='late'?cv('--q-late-bd','#fca5a5'):cv('--q-wait-bd','#fcd34d');
+  rowMeta.forEach(({j,a,sg,techs,h})=>{
+   const st=sg.st;
+   const rBg=st==='on'?cv('--q-on-bg','#e3f0fe'):st==='late'?cv('--q-late-bg','#fde2e2'):st==='claim'?cv('--q-claim-bg','#ffedd5'):cv('--q-wait-bg','#fef7d6');
+   const rBd=st==='on'?cv('--q-on-bd','#93c5fd'):st==='late'?cv('--q-late-bd','#fca5a5'):st==='claim'?cv('--q-claim-bd','#fdba74'):cv('--q-wait-bd','#fcd34d');
    ctx.fillStyle=rBg;rr(ctx,padX,y,W-padX*2,h,10);ctx.fill();
    ctx.strokeStyle=rBd;ctx.lineWidth=1;rr(ctx,padX+.5,y+.5,W-padX*2-1,h-1,10);ctx.stroke();
    const ry=y+12;
@@ -745,7 +752,7 @@ function captureOpenJobs(){
    ctx.fillStyle=muted;ctx.font=`400 12.5px ${font}`;ctx.fillText(trunc(ctx,a.name||'',280),c2,ry+21);
    // col 3: step + tech team
    const k=curStep(j),stTxt=k?`${k} ${MSTEPS[k][1]}`:'ปิดงาน';
-   const dotCol=k==='M1'?cv('--q-wait-dot','#d97706'):k==='M3'||k==='M4'?warn:accent;
+   const dotCol=k==='M1'?cv('--q-claim-dot','#ea580c'):k==='M3'||k==='M4'?warn:accent;
    ctx.fillStyle=dotCol;ctx.beginPath();ctx.arc(c3+4,ry+9,4,0,Math.PI*2);ctx.fill();
    ctx.fillStyle=ink;ctx.font=`600 13.5px ${font}`;ctx.fillText(trunc(ctx,stTxt,230),c3+14,ry+1);
    ctx.font=`400 12.5px ${font}`;
@@ -767,11 +774,11 @@ function captureOpenJobs(){
    ctx.fillStyle=muted;ctx.font=`400 11.5px ${font}`;ctx.fillText('แผนก',c4,ry+1);
    ctx.fillStyle=ink;ctx.font=`600 13.5px ${font}`;ctx.fillText(trunc(ctx,dept,115),c4,ry+18);
    // col 5: duration + state
-   const elapsed=safeHrs(on?j.arrive.t:j.repAt,new Date());
+   const elapsed=safeHrs(sg.from,new Date());
    ctx.textAlign='right';
-   ctx.fillStyle=st==='late'?bad:st==='wait'?warn:ink;
+   ctx.fillStyle=st==='late'?bad:st==='claim'?claimInk:st==='wait'?warn:ink;
    ctx.font=`600 15px ${font}`;ctx.fillText(elapsed!=null?dur(elapsed):'–',c5,ry);
-   ctx.fillStyle=muted;ctx.font=`400 12px ${font}`;ctx.fillText(on?'กำลังซ่อม':'รอช่าง',c5,ry+21);
+   ctx.fillStyle=muted;ctx.font=`400 12px ${font}`;ctx.fillText(sg.lbl,c5,ry+21);
    ctx.textAlign='left';
    y+=h+gap;
   });
