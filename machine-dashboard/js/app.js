@@ -96,8 +96,10 @@ const enDT=s=>s?`${enD(s)} (${s.slice(11,16)})`:'–';
 const thDT=enDT;
 const shortDT=s=>s?(s.slice(0,10)===now().slice(0,10)?'วันนี้ ':`${+s.slice(8,10)} ${EN_M[+s.slice(5,7)-1]} `)+s.slice(11,16):'–'; // compact lists: today shows only the time // one date style across the app: 2 Dec 2026 (12:45)
 /* live timers: <b class="tmr" data-from="..."> is refreshed every 20 s */
-const dur=h=>{const m=Math.max(0,Math.round(h*60));return m<60?m+' นาที':m<2880?Math.floor(m/60)+' ชม. '+pad(m%60)+' นาที':Math.floor(m/1440)+' วัน '+Math.floor(m%1440/60)+' ชม.';};
-const tmr=from=>`<b class="tmr" data-from="${esc(from)}">${dur(hrs(from,new Date()))}</b>`;
+const validT=s=>!!s&&Number.isFinite(new Date(s).getTime());
+const safeHrs=(a,b)=>validT(a)&&validT(b)?Math.max(0,hrs(a,b)):null;
+const dur=h=>{if(!Number.isFinite(h))return '–';const m=Math.max(0,Math.round(h*60));return m<60?m+' นาที':m<2880?Math.floor(m/60)+' ชม. '+pad(m%60)+' นาที':Math.floor(m/1440)+' วัน '+Math.floor(m%1440/60)+' ชม.';};
+const tmr=from=>validT(from)?`<b class="tmr" data-from="${esc(from)}">${dur(hrs(from,new Date()))}</b>`:'<b>–</b>';
 setInterval(()=>{const n=new Date();document.querySelectorAll('.tmr').forEach(e=>{e.textContent=dur(hrs(e.dataset.from,n));});document.querySelectorAll('.qr[data-rep]').forEach(r=>r.classList.toggle('late',hrs(r.dataset.rep,n)>=1));},20000);
 const arrived=j=>!!(j.arrive&&j.arrive.t);
 const age=h=>h<1?Math.max(1,Math.round(h*60))+' นาที':h<48?(+h.toFixed(h<10?1:0))+' ชม.':Math.round(h/24)+' วัน';
@@ -120,7 +122,7 @@ const idPre=t=>'MR'+t.slice(2,4);
 
 const assignAt=j=>addH(j.repAt,(DB.cfg.assignAfter[j.iurg]||60)/60);
 // team names one per line; with more than one, the first (lead tech) carries a small "หลัก" tag
-const teamL=t=>t.length>1?`<span class="tlist">${t.map((n,i)=>`<span>${esc(n)}${i?'':'<em>หลัก</em>'}</span>`).join('')}</span>`:esc(t[0]||'');
+const teamL=t=>`<span class="tlist">${t.map((n,i)=>`<span><span class="tn">${esc(n)}</span>${t.length>1&&!i?'<em>หลัก</em>':''}</span>`).join('')}</span>`;
 const canAssign=j=>curStep(j)==='M1'&&!j.techs.length&&(now()>=assignAt(j)||has('admin'));
 const pool=()=>DB.jobs.filter(j=>!j.cancelled&&curStep(j)==='M1'&&!j.techs.length).sort((a,b)=>(a.iurg==='S'?0:1)-(b.iurg==='S'?0:1)||a.repAt.localeCompare(b.repAt));
 
@@ -625,11 +627,12 @@ function vHome(){
  const T=(v,u,l,s,c,go,al)=>`<button class="kt ${al?'al':''} ${v===0||v==='–'?'zero':''}" style="--c:${c}" title="${esc(l+' – '+s)}" ${go?`data-golist='${JSON.stringify(go)}'`:''}><span class="kl">${l}</span><span class="kv">${u?`${v}<small>${u}</small>`:U(v)}</span><span class="ks">${s}</span></button>`;
  // live queue: optional urgency filter, longest running timer first (wait time, or repair time once the tech arrived)
  const qT=j=>arrived(j)?j.arrive.t:j.repAt,QA=open.filter(j=>!HF.u||j.iurg===HF.u),Q=QA.slice().sort((a,b)=>qT(a).localeCompare(qT(b))),QN=8;
- // row colour: green once a technician has started at the machine, else yellow while waiting under 1 h, red after
- const qRow=j=>{const a=AMAP[j.m]||{},on=arrived(j),st=on?'on':hrs(j.repAt,new Date())>=1?'wait late':'wait';return `<button class="qr ${st} ${j.iurg==='S'?'urg':''}" data-open="${esc(j.id)}"${on?'':` data-rep="${esc(j.repAt)}"`}>
-   <span class="qid">${j.iurg==='S'?`<em>${ico('siren')}Super High</em>`:''}${esc(j.id)}<small>${shortDT(j.repAt)}</small></span><span class="qm"><b>${esc(j.m)}</b><small>${esc(a.name||'')}</small></span>
-   <span class="qs">${stChip(j)}<small>${j.techs.length?teamL(j.techs):'ยังไม่มีช่างรับ'}</small></span>
-   <span class="qd" title="${esc(deptName(j.dept||ZDEPT[j.z]))}"><small>แผนก</small><b>${esc(deptName(j.dept||ZDEPT[j.z]).replace(/\s*Production$/i,'')||'–')}</b></span>
+ // row colour: light blue once a technician has started at the machine, else light yellow while waiting under 1 h, red at 1 h or more
+ const qRow=j=>{const a=AMAP[j.m]||{},on=arrived(j),st=on?'on':hrs(j.repAt,new Date())>=1?'wait late':'wait',dept=deptName(j.dept||ZDEPT[j.z]);return `<button class="qr ${st} ${j.iurg==='S'?'urg':''}" data-open="${esc(j.id)}"${on?'':` data-rep="${esc(j.repAt)}"`}>
+   <span class="qid"><b>${esc(j.id)}</b><small>${shortDT(j.repAt)}</small>${j.iurg==='S'?`<em>${ico('siren')}Super High</em>`:''}</span>
+   <span class="qm"><b title="${esc(j.m)}">${esc(j.m)}</b><small title="${esc(a.name||'')}">${esc(a.name||'')}</small></span>
+   <span class="qs">${stChip(j)}<span class="qtech">${j.techs.length?teamL(j.techs):'ยังไม่มีช่างรับ'}</span></span>
+   <span class="qd" title="${esc(dept)}"><small>แผนก</small><b>${esc(dept.replace(/\s*Production$/i,'')||'–')}</b></span>
    <span class="qt">${tmr(on?j.arrive.t:j.repAt)}<small>${on?'กำลังซ่อม':'รอช่าง'}</small></span></button>`;};
  const P=pool().slice().sort((a,b)=>b.repAt.localeCompare(a.repAt));
  const feed=j=>{const a=AMAP[j.m]||{};return `<div class="fc ${freshIds.has(j.id)?'flash':''}"><span class="adot"></span><div class="popb"><small>รอช่าง ${tmr(j.repAt)}</small><b>${esc(j.id)} ${esc(j.m)}</b><span>${esc(a.name||'')}</span>${j.reqNeed?`<span class="popn">${esc(j.reqNeed)}</span>`:''}
@@ -650,6 +653,7 @@ function vHome(){
    ${T(fixC.length?dur(fixT):'–','','เวลาซ่อมรวม',fixC.length?`จาก ${fixC.length} งานที่ปิดแล้ว`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0)}</div></section></div>
  <div class="cols2 mt dgrid">
   <div class="card qcard"><div class="chd"><div><h2>งานที่ยังเปิด (${QA.length})</h2><p class="m">เรียงจากเวลานานที่สุด นับเวลาสดทุก 20 วินาที</p></div><div class="row qtools"><select id="hU" aria-label="ระดับความเร่งด่วน"><option value="">ทุกระดับ</option>${opt(Object.entries(IURG).map(([k,v])=>[k,v[1]]),HF.u)}</select>${QA.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div></div>
+   <div class="legend qleg"><span><b style="background:var(--q-wait-dot)"></b>รอช่าง &lt; 1 ชม.</span><span><b style="background:var(--q-late-dot)"></b>รอช่าง ≥ 1 ชม.</span><span><b style="background:var(--q-on-dot)"></b>กำลังซ่อม</span></div>
    ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${QA.length>QN?`<p class="m qmore">และอีก ${QA.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>${HF.u?'ไม่มีงานค้างในระดับนี้':'ไม่มีงานค้าง'}</b><span>${HF.u?`ไม่มีงานระดับ ${IURG[HF.u][1]} ที่เปิดอยู่`:'เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่'}</span></div>`}</div>
   <div class="card fcard ${P.length?'on':''}" aria-live="polite"><div class="chd"><div><h2>${P.length?'<span class="adot"></span>':''}การแจ้งเตือน (${P.length})</h2><p class="m">งานที่ยังไม่มีช่างรับ ใหม่สุดขึ้นก่อน</p></div></div>
    ${P.length?`<div class="feed">${P.slice(0,4).map(feed).join('')}</div>${P.length>4?`<p class="m qmore">และอีก ${P.length-4} งาน ดูได้ในงานที่ยังเปิด</p>`:''}`:`<div class="qempty sm">${ico('done')}<b>ไม่มีงานรอช่างรับ</b></div>`}</div>
@@ -1002,10 +1006,29 @@ function startRepair(id,via){const u=meUser(),j=DB.jobs.find(x=>x.id===id);if(!u
  j.arrive={t,by:tn,via};j.log.push({t,x:`${tn} เริ่มซ่อมที่หน้าเครื่อง${via==='qr'?' (สแกน QR)':''} ใช้เวลารอช่าง ${dur(hrs(j.repAt,t))}`});
  save();toast(`เริ่มจับเวลาซ่อม ${j.id} แล้ว`);if(!$('#modal').hidden&&curJob===j.id)renderJob();refreshView();}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-start]');if(b){e.stopPropagation();startRepair(b.dataset.start,b.dataset.via||'btn');}});
-function timeSec(j){const open=isOpen(j),end=j.done.M5&&j.done.M5.t,a=j.arrive;
- const wait=a?`<b>${dur(hrs(j.repAt,a.t))}</b>`:open?tmr(j.repAt):'<b>–</b>',fix=a?(open?tmr(a.t):end?`<b>${dur(hrs(a.t,end))}</b>`:'<b>–</b>'):'<b>–</b>';
- return `<div class="sec tsec"><div class="tfig"><small>รอช่างถึงหน้าเครื่อง</small>${wait}${a?`<span class="m">${esc(a.by)} เริ่ม ${enDT(a.t)}${a.via==='qr'?' (QR)':''}</span>`:''}</div>
-  <div class="tfig"><small>เวลาซ่อม</small>${fix}${a&&!open&&end?`<span class="m">ปิดงาน ${enDT(end)}</span>`:''}</div>
+function jobTimes(j){
+ const end=j.done&&j.done.M5&&validT(j.done.M5.t)?j.done.M5.t:'',open=isOpen(j)&&!end&&!j.cancelled,rep=validT(j.repAt)?j.repAt:'',
+  m1=j.done&&j.done.M1&&validT(j.done.M1.t)?j.done.M1:null,arr=j.arrive&&validT(j.arrive.t)?j.arrive:null;
+ const fig=(l,v,sub,idle=false)=>({l,v,sub,idle});
+ let f1;
+ if(m1){const h=safeHrs(rep,m1.t);f1=fig('รอช่างกดรับงาน',h!=null?`<b>${dur(h)}</b>`:'<b>–</b>',`${m1.by?esc(m1.by)+' รับงาน ':'รับงาน '}${enDT(m1.t)}`,h==null);}
+ else if(open&&!arr){f1=fig('รอช่างกดรับงาน',tmr(rep),'ยังไม่มีช่างรับงาน',!rep);}
+ else{f1=fig('รอช่างกดรับงาน','<b>–</b>','ไม่มีข้อมูลรับงาน',true);}
+ let f2;
+ if(arr){
+  const h=m1?safeHrs(m1.t,arr.t):null,sub=`${arr.by?esc(arr.by)+' เริ่ม ':'เริ่ม '}${enDT(arr.t)}${arr.via==='qr'?' (QR)':''}`;
+  f2=fig('รอเริ่มซ่อม (หลังรับงาน)',h!=null?`<b>${dur(h)}</b>`:'<b>–</b>',sub,h==null);
+ }else if(m1&&open){f2=fig('รอเริ่มซ่อม (หลังรับงาน)',tmr(m1.t),'รอช่างเริ่มซ่อมที่หน้าเครื่อง');}
+ else{f2=fig('รอเริ่มซ่อม (หลังรับงาน)','<b>–</b>',open?'รอช่างกดรับงานก่อน':'ไม่มีข้อมูลเริ่มซ่อม',true);}
+ let f3;
+ if(arr){
+  if(open)f3=fig('เวลาซ่อม',tmr(arr.t),'กำลังดำเนินการ');
+  else if(end){const h=safeHrs(arr.t,end);f3=fig('เวลาซ่อม',h!=null?`<b>${dur(h)}</b>`:'<b>–</b>',`ปิดงาน ${enDT(end)}`,h==null);}
+  else f3=fig('เวลาซ่อม','<b>–</b>',j.cancelled?'ปิดงานโดยไม่ดำเนินการ':'ไม่มีข้อมูลปิดงาน',true);
+ }else{f3=fig('เวลาซ่อม','<b>–</b>',open?'ยังไม่เริ่มซ่อม':j.cancelled?'ปิดงานโดยไม่ดำเนินการ':end?`ปิดงาน ${enDT(end)}`:'ไม่มีข้อมูลเริ่มซ่อม',true);}
+ return [f1,f2,f3];}
+function timeSec(j){const open=isOpen(j),a=arrived(j),figs=jobTimes(j);
+ return `<div class="sec tsec"><div class="tgrid">${figs.map(f=>`<div class="tfig${f.idle?' idle':''}"><small>${f.l}</small>${f.v}<span class="m">${f.sub}</span></div>`).join('')}</div>
   ${open&&!a&&isTech()?`<div class="tgo"><button class="btn pri" data-scanstart="${esc(j.id)}">${ico('scan')}สแกน QR เพื่อเริ่มซ่อม</button><button class="btn" data-start="${esc(j.id)}">${ico('timer')}เริ่มซ่อม (ไม่สแกน)</button></div>`:''}</div>`;}
 function teamEdit(j,name,act){const u=meUser();if(!u||!isOpen(j))return;const t=now();
  const tn=tName(u);if(act==='join'){if(j.techs.includes(tn))return;j.techs.push(tn);j.log.push({t,x:tn+' เข้าร่วมทีม'});}
