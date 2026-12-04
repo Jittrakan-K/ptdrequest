@@ -34,7 +34,7 @@ const cfgOf=c=>({...JSON.parse(JSON.stringify(DEF_CFG)),...(c||{}),pinLen:'6',as
 /* ใบแจ้งซ่อมเก็บรวมในเอกสารย่อยตามปีและกลุ่ม (8 กลุ่ม/ปี) เพื่อให้เปิดหน้าเว็บอ่านข้อมูลไม่กี่ครั้ง */
 const hashN=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
 const STORE=FB.Store('md',{maps:{jobs:{id:j=>j.id,chunk:id=>'y'+id.slice(2,4)+'_'+hashN(id)%8}}});
-let LOGINS={},lastUsers={},lastCfg='',unsub=[];
+let LOGINS={},lastUsers={},lastCfg='',unsub=[],knownPool=null;
 const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,kk)=>(o[kk]=x[kk],o),{}):x);
 const USER_KEYS=['code','name','grade','position','team','roles','active','mustChange','created','lastLogin','seen','uid','email','teams'];
 const userDoc=u=>Object.fromEntries(USER_KEYS.filter(k=>u[k]!==undefined).map(k=>[k,u[k]]));
@@ -60,7 +60,7 @@ document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#mb
 function remoteJob(){if(!jobDirty||!DB.jobs.some(x=>x.id===curJob))return renderJob();
  if(!$('#mbox .stale'))$('#mbox').insertAdjacentHTML('afterbegin',`<div class="stale" role="status">${ico('alert')}<span>งานนี้มีการอัปเดตจากเครื่องอื่น</span><button type="button" class="btn sm" data-jreload>โหลดข้อมูลใหม่</button></div>`);}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-jreload]'))renderJob();});
-function stopData(){unsub.forEach(f=>{try{f();}catch(e){}});unsub=[];dataReady=false;DB.jobs=[];LOGINS={};}
+function stopData(){unsub.forEach(f=>{try{f();}catch(e){}});unsub=[];dataReady=false;knownPool=null;DB.jobs=[];LOGINS={};}
 /* OWNER is the only admin, with no other role; anyone else loses admin (becomes supervisor) */
 function oneAdmin(){let ch=false;DB.users.forEach(u=>{const want=u.code===OWNER?['admin']:(u.roles.includes('admin')?(u.roles.filter(r=>r!=='admin').length?u.roles.filter(r=>r!=='admin'):['supervisor']):u.roles);
   if(want.join()!==u.roles.join()){u.roles=want;ch=true;}});return ch;}
@@ -150,7 +150,7 @@ const HIDDEN={scan:{v:'scan',pub:true},qr:{v:'qr',roles:['supervisor','admin']}}
 const canView=v=>{const n=NAV.find(x=>x.v===v)||HIDDEN[v];if(!n)return false;if(n.pub)return true;if(!ME)return false;return !n.roles||n.roles.some(has);};
 function logLogin(code,ok,why){const l={at:new Date().toISOString(),code:String(code||'').slice(0,12),ok:!!ok,why:why||''};DB.loginLog.unshift(l);DB.loginLog=DB.loginLog.slice(0,300);FB.db.collection('loginLog').add(l).catch(()=>{});}
 function startSession(code){ME=code;lastAct=Date.now();}
-function logout(msg){ME=null;stopData();DB.users=[];FB.auth.signOut().catch(()=>{});$('#modal').hidden=true;curJob=null;curView='new';renderShell();if(msg)toast(msg);}
+function logout(msg){ME=null;stopData();DB.users=[];FB.auth.signOut().catch(()=>{});closeLightbox();$('#modal').hidden=true;curJob=null;showLogin=false;openAfter='';afterLogin=null;curView='new';renderShell();if(msg)toast(msg);}
 ['mousemove','keydown','click','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now();},{passive:true}));
 // the Overview on a large screen is a wall display: it stays signed in
 const wallMode=()=>curView==='home'&&matchMedia('(min-width:1100px) and (min-height:650px)').matches;
@@ -212,9 +212,10 @@ function bindLogin(){
    lgBusy=true;loggingIn=true;set();
    try{await FB.auth.signInWithEmailAndPassword(LG.email,lgPin);}
    catch(e){lgBusy=false;loggingIn=false;lgPin='';
-    if(/wrong-password|invalid-credential|invalid-login-credentials|user-not-found/.test(e.code||'')){const f=(LG.fails||0)+1,lock=f>=mf;LG.fails=f;
+    if(/wrong-password|invalid-credential|invalid-login-credentials|user-not-found/.test(e.code||'')){const f=(LG.fails||0)+1,canLock=lgCode!==OWNER,lock=canLock&&f>=mf;LG.fails=f;
      FB.db.collection('logins').doc(lgCode).update(lock?{fails:f,locked:true}:{fails:f}).catch(()=>{});logLogin(lgCode,false,'PIN ผิด');
      if(lock){lgStage='code';lgMsg=`กรอก PIN ผิด ${mf} ครั้ง บัญชีถูกล็อกแล้ว ติดต่อผู้ดูแลระบบ`;logLogin(lgCode,false,'บัญชีถูกล็อก');}
+     else if(!canLock)lgMsg='PIN ไม่ถูกต้อง';
      else lgMsg=`PIN ไม่ถูกต้อง (เหลืออีก ${mf-f} ครั้งก่อนบัญชีถูกล็อก)`;}
     else lgMsg=FB.msg(e);return set();}
    let u=null;try{const d=await FB.db.collection('users').doc(lgCode).get();u=d.exists?d.data():null;}catch(e){return cancelLogin(FB.msg(e));}
@@ -231,7 +232,7 @@ function finishLogin(u){loggingIn=false;u.lastLogin=new Date().toISOString();DB.
  FB.db.collection('users').doc(u.code).set({lastLogin:u.lastLogin},{merge:true}).catch(()=>{});FB.db.collection('logins').doc(u.code).update({fails:0}).catch(()=>{});
  logLogin(u.code,true,'เข้าสู่ระบบ');lgStage='code';lgCode='';lgPin='';lgMsg='';LG=null;showLogin=false;
  curView=afterLogin&&canView(afterLogin)?afterLogin:'home';afterLogin=null;renderShell();toast(`ยินดีต้อนรับ ${u.name}`);
- try{if('Notification' in window&&Notification.permission==='default'&&(has('tech')||isSup()))Notification.requestPermission();}catch(e){}checkNew(true);}
+ try{if('Notification' in window&&Notification.permission==='default'&&(has('tech')||isSup()))Notification.requestPermission();}catch(e){}}
 function pinDialog(){const u=meUser();const d=document.createElement('div');d.className='dlg';
  d.innerHTML=`<div class="box"><h2 style="margin:0 0 8px">เปลี่ยน PIN</h2><div style="display:grid;gap:8px"><label>PIN ปัจจุบัน<input type="password" inputmode="numeric" id="p0" pattern="[0-9]*" autocomplete="off" data-pin></label><label>PIN ใหม่ (6 หลัก)<input type="password" inputmode="numeric" id="p1" pattern="[0-9]*" autocomplete="off" data-pin></label><label>ยืนยัน PIN ใหม่<input type="password" inputmode="numeric" id="p2" pattern="[0-9]*" autocomplete="off" data-pin></label></div><div id="pm"></div><div class="actions"><button class="btn" data-a="0">ยกเลิก</button><button class="btn pri" data-a="1">บันทึก PIN</button></div></div>`;
  document.body.appendChild(d);d.querySelector('#p0').focus();
@@ -281,7 +282,7 @@ addEventListener('resize',fitZoom);
 function route(){document.body.classList.toggle('v-home',curView==='home');fitZoom();if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
  if(ME&&!dataReady&&curView!=='new'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';return;}
  $('#main').innerHTML=(curView==='home'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();
- if(openAfter&&ME&&dataReady){const id=openAfter;openAfter='';if(DB.jobs.some(x=>x.id===id))openJob(id);else toast('ไม่พบใบแจ้งซ่อม '+id);}}
+ if(openAfter&&ME&&dataReady){const id=openAfter;openAfter='';if(location.hash.startsWith('#j='))try{history.replaceState(null,'','#'+curView);}catch(e){}if(DB.jobs.some(x=>x.id===id))openJob(id);else toast('ไม่พบใบแจ้งซ่อม '+id);}}
 let openAfter='';
 function go(v){if(!canView(v)){if(!ME){afterLogin=v;showLogin=true;renderShell();return;}v='home';}curView=v;try{history.replaceState(null,'','#'+(v==='scan'?'m='+encodeURIComponent(scanM):v));}catch(e){}route();window.scrollTo(0,0);}
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#nav a[data-v]');if(!a)return;e.preventDefault();if(a.dataset.v==='list'){LF={q:'',st:'',z:'',c:''};page=0;}go(a.dataset.v);});
@@ -460,7 +461,7 @@ function poolCard(j,mode){const a=AMAP[j.m]||{},nw=now(),over=canAssign(j);
   <div class="row">${mode==='tech'?`<button class="btn pri sm" data-claim="${esc(j.id)}">รับงาน</button><button class="btn sm" data-start="${esc(j.id)}" title="รับงานและเริ่มจับเวลาซ่อมทันที">เริ่มซ่อม</button>`:''}<button class="btn sm" data-open="${esc(j.id)}">${mode==='sup'&&over?'มอบหมาย':'ดู'}</button></div></div>`;}
 function jobTable(L,empty){if(!L.length)return `<p class="empty">${empty}</p>`;const nw=now();
  return `<div class="tw"><table class="jtab"><thead><tr><th>เลขที่</th><th>เครื่อง</th><th>อาการ</th><th>ทีมช่าง</th><th>ขั้นตอน</th><th class="num">อายุงาน</th></tr></thead><tbody>${L.map(j=>{const a=AMAP[j.m]||{},k=curStep(j);
-  return `<tr class="click" data-open="${esc(j.id)}"><td class="id mono">${esc(j.id)}<div class="m">${thDT(j.repAt)}</div></td><td>${esc(j.m)}<div class="m">${esc(a.name||'')}</div><div class="m">${esc(ZSHORT[j.z]||'')}</div></td><td><div class="clamp">${esc(j.need||j.reqNeed||'')}</div>${catChip(j)}</td><td>${j.techs.length?teamL(j.techs):'<span class="m">ยังไม่มีช่างรับ</span>'}</td><td>${stChip(j)}<div class="pw" style="margin-top:4px"><div class="prog"><i style="width:${pct(j)}%"></i></div></div></td><td class="num">${k?(arrived(j)?tmr(j.arrive.t)+'<div class="m">กำลังซ่อม</div>':tmr(j.repAt)+'<div class="m">รอช่าง</div>'):age(hrs(j.repAt,closedAt(j)||nw))}</td></tr>`;}).join('')}</tbody></table></div>`;}
+  return `<tr class="click" data-open="${esc(j.id)}"><td class="id mono">${esc(j.id)}<div class="m">${thDT(j.repAt)}</div></td><td>${esc(j.m)}<div class="m">${esc(a.name||'')}</div><div class="m">${esc(ZSHORT[j.z]||'')}</div></td><td><div class="clamp">${esc(j.need||j.reqNeed||'')}</div>${catChip(j)}</td><td>${j.techs.length?teamL(j.techs):'<span class="m">ยังไม่มีช่างรับ</span>'}</td><td>${stChip(j)}<div class="pw" style="margin-top:4px"><div class="prog"><i style="width:${pct(j)}%"></i></div></div></td><td class="num">${k?(arrived(j)?tmr(j.arrive.t)+'<div class="m">กำลังซ่อม</div>':tmr(j.repAt)+'<div class="m">รอช่าง</div>'):age(safeHrs(j.repAt,closedAt(j)||nw)||0)}</td></tr>`;}).join('')}</tbody></table></div>`;}
 function vMine(){const u=meUser(),P=pool(),parts=[];
  if(isTech()){const mine=DB.jobs.filter(j=>isOpen(j)&&j.techs.includes(tName(u))).sort((a,b)=>a.repAt.localeCompare(b.repAt));
   parts.push(`<div class="card"><div class="chd"><div><h2>งานแจ้งซ่อมรอช่างรับ (${P.length})</h2><p class="m">ถ้าว่างกดรับได้เลย รับคนเดียวเริ่มงานได้ทันที แล้วค่อยเพิ่มสมาชิกเข้าทีม · ตอนนี้คุณมีงานที่ทำอยู่ ${mine.length} งาน</p></div></div>
@@ -468,7 +469,7 @@ function vMine(){const u=meUser(),P=pool(),parts=[];
   parts.push(`<div class="card mt"><h2>งานที่ฉันอยู่ในทีม (${mine.length})</h2>${jobTable(mine,'ยังไม่มีงานที่กำลังทำ')}</div>`);
   const done=DB.jobs.filter(j=>!isOpen(j)&&j.techs.includes(tName(u))).sort((a,b)=>closedAt(b).localeCompare(closedAt(a))).slice(0,10);
   parts.push(`<div class="card mt"><h2>ปิดงานล่าสุดของฉัน</h2>${jobTable(done,'ยังไม่มีงานที่ปิด')}</div>`);}
- if(isSup()){const over=P.filter(canAssign),uns=DB.jobs.filter(j=>j.tpmChk&&j.tpmChk.rel==='unsure');
+ if(isSup()){const over=P.filter(canAssign),uns=DB.jobs.filter(j=>!isOpen(j)&&!j.cancelled&&j.tpmChk&&j.tpmChk.rel==='unsure');
   parts.push(`<div class="card ${parts.length?'mt':''}"><h2>หัวหน้างาน: งานเกินเวลาที่ยังไม่มีช่างรับ (${over.length})</h2>${over.length?`<div class="pool">${over.map(j=>poolCard(j,'sup')).join('')}</div>`:'<p class="empty">ไม่มีงานเกินเวลา</p>'}
    ${P.length>over.length?`<p class="m">งานรอช่างสมัครใจรับ (ยังไม่ถึงเวลามอบหมาย) ${P.length-over.length} งาน</p>`:''}</div>`);
   parts.push(`<div class="card mt"><h2>รอหัวหน้าทบทวน TPM (${uns.length})</h2>${jobTable(uns,'ไม่มีงานรอทบทวน')}</div>`);}
@@ -480,7 +481,7 @@ function vScan(){const a=AMAP[scanM];
  if(!a)return `<p class="crumb">สแกน QR</p><h1>ไม่พบเครื่อง</h1><p class="sub">รหัส ${esc(scanM)} ไม่มีในทะเบียนเครื่องจักร</p>`;
  const open=ME?DB.jobs.filter(j=>j.m===a.id&&isOpen(j)).sort((x,y)=>x.repAt.localeCompare(y.repAt)):[];
  const card=j=>`<div class="card scard"><div class="row"><b class="mono">${esc(j.id)}</b>${stChip(j)}${urgChip(j)}</div><p style="margin:6px 0">${esc(j.need||j.reqNeed||'')}</p>
-  <div class="tfigs"><div class="tfig"><small>รอช่าง</small>${arrived(j)?`<b>${dur(hrs(j.repAt,j.arrive.t))}</b>`:tmr(j.repAt)}</div><div class="tfig"><small>เวลาซ่อม</small>${arrived(j)?tmr(j.arrive.t):'<b>–</b>'}</div></div>
+  <div class="tfigs"><div class="tfig"><small>รอช่าง</small>${arrived(j)?`<b>${dur(safeHrs(j.repAt,j.arrive.t))}</b>`:tmr(j.repAt)}</div><div class="tfig"><small>เวลาซ่อม</small>${arrived(j)?tmr(j.arrive.t):'<b>–</b>'}</div></div>
   <div class="actions">${!arrived(j)&&isTech()?`<button class="btn pri big" data-start="${esc(j.id)}" data-via="qr">${ico('timer')}เริ่มซ่อม</button>`:''}<button class="btn big" data-open="${esc(j.id)}">${arrived(j)?'อัปเดตงาน / ซ่อมเสร็จ':'ดูรายละเอียด'}</button></div></div>`;
  return `<p class="crumb">สแกน QR</p><h1>${esc(a.id)}</h1><p class="sub">${esc(a.name)} ${esc(ZONES[a.z]||'')}</p>
  ${!ME?`<div class="card"><p style="margin:0 0 10px">ช่างซ่อมบำรุง: เข้าสู่ระบบเพื่อดูงานของเครื่องนี้และกดเริ่มซ่อม</p><button class="btn pri big" id="scLogin">เข้าสู่ระบบ</button></div>`
@@ -490,7 +491,7 @@ function bindScan(){if($('#scLogin'))$('#scLogin').onclick=()=>{afterLogin='scan
  if($('#scNew'))$('#scNew').onclick=()=>{prefillM=scanM;go('new');};}
 /* in-app QR scanner: opens the camera inside the web app, so a home-screen app never hands off to Safari */
 let jsqrLib=null,scanStop=null;
-const loadJsQR=()=>jsqrLib=jsqrLib||new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='../shared/vendor/jsQR.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc);});
+const loadJsQR=()=>jsqrLib=jsqrLib||new Promise((ok,no)=>{if(window.jsQR)return ok();const sc=document.createElement('script');sc.src='../shared/vendor/jsQR.js';sc.onload=ok;sc.onerror=()=>{jsqrLib=null;sc.remove();no();};document.head.appendChild(sc);});
 // a sticker holds ...#m=<id>; a bare machine id also works
 // ids are matched case-insensitively but keep their real spelling ("BPM-001 (Motor)")
 const AUP=Object.fromEntries(ASSETS.map(a=>[a.id.toUpperCase(),a.id]));
@@ -524,7 +525,7 @@ function openScanner(job){if($('#qrs'))return;const d=document.createElement('di
   raf=requestAnimationFrame(tick);})
  .catch(()=>msg('เปิดกล้องไม่ได้ อนุญาตการใช้กล้องในการตั้งค่าเบราว์เซอร์ หรือพิมพ์รหัสเครื่องด้านล่างแทน'));}
 let qrLib=null;
-const loadQR=()=>qrLib=qrLib||new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='../shared/vendor/qrcode.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc);});
+const loadQR=()=>qrLib=qrLib||new Promise((ok,no)=>{if(window.qrcode)return ok();const sc=document.createElement('script');sc.src='../shared/vendor/qrcode.js';sc.onload=ok;sc.onerror=()=>{qrLib=null;sc.remove();no();};document.head.appendChild(sc);});
 const scanURL=id=>location.origin+location.pathname+'#m='+encodeURIComponent(id);
 function vQr(){const q=qrQ.toLowerCase(),L=ASSETS.filter(a=>(!qrZ||a.z===qrZ)&&(!q||(a.id+' '+a.name).toLowerCase().includes(q)));
  return `<p class="crumb">ข้อมูล / สติกเกอร์ QR</p><h1>สติกเกอร์ QR เครื่องจักร</h1><p class="sub">พิมพ์แล้วติดที่ตัวเครื่อง สแกนแล้วจะเปิดหน้างานของเครื่องนั้นบนมือถือ</p>
@@ -548,8 +549,8 @@ function monthStats(k){const L=DB.jobs.filter(j=>j.repAt.startsWith(k)),end=endO
  const done=j=>!isOpen(j)&&closedAt(j)<end;
  const row=js=>({n:js.length,t:[...CATK,''].map(c=>js.filter(j=>catOf(j)===c).length),f:js.filter(done).length});
  return {L,Z:Object.keys(ZONES).map(z=>({z,...row(L.filter(j=>j.z===z))})),all:row(L)};}
-function cohort(Y){const ms=[...Array(12).keys()].map(i=>Y+'-'+pad(i+1));
- return ms.map(k=>{const L=DB.jobs.filter(j=>j.repAt.startsWith(k));return {k,n:L.length,fin:ms.map(f=>L.filter(j=>!isOpen(j)&&closedAt(j).startsWith(f)).length),open:L.filter(isOpen).length};});}
+function cohort(Y){const ms=[...Array(12).keys()].map(i=>Y+'-'+pad(i+1)),yS=String(Y);
+ return ms.map(k=>{const L=DB.jobs.filter(j=>j.repAt.startsWith(k));return {k,n:L.length,fin:ms.map(f=>L.filter(j=>!isOpen(j)&&closedAt(j).startsWith(f)).length),next:L.filter(j=>!isOpen(j)&&closedAt(j).slice(0,4)>yS).length,open:L.filter(isOpen).length};});}
 /* report section 6: every technician, open jobs now (bar) plus jobs taken and closed in the chosen month */
 function techLoad(k){const open=DB.jobs.filter(isOpen),TE=[...new Set([...TECHS(),...DB.jobs.flatMap(j=>j.techs)])];
  if(!TE.length)return '<p class="empty">ยังไม่มีช่างในระบบ</p>';
@@ -568,9 +569,10 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
   <tr class="tot"><td>รวม</td><td class="num">${P.all.n}</td><td class="num">${S.all.n}</td><td class="num">${S.all.n-P.all.n>0?'+':''}${S.all.n-P.all.n}</td><td class="num">${chg(S.all.n,P.all.n)}</td></tr></tbody></table>`;
  const pairMax=Math.max(1,...cmpZ.flatMap(x=>[x[1],x[2]]));
  const pairs=`<div class="legend"><span><b style="background:var(--chart-2)"></b>${mName(prevYM(RM))}</span><span><b style="background:var(--chart-1)"></b>${mName(RM)}</span></div>`+cmpZ.map(([n,a,b])=>`<div class="pair"><span>${esc(n)}</span><div><i style="width:${a/pairMax*100}%;background:var(--chart-2)"></i><em>${a}</em></div><div><i style="width:${b/pairMax*100}%;background:var(--chart-1)"></i><em>${b}</em></div></div>`).join('');
- const coh=`<table class="rtab coh"><thead><tr><th>เดือนที่แจ้ง</th><th class="num">งานเข้า</th>${TH_M.map((m,i)=>`<th class="num ${i===selM?'sel':''}">${m}</th>`).join('')}<th class="num">ค้าง</th></tr></thead><tbody>
-  ${C.map((r,ri)=>`<tr class="${ri===selM?'sel':''}"><td>${TH_M[ri]}</td><td class="num">${r.n||''}</td>${r.fin.map((v,ci)=>`<td class="num ${ci<ri?'na':v?'hit':''} ${ci===selM?'sel':''}">${ci<ri?'':v||''}</td>`).join('')}<td class="num ${r.open?'opn':''}">${r.n?r.open:''}</td></tr>`).join('')}
-  <tr class="tot"><td>รวม</td><td class="num">${C.reduce((a,r)=>a+r.n,0)}</td>${TH_M.map((m,ci)=>`<td class="num ${ci===selM?'sel':''}">${C.reduce((a,r)=>a+r.fin[ci],0)||''}</td>`).join('')}<td class="num opn">${C.reduce((a,r)=>a+r.open,0)}</td></tr></tbody></table>`;
+ const hasNext=C.some(r=>r.next>0);
+ const coh=`<table class="rtab coh"><thead><tr><th>เดือนที่แจ้ง</th><th class="num">งานเข้า</th>${TH_M.map((m,i)=>`<th class="num ${i===selM?'sel':''}">${m}</th>`).join('')}${hasNext?'<th class="num">ปิดปีถัดไป</th>':''}<th class="num">ค้าง</th></tr></thead><tbody>
+  ${C.map((r,ri)=>`<tr class="${ri===selM?'sel':''}"><td>${TH_M[ri]}</td><td class="num">${r.n||''}</td>${r.fin.map((v,ci)=>`<td class="num ${ci<ri?'na':v?'hit':''} ${ci===selM?'sel':''}">${ci<ri?'':v||''}</td>`).join('')}${hasNext?`<td class="num ${r.next?'hit':''}">${r.next||''}</td>`:''}<td class="num ${r.open?'opn':''}">${r.n?r.open:''}</td></tr>`).join('')}
+  <tr class="tot"><td>รวม</td><td class="num">${C.reduce((a,r)=>a+r.n,0)}</td>${TH_M.map((m,ci)=>`<td class="num ${ci===selM?'sel':''}">${C.reduce((a,r)=>a+r.fin[ci],0)||''}</td>`).join('')}${hasNext?`<td class="num">${C.reduce((a,r)=>a+r.next,0)||''}</td>`:''}<td class="num opn">${C.reduce((a,r)=>a+r.open,0)}</td></tr></tbody></table>`;
  const ins=C.map(r=>r.n).slice(0,Y===new Date().getFullYear()?new Date().getMonth()+1:12),outs=ins.map((_,i)=>DB.jobs.filter(j=>!isOpen(j)&&closedAt(j).startsWith(Y+'-'+pad(i+1))).length);
  return `<div class="rhead"><div><h1>รายงานประจำเดือน</h1><p class="sub">Machine and Maintenance Team ข้อมูลจากใบแจ้งซ่อมในระบบ</p></div>
   <div class="row"><select id="rM" aria-label="เดือนของรายงาน">${opts.map(k=>`<option value="${k}" ${k===RM?'selected':''}>${mName(k)}</option>`).join('')}</select><button class="btn pri" id="rX">${ico('sheet')}ส่งออก Excel</button></div></div>
@@ -580,7 +582,7 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
  <div class="cols2 mt"><div class="card"><div class="chd"><div><h2>2. เทียบกับเดือนก่อน แยกประเภทงาน</h2></div></div><div class="tw">${cmpT(cmpRows,'ประเภทงาน')}</div></div>
   <div class="card"><div class="chd"><div><h2>3. เทียบกับเดือนก่อน แยกแผนก</h2></div></div><div class="tw">${cmpT(cmpZ,'แผนก')}</div><div class="pairs mt">${pairs}</div></div></div>
  <div class="card mt"><div class="chd"><div><h2>4. งานเข้าและงานที่เสร็จ ปี ${Y+543}</h2><p class="m">แถวคือเดือนที่แจ้ง คอลัมน์คือเดือนที่ทำเสร็จ ช่องค้างคืองานที่ยังไม่ปิด ณ วันนี้</p></div></div><div class="tw">${coh}</div></div>
- <div class="card mt"><div class="chd"><div><h2>5. งานเข้าและปิดงาน รายเดือน ปี ${Y+543}</h2></div></div>${ins.some(Boolean)||outs.some(Boolean)?(innerWidth<641?monthChart(ins,outs,360,220):monthChart(ins,outs,1100,250)):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
+ <div class="card mt"><div class="chd"><div><h2>5. งานเข้าและปิดงาน รายเดือน ปี ${Y+543}</h2></div></div>${ins.some(Boolean)||outs.some(Boolean)?(innerWidth<641?monthChart(ins,outs,360,220,Y):monthChart(ins,outs,1100,250,Y)):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
  <div class="card mt"><div class="chd"><div><h2>6. ภาระงานช่าง</h2><p class="m">ช่างทุกคน · งานที่ยังเปิดคือข้อมูล ณ ตอนนี้ · รับงานและปิดงานนับใน ${mName(RM)}</p></div></div>${techLoad(RM)}</div>
  <p class="m mt">แผน TPM Maintenance (Plan / Complete / Pending) ยังไม่มีในระบบนี้ ต้องเพิ่มระบบแผน PM ก่อนจึงจะรายงานส่วนนั้นได้</p>`;}
 function bindReport(){$('#rM').onchange=e=>{RM=e.target.value;route();};
@@ -609,10 +611,10 @@ const pSep=()=>(/^\d/.test(pLabel())?' ':'')+pLabel(); // 'สรุปผล 3 
 const segP=()=>`<span class="seg">${[['month','เดือนนี้'],['m3','3 เดือน'],['year','ปีนี้'],['all','ทั้งหมด']].map(([k,t])=>`<button type="button" data-p="${k}" class="${HF.p===k?'on':''}">${t}</button>`).join('')}</span>`;
 function hbars(rows,max,empty){if(!rows.length||rows.every(r=>!r.v))return `<p class="empty">${empty||'ไม่มีข้อมูลในช่วงที่เลือก'}</p>`;const M=Math.max(1,max||Math.max(...rows.map(r=>r.v)));
  return rows.map(r=>`<div class="hbar" data-tip="${esc(r.tip||'')}" ${r.go?`data-golist='${JSON.stringify(r.go)}'`:''}><span class="cl">${esc(r.l)}</span><div class="bar">${(r.segs||[{v:r.v,c:r.c||PAL[0]}]).filter(s=>s.v>0).map(s=>`<i style="width:${s.v/M*100}%;background:${s.c}"></i>`).join('')}</div><b>${r.v}</b></div>`).join('');}
-function monthChart(ins,outs,W=640,H=230){const l=30,r=6,t=12,b=26,n=ins.length,M0=Math.max(1,...ins,...outs);const step=M0<=4?1:M0<=10?2:M0<=25?5:M0<=50?10:20,M=Math.ceil(M0/step)*step;
+function monthChart(ins,outs,W=640,H=230,yr=new Date().getFullYear()){const l=30,r=6,t=12,b=26,n=ins.length,M0=Math.max(1,...ins,...outs);const step=M0<=4?1:M0<=10?2:M0<=25?5:M0<=50?10:20,M=Math.ceil(M0/step)*step;
  const cw=(W-l-r)/n,bw=Math.min(16,(cw-8)/2),Y=v=>H-b-(H-t-b)*v/M;let g='';
  for(let v=0;v<=M;v+=step)g+=`<line class="gl" x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${l-5}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
- for(let i=0;i<n;i++){const cx=l+cw*i+cw/2,y=new Date().getFullYear();g+=`<g class="g" data-tip="${TH_M[i]} ${y+543}\nงานเข้า ${ins[i]} งาน\nปิดงาน ${outs[i]} งาน"><rect class="hit" x="${l+cw*i}" y="${t}" width="${cw}" height="${H-t-b}"/>
+ for(let i=0;i<n;i++){const cx=l+cw*i+cw/2;g+=`<g class="g" data-tip="${TH_M[i]} ${yr+543}\nงานเข้า ${ins[i]} งาน\nปิดงาน ${outs[i]} งาน"><rect class="hit" x="${l+cw*i}" y="${t}" width="${cw}" height="${H-t-b}"/>
   <rect x="${cx-bw-1}" y="${Y(ins[i])}" width="${bw}" height="${H-b-Y(ins[i])}" rx="${Math.min(5,bw/2)}" style="fill:var(--chart-2)"/><rect x="${cx+1}" y="${Y(outs[i])}" width="${bw}" height="${H-b-Y(outs[i])}" rx="${Math.min(5,bw/2)}" style="fill:var(--chart-1)"/>
   <text x="${cx}" y="${H-8}" text-anchor="middle">${TH_M[i]}</text></g>`;}
  return `<div class="legend"><span><b style="background:var(--chart-2)"></b>งานเข้า</span><span><b style="background:var(--chart-1)"></b>ปิดงาน</span></div><svg class="mchart" viewBox="0 0 ${W} ${H}">${g}</svg>`;}
@@ -620,8 +622,8 @@ function vHome(){
  const nw=now(),base=DB.jobs.filter(j=>(!HF.z||j.z===HF.z)&&(!HF.c||catOf(j)===HF.c));
  const open=base.filter(isOpen),inP=base.filter(j=>inPeriod(j.repAt)),clP=base.filter(j=>!isOpen(j)&&inPeriod(closedAt(j)));
  const bdOpen=open.filter(isDown),wait=open.filter(j=>curStep(j)==='M1'),waitOver=wait.filter(canAssign);
- const arrP=base.filter(j=>arrived(j)&&inPeriod(j.arrive.t)),respT=arrP.reduce((x,j)=>x+hrs(j.repAt,j.arrive.t),0);
- const fixC=clP.filter(j=>arrived(j)&&!j.cancelled&&j.done.M5),fixT=fixC.reduce((x,j)=>x+hrs(j.arrive.t,j.done.M5.t),0);
+ const arrP=base.filter(j=>arrived(j)&&inPeriod(j.arrive.t)),respT=arrP.reduce((x,j)=>x+(safeHrs(j.repAt,j.arrive.t)||0),0);
+ const fixC=clP.filter(j=>arrived(j)&&!j.cancelled&&j.done.M5),fixT=fixC.reduce((x,j)=>x+(safeHrs(j.arrive.t,j.done.M5.t)||0),0);
  // KPI cell: value in large type, its unit set small beside it; caption turns the alert colour when al>0
  const U=v=>String(v).replace(/(\d+)\s*([^\d\s]+)/g,'$1<small>$2</small>');
  const T=(v,u,l,s,c,go,al)=>`<button class="kt ${al?'al':''} ${v===0||v==='–'?'zero':''}" style="--c:${c}" title="${esc(l+' – '+s)}" ${go?`data-golist='${JSON.stringify(go)}'`:''}><span class="kl">${l}</span><span class="kv">${u?`${v}<small>${u}</small>`:U(v)}</span><span class="ks">${s}</span></button>`;
@@ -685,8 +687,8 @@ const re=()=>{page=0;const p=$('#lQ').selectionStart;route();const q=$('#lQ');q.
 
 /* ================= หน้า: ทบทวน TPM ================= */
 let TF='year';
-function vTpm(){const p0=HF.p;HF.p=TF;const clP=DB.jobs.filter(j=>!isOpen(j)&&inPeriod(closedAt(j))),pl=pLabel();HF.p=p0;
- const tj=clP.filter(j=>j.tpmChk),rel=tj.filter(j=>['item','new'].includes(j.tpmChk.rel)).sort((a,b)=>closedAt(b).localeCompare(closedAt(a))),uns=DB.jobs.filter(j=>j.tpmChk&&j.tpmChk.rel==='unsure');
+function vTpm(){const p0=HF.p;HF.p=TF;const clP=DB.jobs.filter(j=>!isOpen(j)&&!j.cancelled&&inPeriod(closedAt(j))),pl=pLabel();HF.p=p0;
+ const tj=clP.filter(j=>j.tpmChk),rel=tj.filter(j=>['item','new'].includes(j.tpmChk.rel)).sort((a,b)=>closedAt(b).localeCompare(closedAt(a))),uns=DB.jobs.filter(j=>!isOpen(j)&&!j.cancelled&&j.tpmChk&&j.tpmChk.rel==='unsure');
  const bySheet={};rel.forEach(j=>{const k=(j.tpmChk.sheet||'(ยังไม่มีใบ)')+' · '+j.tpmChk.part;bySheet[k]=(bySheet[k]||0)+1;});
  const rep=Object.entries(bySheet).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([l,v])=>({l,v,c:PAL[3],tip:`${l}: ${v} ครั้ง`}));
  return `<h1>ทบทวน TPM</h1><p class="sub">สาเหตุการซ่อมที่ป้องกันได้ด้วยการตรวจ TPM · ใช้ทบทวนจุดตรวจและรอบตรวจในใบ WI-TPM</p>
@@ -823,7 +825,7 @@ function bindPhotoBox(j){
 /* ================= รายละเอียดงาน (modal) ================= */
 let curJob=null;
 document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('[data-open]');if(r&&!e.target.closest('[data-claim]')){openJob(r.dataset.open);}});
-function openJob(id){if(!ME){afterLogin=curView;showLogin=true;renderShell();return;}curJob=id;stepOpen=null;fetchJobPhotos(id);renderJob();$('#modal').hidden=false;}
+function openJob(id){if(!ME){openAfter=id;afterLogin=canView(curView)&&curView!=='new'?curView:'home';showLogin=true;renderShell();return;}if(!dataReady){openAfter=id;return;}if(!DB.jobs.some(x=>x.id===id))return toast('ไม่พบใบแจ้งซ่อม '+id);curJob=id;stepOpen=null;fetchJobPhotos(id);renderJob();$('#modal').hidden=false;}
 function closeJob(){closeLightbox();$('#modal').hidden=true;curJob=null;}
 $('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeJob();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden&&!$('#lightbox'))closeJob();});
@@ -868,11 +870,15 @@ function adminSec(j){return `<details class="sec adm"><summary>${ico('edit')}แ
 function bindAdmin(j){const f=$('#admF');if(!f)return;const by=' [By '+meUser().name+']';
  f.onsubmit=e=>e.preventDefault();
  $('#mbox').querySelector('[data-asave]').onclick=()=>{const v=k=>f.elements[k].value.trim(),a=AMAP[findM(v('m'))],err=t=>$('#admErr').textContent=t;
-  if(!v('reqName'))return err('กรอกชื่อผู้แจ้ง');if(!v('repAt'))return err('ระบุวันเวลาที่แจ้ง');if(!a)return err('ไม่พบรหัสเครื่องนี้ในทะเบียน');if(!v('reqNeed'))return err('กรอกสภาพและอาการ');
-  const ch=[];if(v('reqName')!==j.reqName)ch.push('ผู้แจ้ง');if(v('repAt')!==j.repAt)ch.push('วันเวลาที่แจ้ง');if(a.id!==j.m)ch.push('เครื่อง '+j.m+' เป็น '+a.id);if(v('iurg')!==j.iurg)ch.push('ความเร่งด่วน');if(v('reqNeed')!==(j.reqNeed||''))ch.push('อาการ');
+  const repAt=v('repAt');
+  if(!v('reqName'))return err('กรอกชื่อผู้แจ้ง');if(!repAt)return err('ระบุวันเวลาที่แจ้ง');if(repAt>addH(now(),.1))return err('วันเวลาที่แจ้งต้องไม่เป็นอนาคต');
+  const evs=[...Object.values(j.done||{}).map(d=>d&&d.t),j.arrive&&j.arrive.t,j.cancelAt].filter(Boolean).sort();
+  if(evs.length&&repAt>evs[0])return err('วันเวลาที่แจ้งต้องไม่หลังเวลาดำเนินการขั้นตอนแรก ('+enDT(evs[0])+')');
+  if(!a)return err('ไม่พบรหัสเครื่องนี้ในทะเบียน');if(!v('reqNeed'))return err('กรอกสภาพและอาการ');
+  const ch=[];if(v('reqName')!==j.reqName)ch.push('ผู้แจ้ง');if(repAt!==j.repAt)ch.push('วันเวลาที่แจ้ง');if(a.id!==j.m)ch.push('เครื่อง '+j.m+' เป็น '+a.id);if(v('iurg')!==j.iurg)ch.push('ความเร่งด่วน');if(v('reqNeed')!==(j.reqNeed||''))ch.push('อาการ');
   if(!ch.length)return err('ยังไม่มีอะไรเปลี่ยน');
   if(j.need===j.reqNeed)j.need=v('reqNeed');
-  Object.assign(j,{reqName:v('reqName'),repAt:v('repAt'),m:a.id,z:a.z,dept:ZDEPT[a.z]||'',iurg:v('iurg'),reqNeed:v('reqNeed')});
+  Object.assign(j,{reqName:v('reqName'),repAt,m:a.id,z:a.z,dept:ZDEPT[a.z]||'',iurg:v('iurg'),reqNeed:v('reqNeed')});
   j.log.push({t:now(),x:'ผู้ดูแลระบบแก้ไข: '+ch.join(', ')+by});save();renderJob();refreshView();toast('บันทึกการแก้ไขแล้ว');};
  $('#mbox').querySelector('[data-adel]').onclick=async()=>{if(!(await askDialog(`<p>ลบงาน <b>${esc(j.id)}</b> ${esc(j.m)} ออกจากระบบ?</p><p class="m">ลบแล้วกู้คืนไม่ได้ ถ้าเป็นงานล่าสุด งานถัดไปจะใช้เลขที่นี้แทน</p>`,'ลบงาน')))return;
   DB.jobs=DB.jobs.filter(x=>x!==j);delete PHOTO_CACHE[j.id];FB.photos.delByJob(j.id).catch(()=>{});save();closeJob();refreshView();toast('ลบงาน '+j.id+' แล้ว');fixCounter(j.id.split('-')[0]);};}
@@ -890,8 +896,9 @@ async function undoStep(j){const s=undoOf(j);if(!s||!canEdit(j))return;
  const more=s==='M1'?'<p class="m">ทีมช่างจะถูกล้าง และงานกลับไปรอช่างรับ</p>':s==='M5'||j.cancelled?'<p class="m">งานจะกลับมาเปิดอีกครั้ง ข้อมูลที่กรอกไว้ยังอยู่ในฟอร์มให้แก้ไข</p>':'<p class="m">ข้อมูลที่กรอกไว้ยังอยู่ในฟอร์มให้แก้ไข</p>';
  if(!await askDialog(`<p>ย้อนกลับขั้นตอน <b>${esc(what)}</b> ของงาน ${esc(j.id)}?</p>${more}`,'ย้อนกลับ'))return;
  const u=meUser(),t=now();stepOpen=null;
- if(j.cancelled){j.redo={s:'M3',t:j.cancelAt};j.cancelled=false;delete j.cancelAt;j.fix='';}
- else{j.redo={s,t:j.done[s].t};delete j.done[s];if(s==='M1'){j.techs=[];delete j.arrive;}if(s==='M2'&&j.arrive&&j.arrive.via==='M2')delete j.arrive;}
+ if(j.cancelled){const note=(j.fix||'').replace(/^ไม่ดำเนินการ:\s*/,'');j.redo={s:'M3',t:j.cancelAt,dec:'no',note};j.cancelled=false;delete j.cancelAt;j.fix='';}
+ else{const pd=j.done[s]||{},pn=pd.note!=null?pd.note:(s==='M2'?logNote(j,'ตรวจสอบแล้ว'):s==='M3'?logNote(j,'ผู้แจ้งอนุมัติค่าใช้จ่าย'):s==='M4'?logNote(j,'ได้รับอะไหล่'):'');
+  j.redo={s,t:pd.t,by:pd.by||'',note:pn,...(s==='M3'?{dec:'ok'}:{})};delete j.done[s];if(s==='M1'){j.techs=[];delete j.arrive;}if(s==='M2'&&j.arrive&&j.arrive.via==='M2')delete j.arrive;}
  j.log.push({t,x:`ย้อนกลับขั้นตอน ${what} เพื่อแก้ไขข้อมูล [By ${u.name}]`});save();renderJob();refreshView();toast('ย้อนกลับแล้ว แก้ไขข้อมูลแล้วกดบันทึกอีกครั้ง');}
 function canEdit(j){const u=meUser();return isSup()||(isTech()&&j.techs.includes(tName(u)));}
 function actionSec(j,k){const u=meUser();
@@ -900,8 +907,11 @@ function actionSec(j,k){const u=meUser();
   ${isSup()?(canAssign(j)?`<form id="act" novalidate class="mt" style="border-top:1px dashed var(--line);padding-top:10px"><div class="note warn">ยังไม่มีช่างรับงานตามเวลา – หัวหน้างานมอบหมายได้</div><div class="g2 techs mt">${techSel(1)}</div><div class="row" style="margin-top:8px"><button type="button" class="btn sm" data-addtech>${ico('plus')}เพิ่มช่าง</button></div><div class="ferr" id="actErr"></div><div class="actions"><button class="btn pri" type="button" data-act>มอบหมาย</button></div></form>`
    :`<p class="m mt">ถ้าถึง ${thDT(assignAt(j))} ยังไม่มีช่างรับ หัวหน้างานจะมอบหมายได้ (รอ ${DB.cfg.assignAfter[j.iurg]||60} นาที ตามความเร่งด่วน)</p>`):''}</div>`;}
  if(!canEdit(j))return `<div class="sec"><h3>ขั้นปัจจุบัน: ${k} ${MSTEPS[k][0]}</h3><div class="note">${ico('lock')}อัปเดตได้เฉพาะช่างในทีมของงานนี้และหัวหน้างาน${isTech()?' · กด "ร่วมงานนี้" ด้านบนเพื่อเข้าทีม':''}</div></div>`;
- const by=`<label><span>ผู้ดำเนินการ <b class="req">*</b></span><select name="by">${opt(TECHS().map(t=>[t,t]),j.techs.includes(tName(u))?tName(u):j.techs[0])}</select></label>`;
- const tm=`<label><span>วันเวลาที่เสร็จขั้นนี้ <b class="req">*</b></span><input type="datetime-local" name="t" value="${j.redo&&j.redo.s===k?j.redo.t:now()}"></label>`;
+ const rd=j.redo&&j.redo.s===k?j.redo:null;
+ const byList=[...new Set([...TECHS(),...(j.techs||[]),...(isTech()&&tName(u)?[tName(u)]:[])])];
+ const byDef=(rd&&rd.by&&byList.includes(rd.by))?rd.by:(j.techs.includes(tName(u))?tName(u):(j.techs[0]||tName(u)||byList[0]||''));
+ const by=`<label><span>ผู้ดำเนินการ <b class="req">*</b></span><select name="by">${opt(byList.map(t=>[t,t]),byDef)}</select></label>`;
+ const tm=`<label><span>วันเวลาที่เสร็จขั้นนี้ <b class="req">*</b></span><input type="datetime-local" name="t" value="${rd?rd.t:now()}"></label>`;
  let body='',btn='บันทึก';
  const cls=`<label><span>ประเภทงาน (ช่างยืนยัน) <b class="req">*</b></span></label><div class="choice">${CATS.map(([v,t,s])=>`<label><input type="radio" name="cat" value="${v}" ${catOf(j)===v?'checked':''}><span>${esc(v)}<small>${esc(t)}: ${esc(s)}</small></span></label>`).join('')}</div>
   <label class="downchk"><input type="checkbox" name="down" value="1" ${isDown(j)?'checked':''}> เครื่องหยุด / ผลิตไม่ได้ (Breakdown นับ Downtime)</label>
@@ -909,9 +919,9 @@ function actionSec(j,k){const u=meUser();
   <label class="mt"><span>รายละเอียดอาการ (แก้ไขเพิ่มเติมได้) <b class="req">*</b></span><textarea name="need" maxlength="1000">${esc(j.need)}</textarea></label>
   <label class="mt"><span>ความเร่งด่วน (Job Level) <b class="req">*</b></span><select name="iurg"><option value="">– เลือกระดับ –</option>${Object.entries(IURG).map(([k2,[t2,l2]])=>`<option value="${k2}" ${j.iurg===k2?'selected':''}>${esc(l2)}</option>`).join('')}</select></label>`;
  if(k==='M2'){body=`${cls}<label class="mt"><span>ผลการตรวจสอบ <b class="req">*</b></span></label><div class="choice"><label><input type="radio" name="route" value="fix" ${j.route!=='buy'?'checked':''}><span>แก้ไขได้ทันที<small>ไม่ต้องซื้ออะไหล่ ไปขั้นซ่อมและปิดงาน</small></span></label><label><input type="radio" name="route" value="buy" ${j.route==='buy'?'checked':''}><span>ต้องซื้ออะไหล่ / มีค่าใช้จ่าย<small>ไปขั้นใบเสนอราคาและอนุมัติ</small></span></label></div>
-  <label class="mt">บันทึกการตรวจสอบ<textarea name="note" maxlength="1000"></textarea></label><div class="g2 mt">${by}${tm}</div>`;btn='บันทึกผลตรวจสอบ';}
- if(k==='M3'){body=`<label><span>ผลการพิจารณาของผู้แจ้ง <b class="req">*</b></span></label><div class="choice"><label><input type="radio" name="dec" value="ok" checked><span>อนุมัติ<small>ไปขั้นสั่งซื้อ</small></span></label><label><input type="radio" name="dec" value="no"><span>ไม่อนุมัติ<small>ปิดงานโดยไม่ดำเนินการ</small></span></label></div><label class="mt">หมายเหตุ / เหตุผล<textarea name="note" maxlength="1000"></textarea></label><div class="g2 mt">${by}${tm}</div>`;}
- if(k==='M4'){body=`<label>หมายเหตุ (เลข PR / ผู้ขาย)<input type="text" name="note" maxlength="200"></label><div class="g2 mt">${by}${tm}</div>`;btn='ได้รับอะไหล่แล้ว';}
+  <label class="mt">บันทึกการตรวจสอบ<textarea name="note" maxlength="1000">${esc(rd&&rd.note||'')}</textarea></label><div class="g2 mt">${by}${tm}</div>`;btn='บันทึกผลตรวจสอบ';}
+ if(k==='M3'){const dec=rd&&rd.dec==='no'?'no':'ok';body=`<label><span>ผลการพิจารณาของผู้แจ้ง <b class="req">*</b></span></label><div class="choice"><label><input type="radio" name="dec" value="ok" ${dec!=='no'?'checked':''}><span>อนุมัติ<small>ไปขั้นสั่งซื้อ</small></span></label><label><input type="radio" name="dec" value="no" ${dec==='no'?'checked':''}><span>ไม่อนุมัติ<small>ปิดงานโดยไม่ดำเนินการ</small></span></label></div><label class="mt">หมายเหตุ / เหตุผล<textarea name="note" maxlength="1000">${esc(rd&&rd.note||'')}</textarea></label><div class="g2 mt">${by}${tm}</div>`;}
+ if(k==='M4'){body=`<label>หมายเหตุ (เลข PR / ผู้ขาย)<input type="text" name="note" maxlength="200" value="${esc(rd&&rd.note||'')}"></label><div class="g2 mt">${by}${tm}</div>`;btn='ได้รับอะไหล่แล้ว';}
  if(k==='M5'){body=`<label><span>สาเหตุที่พบ <b class="req">*</b></span><textarea name="rcause" maxlength="1000">${esc(j.rcause||'')}</textarea></label><label class="mt"><span>วิธีแก้ไข <b class="req">*</b></span><textarea name="fix" maxlength="1000">${esc(j.fix&&!j.fix.startsWith('ไม่ดำเนินการ')?j.fix:'')}</textarea></label><div class="mt">${tpmForm(j,true)}</div><div class="g2 mt">${by}${tm}</div>`;btn='ซ่อมเสร็จ ปิดงาน';}
  return `<form class="sec" id="act" novalidate><h3>ขั้นปัจจุบัน: ${k} ${MSTEPS[k][0]}</h3>${body}<div class="ferr mt" id="actErr"></div><div class="actions"><button class="btn pri" type="button" data-act>${btn}</button></div></form>`;}
 // label / value list; stacks label over value on phones
@@ -932,10 +942,10 @@ function stepDetail(j,s){const d=j.done[s],no=s==='M3'&&j.cancelled;if(!d&&!no)r
  if(s==='M5')rows=[['สาเหตุที่พบ',esc(j.rcause||'')],['วิธีแก้ไข',esc(j.fix||'')],...tpmRows(j.tpmChk)];
  return `<div class="sdet" role="region" aria-label="ข้อมูลขั้นตอน ${s}"><h4>${s} ${MSTEPS[s][0]}</h4>${kv([...head,...rows])}</div>`;}
 let stepOpen=null;
-function closedSec(j){const tp=j.tpmChk;
- return `<div class="sec csec ${j.cancelled?'no':''}"><div class="chead"><h3>${j.cancelled?'ปิดงานโดยไม่ดำเนินการ':'ปิดงานแล้ว'}</h3><p class="m">${enDT(closedAt(j))} · ใช้เวลารวม ${dur(hrs(j.repAt,closedAt(j)))}</p></div>
+function closedSec(j){const tp=j.cancelled?null:j.tpmChk;
+ return `<div class="sec csec ${j.cancelled?'no':''}"><div class="chead"><h3>${j.cancelled?'ปิดงานโดยไม่ดำเนินการ':'ปิดงานแล้ว'}</h3><p class="m">${enDT(closedAt(j))} · ใช้เวลารวม ${dur(safeHrs(j.repAt,closedAt(j)))}</p></div>
   ${kv([['สาเหตุที่พบ',esc(j.rcause||'')],[j.cancelled?'เหตุผล':'วิธีแก้ไข',esc(j.cancelled?(j.fix||'').replace(/^ไม่ดำเนินการ: /,''):j.fix||'')],...tpmRows(tp),tp&&tp.reviewBy?['ทบทวนโดย',esc(tp.reviewBy)]:null])}</div>
-  ${tp&&tp.rel==='unsure'&&isSup()?`<form class="sec" id="tpmRev" novalidate><h3>ทบทวน TPM (หัวหน้างาน)</h3>${tpmForm(j,false)}<div class="ferr mt" id="revErr"></div><div class="actions"><button class="btn pri" type="button" data-rev>บันทึกผลทบทวน</button></div></form>`:''}`;}
+  ${!j.cancelled&&tp&&tp.rel==='unsure'&&isSup()?`<form class="sec" id="tpmRev" novalidate><h3>ทบทวน TPM (หัวหน้างาน)</h3>${tpmForm(j,false)}<div class="ferr mt" id="revErr"></div><div class="actions"><button class="btn pri" type="button" data-rev>บันทึกผลทบทวน</button></div></form>`:''}`;}
 
 /* ---- TPM ---- */
 const TSTEM=['เสียง','สั่น','รั่ว','ร้อน','สึก','หลวม','แตก','ขาด','หัก','สกปรก','ฝุ่น','สนิม','ชำรุด','บิ่น','ร้าว','อุดตัน','ตัน','ซึม','คลอน','ไหม้','ขีดข่วน','ขีดขวน','บุบ','งอ','คด','ตึง','หย่อน','ลื่น','ไม่ทำงาน','ไม่หมุน','ไม่ติด','ค้าง','ช็อต','แรงดัน','ระดับ','น้ำมัน','จาระบี','ลม','น้ำ','ไฟ','สาย','ลูกปืน','สายพาน','ซีล','โซ่','เฟือง','กรอง','ใบมีด','หัวจับ'];
@@ -987,19 +997,20 @@ function doAct(j,k,f){const u=meUser();if(!u)return;const fd=new FormData(f),ti=
  const prev=jRoute(j).filter(s=>j.done[s]).map(s=>j.done[s].t).sort().pop();if(prev&&t<prev){err.textContent='เวลาต้องไม่ก่อนขั้นตอนที่แล้ว ('+thDT(prev)+')';return;}
  if(k==='M1'){if(!canAssign(j)){err.textContent='ยังไม่ถึงเวลามอบหมาย ให้ช่างสมัครใจรับก่อน';return;}const v=fd.getAll('tech').filter(Boolean);if(!v.length){err.textContent='เลือกช่างอย่างน้อย 1 คน';return;}if(new Set(v).size!==v.length){err.textContent='เลือกช่างคนเดียวกันซ้ำ';return;}
   j.techs=v;j.done.M1={t,by:v[0]};j.log.push({t,x:'ไม่มีช่างรับงานตามเวลา หัวหน้างานมอบหมาย '+v.join(', ')});teamsSend('assign',j,(DB.cfg.teamsTo||[]).filter(x=>v.includes(x.n)).map(x=>x.e));}
+ const actBy=fd.get('by')||tName(u)||u.name||'';
  if(k==='M2'){if(!fd.get('cat')){err.textContent='กรุณาเลือกประเภทงาน';return;}if(!fd.get('iurg')){err.textContent='กรุณาเลือกความเร่งด่วน (Job Level)';return;}if(!(fd.get('need')||'').trim()){err.textContent='กรุณากรอกรายละเอียดอาการ';return;}
-  if(!arrived(j)){j.arrive={t,by:fd.get('by'),via:'M2'};j.log.push({t,x:`${fd.get('by')} ตรวจสอบที่หน้าเครื่อง (นับเป็นเวลาที่ช่างถึงหน้าเครื่อง) ใช้เวลารอช่าง ${dur(hrs(j.repAt,t))}`});}
-  j.cat=fd.get('cat');j.iurg=fd.get('iurg');j.down=j.cat==='M/C Repair'&&!!fd.get('down');j.syms=fd.getAll('syms');j.need=fd.get('need').trim();j.route=fd.get('route')||'fix';j.done.M2={t,by:fd.get('by'),note:(fd.get('note')||'').trim()};j.log.push({t,x:'ตรวจสอบแล้ว: '+CSHORT[j.cat]+(j.down?' (Breakdown)':'')+' · '+(j.route==='buy'?'ต้องซื้ออะไหล่':'แก้ไขได้ทันที')+(fd.get('note')?' – '+fd.get('note'):'')});}
- if(k==='M3'){if(fd.get('dec')==='no'){if(!(fd.get('note')||'').trim()){err.textContent='กรุณาระบุเหตุผลที่ไม่อนุมัติ';return;}j.cancelled=true;j.cancelAt=t;j.fix='ไม่ดำเนินการ: '+fd.get('note');j.log.push({t,x:'ผู้แจ้งไม่อนุมัติ ปิดงาน – '+fd.get('note')});}
-  else{j.done.M3={t,by:fd.get('by'),note:(fd.get('note')||'').trim()};j.log.push({t,x:'ผู้แจ้งอนุมัติค่าใช้จ่าย'+(fd.get('note')?' – '+fd.get('note'):'')});}}
- if(k==='M4'){j.done.M4={t,by:fd.get('by'),note:(fd.get('note')||'').trim()};j.log.push({t,x:'ได้รับอะไหล่'+(fd.get('note')?' – '+fd.get('note'):'')});}
+  if(!arrived(j)){j.arrive={t,by:actBy,via:'M2'};j.log.push({t,x:`${actBy} ตรวจสอบที่หน้าเครื่อง (นับเป็นเวลาที่ช่างถึงหน้าเครื่อง) ใช้เวลารอช่าง ${dur(safeHrs(j.repAt,t))}`});}
+  j.cat=fd.get('cat');j.iurg=fd.get('iurg');j.down=j.cat==='M/C Repair'&&!!fd.get('down');j.syms=fd.getAll('syms');j.need=fd.get('need').trim();j.route=fd.get('route')||'fix';j.done.M2={t,by:actBy,note:(fd.get('note')||'').trim()};j.log.push({t,x:'ตรวจสอบแล้ว: '+CSHORT[j.cat]+(j.down?' (Breakdown)':'')+' · '+(j.route==='buy'?'ต้องซื้ออะไหล่':'แก้ไขได้ทันที')+(fd.get('note')?' – '+fd.get('note'):'')});}
+ if(k==='M3'){if(fd.get('dec')==='no'){if(!(fd.get('note')||'').trim()){err.textContent='กรุณาระบุเหตุผลที่ไม่อนุมัติ';return;}j.cancelled=true;j.cancelAt=t;j.fix='ไม่ดำเนินการ: '+fd.get('note').trim();delete j.tpmChk;j.log.push({t,x:'ผู้แจ้งไม่อนุมัติ ปิดงาน – '+fd.get('note').trim()});}
+  else{j.done.M3={t,by:actBy,note:(fd.get('note')||'').trim()};j.log.push({t,x:'ผู้แจ้งอนุมัติค่าใช้จ่าย'+(fd.get('note')?' – '+fd.get('note'):'')});}}
+ if(k==='M4'){j.done.M4={t,by:actBy,note:(fd.get('note')||'').trim()};j.log.push({t,x:'ได้รับอะไหล่'+(fd.get('note')?' – '+fd.get('note'):'')});}
  if(k==='M5'){const rc=(fd.get('rcause')||'').trim(),fx=(fd.get('fix')||'').trim();if(!rc||!fx){err.textContent='กรุณากรอกสาเหตุที่พบและวิธีแก้ไข';return;}
   const rt=readTpm(fd,j);if(rt.err){err.textContent=rt.err;return;}j.tpmChk=rt.tp;j.log.push({t,x:'TPM: '+tpmText(rt.tp)});
-  j.rcause=rc;j.fix=fx;j.done.M5={t,by:fd.get('by')};j.log.push({t,x:'ซ่อมเสร็จ ปิดงาน'});}
+  j.rcause=rc;j.fix=fx;j.done.M5={t,by:actBy};j.log.push({t,x:'ซ่อมเสร็จ ปิดงาน'});}
  delete j.redo;j.log.slice(L0).forEach(l=>l.x+=' [By '+u.name+']');save();renderJob();refreshView();toast('บันทึกแล้ว');}
 function claim(id){const u=meUser();if(!u||!isTech())return;const j=DB.jobs.find(x=>x.id===id);if(!j||curStep(j)!=='M1'||j.techs.length){toast('งานนี้มีช่างรับไปแล้ว');refreshView();return;}
  const t=now(),tn=tName(u);j.techs=[tn];j.done.M1={t,by:tn};j.log.push({t,x:tn+' กดรับงาน เริ่มตรวจสอบ'});save();toast(`รับงาน ${j.id} แล้ว เพิ่มสมาชิกเข้าทีมได้ทีหลัง`);
- const p=$('#npanel');if(p)p.remove();curJob=j.id;renderJob();$('#modal').hidden=false;refreshView();}
+ const p=$('#npanel');if(p)p.remove();openJob(j.id);refreshView();}
 function startRepair(id,via){const u=meUser(),j=DB.jobs.find(x=>x.id===id);if(!u||!isTech()||!j||!isOpen(j)||arrived(j))return;const t=now(),tn=tName(u);
  if(curStep(j)==='M1'&&!j.techs.length){j.techs=[tn];j.done.M1={t,by:tn};j.log.push({t,x:tn+' กดรับงาน'});}
  else if(!j.techs.includes(tn)){j.techs.push(tn);j.log.push({t,x:tn+' เข้าร่วมทีม'});}
@@ -1042,7 +1053,7 @@ function refreshView(){const ae=document.activeElement;if(curView==='new'||($('#
 function notifs(){const u=meUser();if(!u)return [];const out=[],nw=now();
  if(isTech())pool().forEach(j=>{const a=AMAP[j.m]||{};out.push({key:'new:'+j.id,icon:ico(j.iurg==='S'?'siren':'wrench'),t:`แจ้งซ่อมใหม่ ${j.id} รอช่างรับ`,s:`${j.m} ${a.name||''} · ${j.reqNeed||''}`.slice(0,70),id:j.id,claim:true,urgent:j.iurg==='S'?2:0});});
  if(isSup()){pool().filter(canAssign).forEach(j=>out.push({key:'over:'+j.id,icon:ico('alert'),t:`ไม่มีช่างรับ ${j.id} เกินเวลาแล้ว`,s:`รอมา ${age(hrs(j.repAt,nw))} – หัวหน้ามอบหมายได้`,id:j.id,urgent:2}));
-  DB.jobs.filter(j=>j.tpmChk&&j.tpmChk.rel==='unsure').forEach(j=>out.push({key:'tpm:'+j.id,icon:ico('tpm'),t:`รอทบทวน TPM ${j.id}`,s:'ช่างไม่แน่ใจว่าเกี่ยวกับ TPM หรือไม่',id:j.id}));}
+  DB.jobs.filter(j=>!isOpen(j)&&!j.cancelled&&j.tpmChk&&j.tpmChk.rel==='unsure').forEach(j=>out.push({key:'tpm:'+j.id,icon:ico('tpm'),t:`รอทบทวน TPM ${j.id}`,s:'ช่างไม่แน่ใจว่าเกี่ยวกับ TPM หรือไม่',id:j.id}));}
  if(isTech())DB.jobs.filter(j=>isOpen(j)&&j.techs.includes(tName(u))&&j.techs[0]!==tName(u)).forEach(j=>{const l=[...j.log].reverse().find(x=>x.x.includes('เพิ่ม '+tName(u)+' เข้าทีม'));if(l)out.push({key:'add:'+j.id,icon:ico('hardhat'),t:`คุณถูกเพิ่มเข้าทีม ${j.id}`,s:l.x,id:j.id});});
  const seen=new Set(u.seen||[]);out.forEach(n=>n.unseen=!seen.has(n.key));return out.sort((a,b)=>(b.unseen-a.unseen)||((b.urgent||0)-(a.urgent||0)));}
 function updateBell(){prunePops();const b=$('#bellN');if(b){const n=notifs().filter(x=>x.unseen).length;b.textContent=n>99?'99+':n;b.hidden=!n;}
@@ -1058,7 +1069,7 @@ function toggleNotif(){let p=$('#npanel');if(p){p.remove();return;}const L=notif
  p.querySelectorAll('[data-n]').forEach(b=>b.onclick=e=>{e.stopPropagation();markSeen([b.dataset.n]);p.remove();openJob(b.dataset.id);});
  p.onclick=e=>{if(!e.target.closest('[data-claim]'))e.stopPropagation();};}
 document.addEventListener('click',e=>{const p=$('#npanel');if(p&&!p.contains(e.target))p.remove();});
-let knownPool=null,swReg=null;
+let swReg=null;
 if('serviceWorker' in navigator&&/^https:|^http:\/\/localhost/.test(location.href))navigator.serviceWorker.register('sw.js').then(r=>{swReg=r;}).catch(()=>{});
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.open)openJob(e.data.open);});
 /* phones only show pop-ups through the service worker; desktops also accept new Notification() */
@@ -1077,7 +1088,7 @@ function popJob(j){freshIds.add(j.id);setTimeout(()=>freshIds.delete(j.id),15000
 const prunePops=()=>{const P=new Set(pool().map(j=>j.id));document.querySelectorAll('.pop').forEach(el=>{if(!P.has(el.dataset.pop))el.remove();});};
 function askNotify(){if(!('Notification' in window))return toast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน (iPhone ต้องเพิ่มเว็บไปที่หน้าจอโฮมก่อน)');
  Notification.requestPermission().then(p=>{toast(p==='granted'?'เปิดการแจ้งเตือนบนเครื่องนี้แล้ว':'ยังไม่ได้อนุญาตการแจ้งเตือน เปิดได้ที่การตั้งค่าเว็บไซต์ของเบราว์เซอร์');const q=$('#npanel');if(q){q.remove();toggleNotif();}});}
-function checkNew(silent){if(!ME)return;const ids=pool().map(j=>j.id);if(knownPool===null||silent){knownPool=new Set(ids);updateBell();return;}
+function checkNew(silent){if(!ME||!dataReady)return;const ids=pool().map(j=>j.id);if(knownPool===null||silent){knownPool=new Set(ids);updateBell();return;}
  const fresh=ids.filter(id=>!knownPool.has(id));knownPool=new Set(ids);
  if(fresh.length&&(isTech()||isSup())){const j=DB.jobs.find(x=>x.id===fresh[0]),a=AMAP[j.m]||{};
   fresh.slice(-3).forEach(id=>popJob(DB.jobs.find(x=>x.id===id)));beep();notify('แจ้งซ่อมใหม่ '+j.id,`${j.m} ${a.name||''}\n${j.reqNeed||''}`,j.id);}
@@ -1088,7 +1099,7 @@ function checkNew(silent){if(!ME)return;const ids=pool().map(j=>j.id);if(knownPo
 const XCOLS=[['เลขที่','id'],['วันเวลาที่แจ้ง',j=>j.repAt.replace('T',' ')],['ผู้แจ้ง','reqName'],['แผนก','dept'],['พื้นที่',j=>ZSHORT[j.z]||''],['รหัสเครื่อง','m'],['ชื่อเครื่อง',j=>(AMAP[j.m]||{}).name||''],
  ['สภาพและอาการ (ผู้แจ้ง)','reqNeed'],['ความเร่งด่วน',j=>(IURG[j.iurg]||[])[1]||''],['หมวดงาน',j=>catOf(j)+(isDown(j)?' (Breakdown)':'')],['อาการ (ช่าง)','need'],['ทีมช่าง',j=>j.techs.join(', ')],['ขั้นตอนปัจจุบัน',j=>{const k=curStep(j);return j.cancelled?'ปิดงาน (ไม่ดำเนินการ)':k?k+' '+MSTEPS[k][1]:'ปิดงาน';}],
  ['เส้นทาง',j=>j.route==='buy'?'ซื้ออะไหล่':'แก้ไขทันที'],...Object.keys(MSTEPS).map(s=>[s+' เสร็จ',j=>j.done[s]?j.done[s].t.replace('T',' '):'']),['วันปิดงาน',j=>closedAt(j).replace('T',' ')],
- ['ใช้เวลารวม (ชม.)',j=>closedAt(j)?Math.round(hrs(j.repAt,closedAt(j))*10)/10:''],['สาเหตุที่พบ','rcause'],['วิธีแก้ไข','fix'],['TPM',j=>j.tpmChk?tpmText(j.tpmChk):'']];
+ ['ใช้เวลารวม (ชม.)',j=>closedAt(j)?Math.round((safeHrs(j.repAt,closedAt(j))||0)*10)/10:''],['สาเหตุที่พบ','rcause'],['วิธีแก้ไข','fix'],['TPM',j=>j.tpmChk?tpmText(j.tpmChk):'']];
 const stamp=()=>{const d=new Date();return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;};
 function download(blob,name){try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);toast('กำลังดาวน์โหลด '+name);}catch(e){toast('ดาวน์โหลดไม่ได้ – เปิดไฟล์ HTML ในเบราว์เซอร์โดยตรง');}}
 /* the Excel library (~900 KB) loads only when someone exports */
@@ -1103,16 +1114,22 @@ function vData(){return `<h1>นำเข้า / นำออก</h1><p class="
  <div class="card qrlink"><div><h2 style="margin:0">สติกเกอร์ QR เครื่องจักร</h2><p class="m" style="margin:2px 0 0">ติดที่ตัวเครื่อง ช่างสแกนด้วยกล้องมือถือเพื่อเปิดงานของเครื่องนั้นและกดเริ่มซ่อม</p></div><button class="btn pri" id="toQr">${ico('phone')}พิมพ์สติกเกอร์ QR</button></div>
  <div class="cols mt"><div class="card"><h2>นำออกเป็น Excel</h2><p class="m" style="margin-top:-6px">1 แถวต่อ 1 ใบแจ้งซ่อม · เวลาแต่ละขั้น สาเหตุ วิธีแก้ และผล TPM</p>
    <div class="row"><button class="btn pri" id="xAll">${ico('sheet')}งานทั้งหมด (.xlsx)</button><button class="btn" id="xFil">ตามตัวกรองในหน้ารายการ</button></div></div>
-  <div class="card"><h2>สำรอง / กู้คืน</h2><p class="m" style="margin-top:-6px">ไฟล์ .json เก็บใบแจ้งซ่อม ประวัติ รายชื่อผู้ใช้ และการตั้งค่า ใช้กู้คืนใบแจ้งซ่อมได้</p>
-   <div class="row"><button class="btn pri" id="bJ">${ico('save')}สำรอง (.json)</button><label class="btn" style="flex-direction:row;font-size:14px;color:var(--ink)">${ico('open')}กู้คืน<input type="file" id="rJ" accept=".json" hidden></label></div>
+  <div class="card"><h2>${has('admin')?'สำรอง / กู้คืน':'สำรองข้อมูล'}</h2><p class="m" style="margin-top:-6px">ไฟล์ .json เก็บใบแจ้งซ่อม ประวัติ รายชื่อผู้ใช้ และการตั้งค่า${has('admin')?' ใช้กู้คืนใบแจ้งซ่อมได้':''}</p>
+   <div class="row"><button class="btn pri" id="bJ">${ico('save')}สำรอง (.json)</button>${has('admin')?`<label class="btn" style="flex-direction:row;font-size:14px;color:var(--ink)">${ico('open')}กู้คืน<input type="file" id="rJ" accept=".json" hidden></label>`:''}</div>
    <p class="m">สำรองล่าสุด: ${DB.cfg.backupAt?thDT(DB.cfg.backupAt):'ยังไม่เคย'}</p></div>
   ${has('admin')?`<div class="card"><h2>ล้างข้อมูลงานทั้งหมด</h2><p class="m" style="margin-top:-6px">ลบใบแจ้งซ่อมทุกใบ (ผู้ใช้และการตั้งค่ายังอยู่) เลขที่จะเริ่ม 0001 ใหม่</p><button class="btn bad" id="rS">ล้างข้อมูลงาน</button></div>`:''}</div>`;}
+async function syncCounters(jobs){if(!has('admin'))return;const max={};
+ (jobs||[]).forEach(j=>{const m=String(j&&j.id||'').match(/^([A-Za-z]+\d+)-(\d+)$/);if(!m)return;const n=parseInt(m[2],10)||0;if(n>(max[m[1]]||0))max[m[1]]=n;});
+ try{const snap=await FB.db.collection('counters').get(),b=FB.db.batch();
+  snap.forEach(d=>{if(!(d.id in max))b.delete(d.ref);});
+  Object.entries(max).forEach(([pre,n])=>b.set(FB.db.collection('counters').doc(pre),{n}));
+  await b.commit();}catch(e){fbErr(e);}}
 function bindData(){$('#toQr').onclick=()=>go('qr');$('#xAll').onclick=()=>exportX(DB.jobs.slice().sort((a,b)=>a.id.localeCompare(b.id)));$('#xFil').onclick=()=>exportX(filtered());
- $('#bJ').onclick=()=>{DB.cfg.backupAt=now();save();download(new Blob([JSON.stringify({...DB,users:DB.users.map(userDoc)})],{type:'application/json'}),`MachineRepair-backup-${stamp()}.json`);route();};
- $('#rJ').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const x=JSON.parse(r.result);if(!Array.isArray(x.jobs))throw 0;
+ $('#bJ').onclick=()=>{if(has('admin')){DB.cfg.backupAt=now();save();}download(new Blob([JSON.stringify({...DB,users:DB.users.map(userDoc)})],{type:'application/json'}),`MachineRepair-backup-${stamp()}.json`);if(has('admin'))route();};
+ if($('#rJ'))$('#rJ').onchange=e=>{if(!has('admin'))return;const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=async()=>{try{const x=JSON.parse(r.result);if(!Array.isArray(x.jobs))throw 0;
   if(!await askDialog(`<h2 style="margin:0 0 8px">กู้คืนข้อมูล?</h2><p>ข้อมูลปัจจุบันจะถูกแทนที่ด้วยไฟล์ ${esc(f.name)} (${x.jobs.length} งาน)</p>`,'กู้คืน'))return;
-  DB.jobs=x.jobs;if(x.cfg)DB.cfg=cfgOf({...x.cfg,setupDone:true});save();route();toast('กู้คืนใบแจ้งซ่อมและการตั้งค่าแล้ว (บัญชีผู้ใช้ไม่ถูกแทนที่)');}catch(err){toast('ไฟล์ไม่ถูกต้อง');}};r.readAsText(f);};
- if($('#rS'))$('#rS').onclick=async()=>{if(!await askDialog(`<h2 style="margin:0 0 8px">ล้างข้อมูลงานทั้งหมด?</h2><p>ใบแจ้งซ่อม ${DB.jobs.length} ใบจะถูกลบ และกู้คืนไม่ได้ ถ้าไม่ได้สำรองไว้</p>`,'ล้างข้อมูล'))return;DB.jobs=[];save();FB.db.collection('counters').get().then(s=>s.forEach(d=>d.ref.delete())).catch(fbErr);route();toast('ล้างข้อมูลงานแล้ว');};}
+  DB.jobs=x.jobs;if(x.cfg)DB.cfg=cfgOf({...x.cfg,setupDone:true});save();await syncCounters(DB.jobs);route();toast('กู้คืนใบแจ้งซ่อมและการตั้งค่าแล้ว (บัญชีผู้ใช้ไม่ถูกแทนที่)');}catch(err){toast('ไฟล์ไม่ถูกต้อง');}};r.readAsText(f);};
+ if($('#rS'))$('#rS').onclick=async()=>{if(!await askDialog(`<h2 style="margin:0 0 8px">ล้างข้อมูลงานทั้งหมด?</h2><p>ใบแจ้งซ่อม ${DB.jobs.length} ใบจะถูกลบ และกู้คืนไม่ได้ ถ้าไม่ได้สำรองไว้</p>`,'ล้างข้อมูล'))return;DB.jobs=[];Object.keys(PHOTO_CACHE).forEach(k=>delete PHOTO_CACHE[k]);save();FB.db.collection('counters').get().then(s=>s.forEach(d=>d.ref.delete())).catch(fbErr);route();toast('ล้างข้อมูลงานแล้ว');};}
 
 /* ================= จัดการผู้ใช้ ================= */
 let uEdit=null,uQ='';
@@ -1171,7 +1188,7 @@ async function newPin(x,pin,isNew){let acc;
  lastUsers[x.code]=canon(userDoc(x));if(isNew&&!DB.users.some(u=>u.code===x.code))DB.users.push(x);
  if(isNew)logLogin(x.code,true,'ลงทะเบียนผู้ใช้ใหม่');}
 const activeAdmins=()=>DB.users.filter(u=>u.active&&u.roles.includes('admin'));
-function renameTech(oldN,newN){if(!oldN||!newN||oldN===newN)return;DB.jobs.forEach(j=>{j.techs=j.techs.map(t=>t===oldN?newN:t);Object.values(j.done).forEach(d=>{if(d&&d.by===oldN)d.by=newN;});});}
+function renameTech(oldN,newN){if(!oldN||!newN||oldN===newN)return;DB.jobs.forEach(j=>{j.techs=j.techs.map(t=>t===oldN?newN:t);Object.values(j.done).forEach(d=>{if(d&&d.by===oldN)d.by=newN;});if(j.arrive&&j.arrive.by===oldN)j.arrive.by=newN;});}
 let llAt=0;
 function bindUsers(){
  if(Date.now()-llAt>60000){llAt=Date.now();FB.db.collection('loginLog').orderBy('at','desc').limit(30).get().then(q=>{DB.loginLog=q.docs.map(d=>d.data());if(curView==='users')refreshView();}).catch(fbErr);}
@@ -1208,8 +1225,8 @@ function bindUsers(){
   save();route();toast('บันทึกระดับแล้ว');});
  document.querySelectorAll('[data-um]').forEach(i=>i.onchange=()=>{const x=DB.users.find(u=>u.code===i.dataset.um),v=i.value.trim();if(v&&!/^\S+@\S+\.\S+$/.test(v)){toast('อีเมล Teams ไม่ถูกต้อง');i.value=x.teams||'';return;}x.teams=v;save();toast(v?'บันทึกอีเมล Teams แล้ว':'ปิดการแจ้งเตือน Teams ของ '+x.name+' แล้ว');});
  document.querySelectorAll('[data-up]').forEach(i=>i.onchange=()=>{const x=DB.users.find(u=>u.code===i.dataset.up);x.position=i.value.trim();save();toast('บันทึกตำแหน่งแล้ว');});
- document.querySelectorAll('[data-ut]').forEach(i=>i.onchange=()=>{const x=DB.users.find(u=>u.code===i.dataset.ut),v=i.value.trim();if(teamTaken(v,x.code)){toast('ชื่อในทีมนี้ซ้ำกับช่างคนอื่น');i.value=x.team||'';return;}
-  const oldT=tName(x);x.team=v;if(x.roles.includes('admin')){save();route();return toast('บันทึกแล้ว');}if(x.team&&!x.roles.includes('tech'))x.roles.push('tech');if(!x.team&&!(DB.cfg.gradeRoles[x.grade]||[]).includes('tech'))x.roles=x.roles.filter(r=>r!=='tech');if(!x.roles.length)x.roles=['viewer'];
+ document.querySelectorAll('[data-ut]').forEach(i=>i.onchange=()=>{const x=DB.users.find(u=>u.code===i.dataset.ut),v=i.value.trim();if(teamTaken(v||x.name,x.code)){toast('ชื่อในทีมนี้ซ้ำกับช่างคนอื่น');i.value=x.team||'';return;}
+  const oldT=tName(x);x.team=v;if(x.roles.includes('admin')){renameTech(oldT,tName(x));save();route();return toast('บันทึกแล้ว');}if(x.team&&!x.roles.includes('tech'))x.roles.push('tech');if(!x.team&&!(DB.cfg.gradeRoles[x.grade]||[]).includes('tech'))x.roles=x.roles.filter(r=>r!=='tech');if(!x.roles.length)x.roles=['viewer'];
   renameTech(oldT,tName(x));save();route();toast('บันทึกแล้ว');});
  document.querySelectorAll('[data-ur]').forEach(b=>b.onclick=async()=>{const x=DB.users.find(u=>u.code===b.dataset.ur);if(!(await askDialog(`<p>รีเซ็ต PIN ของ <b>${esc(x.name)}</b>?</p>`,'รีเซ็ต')))return;if(x.code===ME)return toast('เปลี่ยน PIN ของตัวเองที่ปุ่ม "เปลี่ยน PIN" ด้านบน');const p=genPin();try{await newPin(x,p);}catch(e){return toast(FB.msg(e));}logLogin(x.code,true,'ผู้ดูแลรีเซ็ต PIN');save();route();showPin(x,p,'รีเซ็ต PIN แล้ว');});
  document.querySelectorAll('[data-uu]').forEach(b=>b.onclick=()=>{const x=DB.users.find(u=>u.code===b.dataset.uu);FB.db.collection('logins').doc(x.code).update({locked:false,fails:0}).then(()=>{logLogin(x.code,true,'ผู้ดูแลปลดล็อก');toast('ปลดล็อกแล้ว');}).catch(fbErr);});
@@ -1260,17 +1277,19 @@ function teamsSettings(){const c=DB.cfg,on=c.teamsOn||{},R=teamsBook();
 /* ================= start ================= */
 load();
 const hashView=()=>{let h=(location.hash||'').slice(1);try{h=decodeURIComponent(h);}catch(e){}if(h.startsWith('m=')){scanM=findM(h.slice(2))||h.slice(2);return 'scan';}if(h.startsWith('j=')){openAfter=h.slice(2);if(!ME){afterLogin='home';showLogin=true;}return 'home';}return VIEWS[h]?h:'';};
-const startView=hashView()==='scan'?'scan':'';if(startView)curView=startView;else try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
-window.addEventListener('hashchange',()=>{const v=hashView();if(v&&v!==curView||v==='scan')go(v);});
+const startView=hashView();if(startView&&canView(startView))curView=startView;else if(!startView&&location.hash)try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
+window.addEventListener('hashchange',()=>{const v=hashView();if(openAfter){if(ME&&dataReady){if(v&&v!==curView)go(v);else{const id=openAfter;openAfter='';if(location.hash.startsWith('#j='))try{history.replaceState(null,'','#'+curView);}catch(e){}openJob(id);}}else if(ME){if(v&&v!==curView)go(v);}else{afterLogin=v||'home';showLogin=true;renderShell();}return;}if(v&&(v!==curView||v==='scan'))go(v);});
 renderShell();
 FB.db.collection('config').doc('app').onSnapshot(d=>{DB.cfg=cfgOf(d.exists?d.data():{});lastCfg=canon(DB.cfg);onRemote();},fbErr);
 /* เปิดหน้าเว็บใหม่: ถ้ายังล็อกอินค้างอยู่ ตรวจบัญชีแล้วเข้าระบบให้ */
 FB.auth.onAuthStateChanged(async user=>{if(loggingIn)return;
  if(!user){if(ME){ME=null;stopData();DB.users=[];renderShell();}FB.ready();return;}
  if(ME)return;const code=FB.codeOf(user);
- try{const [ud,ld]=await Promise.all([FB.db.collection('users').doc(code).get(),FB.db.collection('logins').doc(code).get()]);const u=ud.exists&&ud.data(),L=ld.exists&&ld.data();
+ try{const [ud,ld,cd]=await Promise.all([FB.db.collection('users').doc(code).get(),FB.db.collection('logins').doc(code).get(),FB.db.collection('config').doc('app').get()]);const u=ud.exists&&ud.data(),L=ld.exists&&ld.data();
+  if(cd.exists){DB.cfg=cfgOf(cd.data());lastCfg=canon(DB.cfg);}
   if(!u||!u.active||u.uid!==user.uid||(L&&L.locked)){await FB.auth.signOut();return;}
-  DB.users=[u];startSession(code);startData();curView=startView&&canView(startView)?startView:'home';renderShell();checkNew(true);}
+  if(u.mustChange&&DB.cfg.forceChange!==false){lgCode=code;LG={...(L||{}),name:u.name,email:u.email,user:u};lgStage='new';lgPin='';lgMsg='';showLogin=true;if(startView&&startView!=='new')afterLogin=startView;renderShell();FB.ready();return;}
+  DB.users=[u];showLogin=false;lgStage='code';lgPin='';lgMsg='';LG=null;startSession(code);startData();curView=startView&&canView(startView)?startView:'home';renderShell();}
  catch(e){FB.ready();fbErr(e);}});
 /* left menu: hide or show, remembered on this device */
 function setNav(hide){document.documentElement.classList.toggle('nav-off',hide);const b=document.getElementById('navTg');if(b){b.innerHTML=ico('panel');const t=hide?'แสดงเมนูด้านซ้าย':'ซ่อนเมนูด้านซ้าย';b.title=t;b.setAttribute('aria-label',t);b.setAttribute('aria-expanded',String(!hide));}try{localStorage.setItem('md-nav',hide?'off':'on');}catch(e){}if(typeof fitZoom==='function')fitZoom();}

@@ -7,6 +7,6 @@ self.addEventListener('notificationclick',e=>{
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>{
     const c=list.find(w=>w.url.includes('/machine-dashboard/'));
     if(c){c.postMessage({open:id});return c.focus();}
-    return self.clients.openWindow('./index.html'+(id?'#list':''));
+    return self.clients.openWindow('./index.html'+(id?'#j='+encodeURIComponent(id):''));
   }));
 });

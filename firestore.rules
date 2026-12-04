@@ -21,6 +21,8 @@ service cloud.firestore {
     function isAdmin() { return isActive() && 'admin' in me().roles; }
     function isStaff() { return isActive() && me().roles.hasAny(['tech', 'supervisor', 'admin']); }
     function setupOpen() { return !exists(cfgPath()) || get(cfgPath()).data.get('setupDone', false) != true; }
+    function maxFailCfg() { return exists(cfgPath()) ? get(cfgPath()).data.get('maxFail', 5) : 5; }
+    function isAdminCode(c) { return c == '20523' || (exists(userPath(c)) && 'admin' in get(userPath(c)).data.get('roles', [])); }
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
 
     // ---------- settings (read by everyone: the login screen needs them) ----------
@@ -52,11 +54,11 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isAdmin() || (signedIn() && authCode() == code && setupOpen());
       allow update: if isAdmin()
-        // a wrong PIN adds one to the counter and may lock the account, never unlock it
+        // a wrong PIN adds one to the counter and locks only at maxFail (never unlocks, never locks the admin account)
         || (changed().hasOnly(['fails', 'locked'])
             && request.resource.data.fails == resource.data.get('fails', 0) + 1
-            && (request.resource.data.get('locked', false) == resource.data.get('locked', false)
-                || request.resource.data.locked == true))
+            && request.resource.data.get('locked', false)
+               == (resource.data.get('locked', false) || (!isAdminCode(code) && request.resource.data.fails >= maxFailCfg())))
         // the owner resets the counter after signing in
         || (isActive() && authCode() == code && changed().hasOnly(['fails']) && request.resource.data.fails == 0);
       allow delete: if isAdmin();

@@ -49,7 +49,7 @@ async function buildReport(jobs,label){
  /* ---------- numbers shared by the summary ---------- */
  const closed=jobs.filter(j=>!isOpen(j)),open=jobs.filter(isOpen),done=closed.filter(j=>!j.cancelled),arr=jobs.filter(arrived),fixd=done.filter(j=>arrived(j)&&j.done.M5);
  const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
- const waitM=avg(arr.map(j=>hrs(j.repAt,j.arrive.t)*60)),fixH=avg(fixd.map(j=>hrs(j.arrive.t,j.done.M5.t))),totH=avg(done.map(j=>hrs(j.repAt,closedAt(j))));
+ const waitM=avg(arr.map(j=>safeHrs(j.repAt,j.arrive.t)).filter(v=>v!=null).map(h=>h*60)),fixH=avg(fixd.map(j=>safeHrs(j.arrive.t,j.done.M5.t)).filter(v=>v!=null)),totH=avg(done.map(j=>safeHrs(j.repAt,closedAt(j))).filter(v=>v!=null));
 
  /* ---------- sheet 1: summary ---------- */
  const S=wb.addWorksheet('สรุป',{views:[{showGridLines:false}]});S.columns=[{width:30},{width:14},{width:14},{width:14},{width:20},{width:14},{width:14},{width:16}];
@@ -74,11 +74,11 @@ async function buildReport(jobs,label){
  // most repaired machines
  sec('เครื่องที่แจ้งซ่อมบ่อย (10 อันดับ)');head(S,r,['เครื่อง','ชื่อเครื่อง','','','แผนก','จำนวนครั้ง','Breakdown','เวลาซ่อมรวม (ชม.)']);S.mergeCells(r,2,r,4);r++;const m0=r;
  Object.entries(jobs.reduce((o,j)=>(o[j.m]=(o[j.m]||[]).concat(j),o),{})).sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0])).slice(0,10).forEach(([m,js])=>{
-  S.getRow(r).values=[m,(AMAP[m]||{}).name||'','','',xDept(js[0]),js.length,js.filter(isDown).length,Math.round(js.filter(j=>arrived(j)&&j.done.M5).reduce((s,j)=>s+hrs(j.arrive.t,j.done.M5.t),0)*10)/10];S.mergeCells(r,2,r,4);r++;});
+  S.getRow(r).values=[m,(AMAP[m]||{}).name||'','','',xDept(js[0]),js.length,js.filter(isDown).length,Math.round(js.filter(j=>arrived(j)&&j.done.M5&&!j.cancelled).reduce((s,j)=>s+(safeHrs(j.arrive.t,j.done.M5.t)||0),0)*10)/10];S.mergeCells(r,2,r,4);r++;});
  body(S,m0,r-1,8);for(let i=m0;i<r;i++){[6,7,8].forEach(c=>S.getCell(i,c).alignment={horizontal:'center'});S.getCell(i,8).numFmt='0.0';}r++;
  // technician workload
  sec('ภาระงานช่าง');head(S,r,['ช่าง','รับงาน','ปิดแล้ว','ยังเปิด','เวลาซ่อมรวม (ชม.)']);r++;const t0=r;
- [...new Set(jobs.flatMap(j=>j.techs))].map(t=>{const js=jobs.filter(j=>j.techs.includes(t));return [t,js.length,js.filter(j=>!isOpen(j)).length,js.filter(isOpen).length,Math.round(js.filter(j=>arrived(j)&&j.done.M5).reduce((s,j)=>s+hrs(j.arrive.t,j.done.M5.t),0)*10)/10];})
+ [...new Set(jobs.flatMap(j=>j.techs))].map(t=>{const js=jobs.filter(j=>j.techs.includes(t));return [t,js.length,js.filter(j=>!isOpen(j)).length,js.filter(isOpen).length,Math.round(js.filter(j=>arrived(j)&&j.done.M5&&!j.cancelled).reduce((s,j)=>s+(safeHrs(j.arrive.t,j.done.M5.t)||0),0)*10)/10];})
   .sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).forEach(v=>{S.getRow(r).values=v;r++;});
  if(r===t0){S.getRow(r).values=['ยังไม่มีช่างรับงานในช่วงนี้'];r++;}
  body(S,t0,r-1,5);for(let i=t0;i<r;i++){[2,3,4,5].forEach(c=>S.getCell(i,c).alignment={horizontal:'center'});S.getCell(i,5).numFmt='0.0';}

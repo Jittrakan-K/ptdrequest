@@ -1335,7 +1335,8 @@ function maP5(D){
  <div class="card mt"><h3>อาการนอกหัวข้อ PM ที่ป้องกันได้ (C) – ผู้สมัครเป็นหัวข้อ PM ใหม่</h3>
   ${SY.length?`<h4>แยกตามระบบที่เสีย</h4><div class="pmbars">${SY.map(([k,v])=>`<div><span>${esc(k)}</span><i style="width:${v/smax*100}%"></i><b>${v}</b></div>`).join('')}</div>`:''}
   ${G.length?`<div class="tw mt"><table><thead><tr><th>เครื่องจักร</th><th>ระบบ</th><th>จุดที่พบ</th><th class="num">ครั้ง</th><th>ล่าสุด</th><th></th></tr></thead><tbody>
-  ${G.slice(0,15).map(x=>`<tr><td><b>${x.m}</b><div class="m">${asset(x.m)?esc(asset(x.m).name):''}</div></td><td>${esc(x.sys||'–')}</td><td>${esc(x.t)}</td><td class="num"><b>${x.n}</b></td><td>${thDate(x.last)}</td><td><button class="btn sm" onclick="UI.npPre={m:'${x.m}',t:'ตรวจเช็ค: ${esc(x.t).replace(/'/g,'')}'};go('plan')">+ สร้างแผน PM</button></td></tr>`).join('')}</tbody></table></div>${G.length>15?`<p class="m">แสดง 15 จาก ${G.length} รายการ</p>`:''}`:'<p class="m">ยังไม่มีข้อมูล</p>'}</div>`;}
+  ${G.slice(0,15).map(x=>`<tr><td><b>${esc(x.m)}</b><div class="m">${asset(x.m)?esc(asset(x.m).name):''}</div></td><td>${esc(x.sys||'–')}</td><td>${esc(x.t)}</td><td class="num"><b>${x.n}</b></td><td>${thDate(x.last)}</td><td><button type="button" class="btn sm" data-nppre-m="${esc(x.m)}" data-nppre-t="${esc(x.t)}">+ สร้างแผน PM</button></td></tr>`).join('')}</tbody></table></div>${G.length>15?`<p class="m">แสดง 15 จาก ${G.length} รายการ</p>`:''}`:'<p class="m">ยังไม่มีข้อมูล</p>'}</div>`;}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-nppre-m]');if(!b)return;UI.npPre={m:b.dataset.nppreM,t:'ตรวจเช็ค: '+b.dataset.nppreT};go('plan');});
 function maP1(D){
  const L=D.ms.map(D.inM),done=L.map(l=>l.filter(c=>c.status==='ปิดงาน'&&!c.cancelled).length),can=L.map(l=>l.filter(c=>c.cancelled).length),op=L.map(l=>l.filter(c=>c.status!=='ปิดงาน').length);
  const pc=L.map((l,i)=>l.length?Math.round((done[i]+can[i])/l.length*100):null),fullN=D.full.map(D.inM).map(l=>l.length),av=D.avg(fullN);
@@ -1601,8 +1602,8 @@ async function gLogin(e){e.preventDefault();if(gateBusy)return;const code=$g('gC
  try{await FB.auth.signInWithEmailAndPassword(L.email,pin);}
  catch(err){if(/wrong-password|invalid-credential|invalid-login-credentials|user-not-found/.test(err.code||'')){
    let mf=5;try{const c=await FB.db.collection('config').doc('app').get();if(c.exists&&c.data().maxFail)mf=c.data().maxFail;}catch(_){}
-   const f=(L.fails||0)+1,lock=f>=mf;FB.db.collection('logins').doc(code).update(lock?{fails:f,locked:true}:{fails:f}).catch(()=>{});
-   return m(lock?`กรอก PIN ผิด ${mf} ครั้ง บัญชีถูกล็อกแล้ว ติดต่อผู้ดูแลระบบ`:`PIN ไม่ถูกต้อง (เหลืออีก ${mf-f} ครั้งก่อนบัญชีถูกล็อก)`);}
+   const f=(L.fails||0)+1,canLock=code!=='20523',lock=canLock&&f>=mf;FB.db.collection('logins').doc(code).update(lock?{fails:f,locked:true}:{fails:f}).catch(()=>{});
+   return m(lock?`กรอก PIN ผิด ${mf} ครั้ง บัญชีถูกล็อกแล้ว ติดต่อผู้ดูแลระบบ`:!canLock?'PIN ไม่ถูกต้อง':`PIN ไม่ถูกต้อง (เหลืออีก ${mf-f} ครั้งก่อนบัญชีถูกล็อก)`);}
   return m(FB.msg(err));}
  gateBusy=false;}
 function logoutWS(){FB.auth.signOut().catch(()=>{});}

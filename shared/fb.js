@@ -6,6 +6,11 @@
 /* the Firebase SDK comes from the internet: without it, say so on the loading screen instead of a blank page */
 if(!window.firebase){const el=document.getElementById('loadingpage');if(el){el.hidden=false;el.style.animation='none';el.innerHTML='<div class="offline"><b>เชื่อมต่อเซิร์ฟเวอร์ไม่ได้</b><p>ตรวจสอบอินเทอร์เน็ตหรือ Wi-Fi แล้วลองอีกครั้ง</p><button type="button" onclick="location.reload()">ลองอีกครั้ง</button></div>';}}
 const FB=(()=>{
+  if(!window.firebase){
+    const noop=()=>{},nopP=()=>Promise.reject(new Error('offline'));
+    const ref={doc:()=>ref,collection:()=>ref,where:()=>ref,orderBy:()=>ref,limit:()=>ref,onSnapshot:()=>noop,get:nopP,set:nopP,update:nopP,delete:nopP,add:nopP};
+    return {offline:true,auth:{onAuthStateChanged:()=>noop,signOut:()=>Promise.resolve(),currentUser:null},db:{collection:()=>ref,batch:()=>({set:noop,update:noop,delete:noop,commit:nopP}),runTransaction:nopP},FP:null,FV:null,EMU:false,emailOf:()=>'',codeOf:()=>null,canon:v=>JSON.stringify(v),createAccount:nopP,msg:()=>'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ต',Store:()=>({listen:()=>noop,apply:noop,save:nopP,addOne:nopP,loaded:false}),photos:{compress:nopP,add:nopP,list:nopP,del:nopP,delByJob:nopP},ready:noop};
+  }
   const EMU=new URLSearchParams(location.search).has('emu');
   firebase.initializeApp(FIREBASE_CONFIG);
   const auth=firebase.auth(), db=firebase.firestore();
