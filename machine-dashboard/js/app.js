@@ -150,7 +150,7 @@ const HIDDEN={scan:{v:'scan',pub:true},qr:{v:'qr',roles:['supervisor','admin']}}
 const canView=v=>{const n=NAV.find(x=>x.v===v)||HIDDEN[v];if(!n)return false;if(n.pub)return true;if(!ME)return false;return !n.roles||n.roles.some(has);};
 function logLogin(code,ok,why){const l={at:new Date().toISOString(),code:String(code||'').slice(0,12),ok:!!ok,why:why||''};DB.loginLog.unshift(l);DB.loginLog=DB.loginLog.slice(0,300);FB.db.collection('loginLog').add(l).catch(()=>{});}
 function startSession(code){ME=code;lastAct=Date.now();}
-function logout(msg){ME=null;stopData();DB.users=[];FB.auth.signOut().catch(()=>{});closeLightbox();$('#modal').hidden=true;curJob=null;showLogin=false;openAfter='';afterLogin=null;curView='new';renderShell();if(msg)toast(msg);}
+function logout(msg){ME=null;stopData();DB.users=[];FB.auth.signOut().catch(()=>{});closeCameraModal();closeLightbox();$('#modal').hidden=true;curJob=null;showLogin=false;openAfter='';afterLogin=null;curView='new';renderShell();if(msg)toast(msg);}
 ['mousemove','keydown','click','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now();},{passive:true}));
 // the Overview on a large screen is a wall display: it stays signed in
 const wallMode=()=>curView==='home'&&matchMedia('(min-width:1100px) and (min-height:650px)').matches;
@@ -297,6 +297,7 @@ let lastDone=null,newPhotos=[],lastPhotoRes=null,phSeq=0;
 const PH_ICO={
  cam:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>',
  img:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>',
+ flip:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>',
  prev:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>',
  next:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>'
 };
@@ -329,7 +330,6 @@ function vNew(){
     <div class="ph-bar">
      <button type="button" class="btn ph-btn" id="phCamBtn">${PH_ICO.cam}<span>ถ่ายรูปหน้างาน</span></button>
      <button type="button" class="btn ph-btn" id="phPickBtn">${PH_ICO.img}<span>แนบรูปภาพ</span></button>
-     <input type="file" id="phCam" accept="image/*" capture="environment" hidden>
      <input type="file" id="phPick" accept="image/*" multiple hidden>
     </div>
     <div class="ph-prog" id="phProg" role="status" hidden><span id="phProgT"></span><div class="ph-pbar"><i id="phProgB"></i></div></div>
@@ -410,9 +410,8 @@ function bindNew(){
   }finally{setPhProg('',0);setPhBusy(false);}
   if(fail)toast(`ไม่สามารถอ่านไฟล์รูปได้ ${fail} ไฟล์ (รองรับเฉพาะไฟล์รูปภาพ)`);
  }
- $('#phCamBtn').onclick=()=>{if(!phBusy)$('#phCam').click();};
+ $('#phCamBtn').onclick=()=>{if(!phBusy)openCameraModal({onSnap:p=>{newPhotos.push({id:++phSeq,...p});paintNewPhotos();}});};
  $('#phPickBtn').onclick=()=>{if(!phBusy)$('#phPick').click();};
- $('#phCam').onchange=e=>{const f=e.target.files;queueFiles(f);e.target.value='';};
  $('#phPick').onchange=e=>{const f=e.target.files;queueFiles(f);e.target.value='';};
  phGrid.onclick=e=>{
   const del=e.target.closest('[data-ndel]');if(del){if(phBusy)return;const id=+del.dataset.ndel;newPhotos=newPhotos.filter(p=>p.id!==id);paintNewPhotos();return;}
@@ -703,6 +702,145 @@ function bindTpm(){document.querySelectorAll('[data-tp]').forEach(b=>b.onclick=(
 /* ================= รูปภาพหน้างาน & Lightbox ================= */
 const PHOTO_CACHE={};
 const photoDT=s=>{if(!s)return '';const d=new Date(s);return isNaN(d)?enDT(s):enDT(loc(d));};
+let camState=null,camShotSeq=0;
+function captureVideoFrame(video){
+ const sw=video&&video.videoWidth,sh=video&&video.videoHeight;
+ if(!sw||!sh)throw new Error('กล้องยังไม่พร้อมถ่ายภาพ');
+ const render=(edge,q)=>{
+  const sc=Math.min(1,edge/Math.max(sw,sh));
+  const w=Math.max(1,Math.round(sw*sc)),h=Math.max(1,Math.round(sh*sc));
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,w,h);x.drawImage(video,0,0,w,h);
+  return {data:c.toDataURL('image/jpeg',q),w,h};
+ };
+ const tries=[[1500,0.74],[1500,0.62],[1500,0.52],[1200,0.64],[960,0.56],[720,0.5],[600,0.45]];
+ let out=render(tries[0][0],tries[0][1]);
+ for(let i=1;i<tries.length&&out.data.length>700000;i++)out=render(tries[i][0],tries[i][1]);
+ if(out.data.length>=940000)throw new Error('รูปภาพมีขนาดใหญ่เกินไป');
+ const d=new Date(),p2=n=>String(n).padStart(2,'0');
+ const name=`camera-${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}-${++camShotSeq}.jpg`;
+ return {data:out.data,name,w:out.w,h:out.h,bytes:out.data.length};
+}
+function closeCameraModal(commit=false){
+ const st=camState;if(!st)return;
+ camState=null;
+ st.closed=true;
+ if(st.stream){try{st.stream.getTracks().forEach(t=>t.stop());}catch(e){}st.stream=null;}
+ const v=st.el&&st.el.querySelector('#camVid');if(v){try{v.srcObject=null;}catch(e){}}
+ if(st.el)st.el.remove();
+ document.removeEventListener('keydown',st.onKey,true);
+ window.removeEventListener('pagehide',st.onHide);
+ if(commit&&st.onDone&&st.snaps.length)st.onDone(st.snaps.slice());
+}
+function openCameraModal(opt={}){
+ closeCameraModal(false);
+ const el=document.createElement('div');el.id='camModal';el.className='cam';
+ el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','กล้องถ่ายรูปหน้างาน');
+ el.innerHTML=`<div class="cam-top">
+   <div class="cam-hd"><span class="cam-title">ถ่ายรูปหน้างาน</span><span class="cam-cnt" id="camCnt" hidden></span></div>
+   <div class="cam-top-r">
+    <button type="button" class="cam-ib" id="camFlip" title="สลับกล้อง" aria-label="สลับกล้อง" hidden>${PH_ICO.flip}</button>
+    <button type="button" class="lb-x" id="camClose" aria-label="ปิดกล้อง">×</button>
+   </div>
+  </div>
+  <div class="cam-stage">
+   <video id="camVid" class="cam-vid" autoplay playsinline muted></video>
+   <div class="cam-frame" id="camFrame" hidden></div>
+   <div class="cam-flash" id="camFlash"></div>
+   <div class="cam-msg" id="camMsg"><div class="cam-msg-t" id="camMsgT">กำลังเปิดกล้อง…</div><button type="button" class="btn sm pri" id="camRetry" hidden>ลองเปิดกล้องใหม่</button></div>
+  </div>
+  <div class="cam-bar">
+   <div class="cam-side"><button type="button" class="cam-last" id="camLast" hidden aria-label="ดูรูปที่เพิ่งถ่าย"><img id="camLastImg" alt=""><span id="camLastCnt"></span></button></div>
+   <button type="button" class="cam-shutter" id="camSnap" disabled aria-label="ถ่ายรูป"><i></i></button>
+   <div class="cam-side right"><button type="button" class="cam-done" id="camDone">ยกเลิก</button></div>
+  </div>`;
+ document.body.appendChild(el);
+ const vid=el.querySelector('#camVid'),frame=el.querySelector('#camFrame'),flash=el.querySelector('#camFlash'),
+  msg=el.querySelector('#camMsg'),msgT=el.querySelector('#camMsgT'),retry=el.querySelector('#camRetry'),
+  snap=el.querySelector('#camSnap'),flip=el.querySelector('#camFlip'),doneBtn=el.querySelector('#camDone'),
+  cntEl=el.querySelector('#camCnt'),lastBtn=el.querySelector('#camLast'),lastImg=el.querySelector('#camLastImg'),lastCnt=el.querySelector('#camLastCnt');
+ let facing='environment',devices=[],devIdx=-1,ready=false;
+ const st={el,stream:null,snaps:[],onSnap:opt.onSnap,onDone:opt.onDone,closed:false,onKey:null,onHide:null};
+ camState=st;
+ const stopStream=()=>{if(st.stream){try{st.stream.getTracks().forEach(t=>t.stop());}catch(e){}st.stream=null;}vid.srcObject=null;ready=false;snap.disabled=true;frame.hidden=true;};
+ const camErrMsg=e=>{
+  const n=e&&e.name||'';
+  if(n==='NotAllowedError'||n==='PermissionDeniedError')return 'ไม่ได้รับอนุญาตให้เปิดกล้อง — กรุณากดอนุญาตสิทธิ์กล้องที่เบราว์เซอร์แล้วลองใหม่';
+  if(n==='NotFoundError'||n==='DevicesNotFoundError')return 'ไม่พบกล้องในอุปกรณ์นี้ — หากต้องการเลือกไฟล์รูปภาพ ให้ใช้ปุ่ม "แนบรูปภาพ" ด้านขวา';
+  if(n==='NotReadableError'||n==='TrackStartError')return 'ไม่สามารถเปิดกล้องได้ อาจมีแอปหรือแท็บอื่นใช้งานกล้องอยู่';
+  if(n==='SecurityError')return 'เบราว์เซอร์ไม่อนุญาตให้เปิดกล้องบนการเชื่อมต่อที่ไม่ปลอดภัย (ต้องใช้ HTTPS)';
+  return 'ไม่สามารถเปิดกล้องได้'+(e&&e.message?' ('+e.message+')':'');
+ };
+ const updateCount=()=>{
+  const n=st.snaps.length;
+  cntEl.hidden=!n;cntEl.textContent=`ถ่ายแล้ว ${n} รูป`;
+  lastBtn.hidden=!n;
+  if(n){lastImg.src=st.snaps[n-1].data;lastCnt.textContent=n;}
+  doneBtn.textContent=n?`เสร็จสิ้น (${n})`:'ยกเลิก';
+  doneBtn.classList.toggle('has',n>0);
+ };
+ async function startCam(useDevId){
+  stopStream();
+  msg.hidden=false;retry.hidden=true;msgT.textContent='กำลังเปิดกล้อง…';
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+   msgT.textContent='เบราว์เซอร์นี้ไม่รองรับการเปิดกล้องสด (ต้องเปิดผ่าน HTTPS) — ใช้ปุ่ม "แนบรูปภาพ" แทนได้';
+   return;
+  }
+  const want=useDevId?{video:{deviceId:{exact:useDevId},width:{ideal:1920},height:{ideal:1080}},audio:false}:{video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}},audio:false};
+  let s=null;
+  try{s=await navigator.mediaDevices.getUserMedia(want);}
+  catch(e){
+   if(e&&(e.name==='OverconstrainedError'||e.name==='ConstraintNotSatisfiedError')){
+    try{s=await navigator.mediaDevices.getUserMedia({video:true,audio:false});}catch(e2){e=e2;}
+   }
+   if(!s){if(!st.closed){msgT.textContent=camErrMsg(e);retry.hidden=false;}return;}
+  }
+  if(st.closed){try{s.getTracks().forEach(t=>t.stop());}catch(e){}return;}
+  st.stream=s;vid.srcObject=s;
+  try{await vid.play();}catch(e){}
+  const onReady=()=>{
+   if(st.closed||ready)return;
+   if(vid.videoWidth&&vid.videoHeight){ready=true;msg.hidden=true;frame.hidden=false;snap.disabled=false;}
+  };
+  vid.onloadedmetadata=onReady;vid.onplaying=onReady;
+  onReady();setTimeout(onReady,300);
+  try{
+   const all=await navigator.mediaDevices.enumerateDevices();
+   devices=all.filter(d=>d.kind==='videoinput');
+   const track=s.getVideoTracks()[0],curId=track&&track.getSettings?track.getSettings().deviceId:'';
+   if(curId)devIdx=devices.findIndex(d=>d.deviceId===curId);
+   flip.hidden=devices.length<2;
+  }catch(e){flip.hidden=true;}
+ }
+ const doSnap=()=>{
+  if(!ready||st.closed)return;
+  try{
+   const photo=captureVideoFrame(vid);
+   flash.classList.remove('on');void flash.offsetWidth;flash.classList.add('on');
+   st.snaps.push(photo);
+   updateCount();
+   if(st.onSnap)st.onSnap(photo);
+  }catch(e){toast(e.message||'ถ่ายรูปไม่สำเร็จ');}
+ };
+ st.onKey=e=>{
+  if(!$('#camModal')||$('#lightbox'))return;
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeCameraModal(true);}
+  else if((e.key===' '||e.key==='Enter')&&ready&&document.activeElement!==el.querySelector('#camClose')&&document.activeElement!==flip&&document.activeElement!==doneBtn&&document.activeElement!==lastBtn){e.preventDefault();doSnap();}
+ };
+ st.onHide=()=>closeCameraModal(false);
+ document.addEventListener('keydown',st.onKey,true);
+ window.addEventListener('pagehide',st.onHide);
+ snap.onclick=doSnap;
+ el.querySelector('#camClose').onclick=()=>closeCameraModal(true);
+ doneBtn.onclick=()=>closeCameraModal(true);
+ retry.onclick=()=>startCam();
+ flip.onclick=()=>{
+  if(devices.length>1){devIdx=(devIdx+1+devices.length)%devices.length;startCam(devices[devIdx].deviceId);}
+  else{facing=facing==='environment'?'user':'environment';startCam();}
+ };
+ lastBtn.onclick=()=>{if(st.snaps.length)openLightbox(st.snaps,st.snaps.length-1);};
+ startCam();
+}
 let lbState=null;
 function closeLightbox(){
  const el=$('#lightbox');if(el)el.remove();
@@ -756,7 +894,7 @@ function photoBoxHtml(j){
  else if(st.status==='err'&&!items.length)body=`<div class="note bad ph-err"><span>โหลดรูปภาพไม่สำเร็จ: ${esc(st.err||'')}</span><button type="button" class="btn sm" data-phretry>ลองใหม่</button></div>`;
  else if(!items.length)body=`<p class="m ph-empty">ยังไม่มีรูปภาพหน้างาน${canAdd?' · ช่างสามารถถ่ายรูปหรือแนบรูปเพิ่มเติมได้':''}</p>`;
  else body=`<div class="ph-grid">${items.map((p,i)=>`<div class="ph-item"><button type="button" class="ph-tile" data-jlb="${i}" aria-label="ดูรูปที่ ${i+1}"><img src="${p.data}" alt="${esc(p.name||'รูปหน้างาน')}" loading="lazy"></button>${has('admin')?`<button type="button" class="ph-del" data-jphdel="${esc(p.id)}" title="ลบรูปนี้" aria-label="ลบรูปที่ ${i+1}">×</button>`:''}</div>`).join('')}</div>`;
- return `<div class="ph-hd"><h3>รูปภาพหน้างาน <span class="m ph-cnt">${cnt}</span></h3>${canAdd?`<div class="ph-acts"><button type="button" class="btn sm ph-btn" data-jcam>${PH_ICO.cam}<span>ถ่ายรูป</span></button><button type="button" class="btn sm ph-btn" data-jpick>${PH_ICO.img}<span>แนบรูป</span></button><input type="file" id="jPhCam" accept="image/*" capture="environment" hidden><input type="file" id="jPhPick" accept="image/*" multiple hidden></div>`:''}</div>
+ return `<div class="ph-hd"><h3>รูปภาพหน้างาน <span class="m ph-cnt">${cnt}</span></h3>${canAdd?`<div class="ph-acts"><button type="button" class="btn sm ph-btn" data-jcam>${PH_ICO.cam}<span>ถ่ายรูป</span></button><button type="button" class="btn sm ph-btn" data-jpick>${PH_ICO.img}<span>แนบรูป</span></button><input type="file" id="jPhPick" accept="image/*" multiple hidden></div>`:''}</div>
   <div class="ph-prog" id="jPhProg" role="status" hidden><span id="jPhProgT"></span><div class="ph-pbar"><i id="jPhProgB"></i></div></div>${body}`;
 }
 function photoSec(j){return `<div class="sec ph-sec" id="phBox" data-job="${esc(j.id)}">${photoBoxHtml(j)}</div>`;}
@@ -780,20 +918,17 @@ function bindPhotoBox(j){
  let busy=false;
  const setProg=(txt,pct)=>{const p=box.querySelector('#jPhProg');if(!p)return;p.hidden=!txt;if(txt){box.querySelector('#jPhProgT').textContent=txt;box.querySelector('#jPhProgB').style.width=(pct||0)+'%';}};
  const setBtns=on=>{busy=on;box.querySelectorAll('[data-jcam],[data-jpick]').forEach(b=>b.disabled=on);};
- const uploadFiles=async list=>{
-  const files=[...(list||[])];if(!files.length||busy)return;
+ const uploadReady=async(ready,bad=0)=>{
+  if((!ready||!ready.length)&&!bad)return;
+  if(busy)return;
   const u=meUser();if(!u)return;
   setBtns(true);
-  const by=tName(u)||u.name||u.code,ready=[];let bad=0;
+  const by=tName(u)||u.name||u.code;
+  let ok=0,fail=0,lastErr='';
   try{
-   for(let i=0;i<files.length;i++){
-    setProg(`กำลังเตรียมรูป ${i+1}/${files.length}…`,Math.round((i+.5)/files.length*45));
-    try{ready.push(await FB.photos.compress(files[i]));}catch(e){bad++;}
-   }
-   let ok=0,fail=0,lastErr='';
    if(!PHOTO_CACHE[j.id])PHOTO_CACHE[j.id]={status:'ok',items:[],err:''};
    for(let i=0;i<ready.length;i++){
-    setProg(`กำลังอัปโหลดรูป ${i+1}/${ready.length}…`,45+Math.round((i+1)/ready.length*55));
+    setProg(`กำลังอัปโหลดรูป ${i+1}/${ready.length}…`,Math.round((i+1)/ready.length*100));
     try{const rec=await FB.photos.add({jobId:j.id,data:ready[i].data,name:ready[i].name,at:new Date().toISOString(),by});PHOTO_CACHE[j.id].status='ok';PHOTO_CACHE[j.id].items.push(rec);ok++;}
     catch(e){fail++;lastErr=FB.msg(e);}
    }
@@ -803,11 +938,23 @@ function bindPhotoBox(j){
    else toast(lastErr||'ไม่สามารถเพิ่มรูปภาพได้ (รองรับเฉพาะไฟล์รูปภาพ)');
   }catch(e){setProg('',0);setBtns(false);toast(FB.msg(e));}
  };
- const cam=box.querySelector('#jPhCam'),pick=box.querySelector('#jPhPick');
- if(cam)cam.onchange=e=>{const f=e.target.files;uploadFiles(f);e.target.value='';};
+ const uploadFiles=async list=>{
+  const files=[...(list||[])];if(!files.length||busy)return;
+  const u=meUser();if(!u)return;
+  setBtns(true);
+  const ready=[];let bad=0;
+  try{
+   for(let i=0;i<files.length;i++){
+    setProg(`กำลังเตรียมรูป ${i+1}/${files.length}…`,Math.round((i+.5)/files.length*45));
+    try{ready.push(await FB.photos.compress(files[i]));}catch(e){bad++;}
+   }
+  }finally{setBtns(false);}
+  await uploadReady(ready,bad);
+ };
+ const pick=box.querySelector('#jPhPick');
  if(pick)pick.onchange=e=>{const f=e.target.files;uploadFiles(f);e.target.value='';};
  box.onclick=async e=>{
-  if(e.target.closest('[data-jcam]')){if(!busy&&cam)cam.click();return;}
+  if(e.target.closest('[data-jcam]')){if(!busy)openCameraModal({onDone:snaps=>uploadReady(snaps)});return;}
   if(e.target.closest('[data-jpick]')){if(!busy&&pick)pick.click();return;}
   if(e.target.closest('[data-phretry]')){fetchJobPhotos(j.id);paintPhotoBox(j.id);return;}
   const del=e.target.closest('[data-jphdel]');
@@ -826,7 +973,7 @@ function bindPhotoBox(j){
 let curJob=null;
 document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('[data-open]');if(r&&!e.target.closest('[data-claim]')){openJob(r.dataset.open);}});
 function openJob(id){if(!ME){openAfter=id;afterLogin=canView(curView)&&curView!=='new'?curView:'home';showLogin=true;renderShell();return;}if(!dataReady){openAfter=id;return;}if(!DB.jobs.some(x=>x.id===id))return toast('ไม่พบใบแจ้งซ่อม '+id);curJob=id;stepOpen=null;fetchJobPhotos(id);renderJob();$('#modal').hidden=false;}
-function closeJob(){closeLightbox();$('#modal').hidden=true;curJob=null;}
+function closeJob(){closeCameraModal(false);closeLightbox();$('#modal').hidden=true;curJob=null;}
 $('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeJob();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden&&!$('#lightbox'))closeJob();});
 const tpmText=tp=>tp.rel==='no'?'ไม่เกี่ยวข้องกับ TPM':tp.rel==='unsure'?'ไม่แน่ใจ – รอหัวหน้าทบทวน':tp.rel==='item'?`เกี่ยวข้อง – มีจุดตรวจอยู่แล้ว: ${tp.part} – ${tp.chk} (${whoT(tp.who)} ทุก ${tp.cur} วัน) ควรทบทวนรอบตรวจ`:`เกี่ยวข้อง – เสนอเพิ่มจุดตรวจใหม่: ${tp.part} ทุก ${tp.freq} วัน (${whoT(tp.who)})`;
