@@ -612,3 +612,24 @@ html.dark .qr:hover{filter:brightness(1.08)}
 /* job list header: title with the Excel export beside it */
 .lhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .lhead .btn{flex:none;margin-bottom:6px}
+
+/* Open jobs capture button, user department filter, and notification routing */
+.hz .qcap{height:34px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.hz .qcap svg.i{width:15px;height:15px;margin:0}
+.uhead{flex-wrap:wrap;gap:10px}
+.ufil{gap:8px;flex-wrap:wrap;align-items:center}
+.hz .ufil select{width:auto;min-width:170px;height:36px;margin:0;padding:0 28px 0 12px;border-radius:10px;border:1px solid var(--line2);background-color:var(--panel2);color:var(--ink);font-size:13.5px}
+.hz .utab select[data-ud]{min-width:162px}
+.tsec-box{padding:12px 14px;border:1px solid var(--line2);border-radius:12px;background:var(--panel2)}
+.tchk-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;cursor:pointer;margin:0}
+.tchk-hd input{width:16px;height:16px;margin:0;flex:none}
+.tdept{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}
+.tdept .checks{gap:6px 14px}
+.tsame{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13.5px;color:var(--ink2);cursor:pointer}
+.tsame input{width:15px;height:15px;margin:0;flex:none}
+.eprev{max-height:66vh;overflow:auto;padding:4px;border-radius:12px}
+@media (max-width:640px){
+  .hz .qtools{flex-wrap:wrap}
+  .hz .ufil{width:100%}
+  .hz .ufil select,.hz .ufil input{flex:1 1 140px;max-width:none!important}
+}

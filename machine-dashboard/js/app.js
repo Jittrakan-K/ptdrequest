@@ -5,6 +5,7 @@ const whoT=w=>w?'ช่าง':'Operator';
 const ZONES={A:'Ferrule Production Area',B:'Optical (Fiber) Production Area',E:'Motor Production Area'};
 const ZSHORT={A:'Ferrule',B:'Optical',E:'Motor'};
 const ZDEPT={A:'Ferrule Production',B:'Optical Production',E:'Motor Production'};
+const USER_DEPTS=['Production Technology','Ferrule Production','Optical Production','Motor Production','อื่นๆ'];
 const deptName=d=>String(d||'').replace(/^\d+\s+/,''); // older jobs stored '01 Ferrule Production'
 /* job types as in the monthly report; 'down' marks a stopped machine (Breakdown, counts downtime and MTTR) */
 const CATS=[['M/C Repair','ซ่อมเครื่องจักร','เครื่องเสีย ผิดปกติ หรือชิ้นส่วนชำรุด ต้องซ่อม'],
@@ -29,14 +30,14 @@ const CC={'M/C Repair':'var(--chart-1)','Setting':'var(--dot-warn)','Other':'var
 let DB,storageOK=true,dataReady=false,loggingIn=false;
 const OWNER='20523'; // the only admin account; levels (G1–G7) never grant admin
 const DEF_GRADE_ROLES={G1:['supervisor'],G2:['supervisor'],G3:['supervisor'],G4:['supervisor'],G5:['supervisor'],G6:['tech'],G7:['tech']};
-const DEF_CFG={assignAfter:{S:15,Q:60,E:240,O:480},idleMin:15,maxFail:5,pinLen:'6',forceChange:true,gradeRoles:DEF_GRADE_ROLES,teamsUrl:'',teamsOn:{new:true,assign:true},teamsTo:[]};
-const cfgOf=c=>({...JSON.parse(JSON.stringify(DEF_CFG)),...(c||{}),pinLen:'6',assignAfter:{...DEF_CFG.assignAfter,...((c||{}).assignAfter||{})},teamsOn:{...DEF_CFG.teamsOn,...((c||{}).teamsOn||{})}});
+const DEF_CFG={assignAfter:{S:15,Q:60,E:240,O:480},idleMin:15,maxFail:5,pinLen:'6',forceChange:true,gradeRoles:DEF_GRADE_ROLES,teamsUrl:'',mailUrl:'',teamsOn:{new:true,assign:true,close:true},teamsDepts:{new:[],close:[]},teamsSameDept:{new:false,close:true},teamsTo:[]};
+const cfgOf=c=>({...JSON.parse(JSON.stringify(DEF_CFG)),...(c||{}),pinLen:'6',assignAfter:{...DEF_CFG.assignAfter,...((c||{}).assignAfter||{})},teamsOn:{...DEF_CFG.teamsOn,...((c||{}).teamsOn||{})},teamsDepts:{...DEF_CFG.teamsDepts,...((c||{}).teamsDepts||{})},teamsSameDept:{...DEF_CFG.teamsSameDept,...((c||{}).teamsSameDept||{})}});
 /* ใบแจ้งซ่อมเก็บรวมในเอกสารย่อยตามปีและกลุ่ม (8 กลุ่ม/ปี) เพื่อให้เปิดหน้าเว็บอ่านข้อมูลไม่กี่ครั้ง */
 const hashN=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
 const STORE=FB.Store('md',{maps:{jobs:{id:j=>j.id,chunk:id=>'y'+id.slice(2,4)+'_'+hashN(id)%8}}});
 let LOGINS={},lastUsers={},lastCfg='',unsub=[],knownPool=null;
 const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,kk)=>(o[kk]=x[kk],o),{}):x);
-const USER_KEYS=['code','name','grade','position','team','roles','active','mustChange','created','lastLogin','seen','uid','email','teams'];
+const USER_KEYS=['code','name','dept','grade','position','team','roles','active','mustChange','created','lastLogin','seen','uid','email','teams'];
 const userDoc=u=>Object.fromEntries(USER_KEYS.filter(k=>u[k]!==undefined).map(k=>[k,u[k]]));
 function load(){DB={jobs:[],users:[],cfg:cfgOf({}),loginLog:[]};}
 function fbErr(e){console.error(e);if(/permission-denied/.test(e&&e.code||'')&&!ME)return;storageOK=false;toast(FB.msg(e));refreshView();}
@@ -450,7 +451,7 @@ function bindNew(){
   setPhBusy(false);newPhotos=[];lastDone=id;
   lastPhotoRes=queued.length?{jobId:id,by:j.reqName,total:queued.length,ok:upOk,failed}:null;
   if(failed.length)toast(`บันทึกใบแจ้งซ่อม ${id} แล้ว แต่อัปโหลดรูปไม่สำเร็จ ${failed.length}/${queued.length} รูป`);
-  teamsSend('new',j,(DB.cfg.teamsTo||[]).map(x=>x.e));route();window.scrollTo(0,0);updateBell();};
+  teamsSend('new',j,teamsRecipients('new',j));route();window.scrollTo(0,0);updateBell();};
  sync();}
 
 /* ================= หน้า: งานของฉัน ================= */
@@ -653,7 +654,7 @@ function vHome(){
    ${T(arrP.length?dur(respT):'–','','เวลารอช่างรวม',arrP.length?`จาก ${arrP.length} งานที่ช่างเริ่มซ่อม`:'ยังไม่มีงานที่เริ่มซ่อม','var(--chart-1)',null,0)}
    ${T(fixC.length?dur(fixT):'–','','เวลาซ่อมรวม',fixC.length?`จาก ${fixC.length} งานที่ปิดแล้ว`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0)}</div></section></div>
  <div class="cols2 mt dgrid">
-  <div class="card qcard"><div class="chd"><div><h2>งานที่ยังเปิด (${QA.length})</h2><p class="m">เรียงจากเวลานานที่สุด นับเวลาสดทุก 20 วินาที</p></div><div class="row qtools"><select id="hU" aria-label="ระดับความเร่งด่วน"><option value="">ทุกระดับ</option>${opt(Object.entries(IURG).map(([k,v])=>[k,v[1]]),HF.u)}</select>${QA.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div></div>
+  <div class="card qcard"><div class="chd"><div><h2>งานที่ยังเปิด (${QA.length})</h2><p class="m">เรียงจากเวลานานที่สุด นับเวลาสดทุก 20 วินาที</p></div><div class="row qtools"><button type="button" class="btn sm qcap" id="qCap" title="แคปภาพเฉพาะส่วนงานที่ยังเปิด (PNG)">${PH_ICO.cam}<span>แคปภาพ</span></button><select id="hU" aria-label="ระดับความเร่งด่วน"><option value="">ทุกระดับ</option>${opt(Object.entries(IURG).map(([k,v])=>[k,v[1]]),HF.u)}</select>${QA.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div></div>
    <div class="legend qleg"><span><b style="background:var(--q-wait-dot)"></b>รอช่าง &lt; 1 ชม.</span><span><b style="background:var(--q-late-dot)"></b>รอช่าง ≥ 1 ชม.</span><span><b style="background:var(--q-on-dot)"></b>กำลังซ่อม</span></div>
    ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${QA.length>QN?`<p class="m qmore">และอีก ${QA.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>${HF.u?'ไม่มีงานค้างในระดับนี้':'ไม่มีงานค้าง'}</b><span>${HF.u?`ไม่มีงานระดับ ${IURG[HF.u][1]} ที่เปิดอยู่`:'เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่'}</span></div>`}</div>
   <div class="card fcard ${P.length?'on':''}" aria-live="polite"><div class="chd"><div><h2>${P.length?'<span class="adot"></span>':''}การแจ้งเตือน (${P.length})</h2><p class="m">งานที่ยังไม่มีช่างรับ ใหม่สุดขึ้นก่อน</p></div></div>
@@ -663,7 +664,130 @@ function vHome(){
  </div></div>`;}
 function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onclick=()=>{HF.p=b.dataset.p;route();});
  $('#hZ').onchange=e=>{HF.z=e.target.value;route();};$('#hC').onchange=e=>{HF.c=e.target.value;route();};$('#hU').onchange=e=>{HF.u=e.target.value;route();};
+ if($('#qCap'))$('#qCap').onclick=captureOpenJobs;
  document.querySelectorAll('[data-golist]').forEach(el=>el.onclick=()=>{const g=JSON.parse(el.dataset.golist);LF={q:g.q||'',st:g.st===undefined?'open':g.st,z:g.z||HF.z,c:HF.c};go('list');});}
+function captureOpenJobs(){
+ const base=DB.jobs.filter(j=>(!HF.z||j.z===HF.z)&&(!HF.c||catOf(j)===HF.c));
+ const open=base.filter(isOpen),qT=j=>arrived(j)?j.arrive.t:j.repAt;
+ const QA=open.filter(j=>!HF.u||j.iurg===HF.u),Q=QA.slice().sort((a,b)=>qT(a).localeCompare(qT(b)));
+ const cs=getComputedStyle(document.documentElement),cv=(k,fb)=>cs.getPropertyValue(k).trim()||fb;
+ const bg=cv('--panel','#ffffff'),line=cv('--line2','#d8dde6'),ink=cv('--ink','#171a21'),muted=cv('--muted','#647084'),
+  bad=cv('--bad','#dc2626'),warn=cv('--warn','#b45309'),accent=cv('--accent','#15366f'),
+  pillBg=cv('--bad-soft','#fee2e2'),leadBg=cv('--accent-soft','#e8eef8');
+ const font='"IBM Plex Sans Thai",system-ui,sans-serif',mono='"IBM Plex Mono",monospace';
+ const W=1040,padX=24,padTop=22,padBot=22,dpr=2;
+ const rr=(ctx,x,y,w,h,r)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();};
+ const trunc=(ctx,txt,maxW)=>{txt=String(txt||'');if(ctx.measureText(txt).width<=maxW)return txt;let s=txt;while(s.length>1&&ctx.measureText(s+'…').width>maxW)s=s.slice(0,-1);return s+'…';};
+ // measure row heights first
+ const mCanvas=document.createElement('canvas'),mCtx=mCanvas.getContext('2d');
+ const rowMeta=Q.map(j=>{
+  const a=AMAP[j.m]||{},on=arrived(j),waitH=safeHrs(j.repAt,new Date())||0,st=on?'on':waitH>=1?'late':'wait';
+  const techs=j.techs&&j.techs.length?j.techs:['ยังไม่มีช่างรับ'];
+  const c1H=j.iurg==='S'?62:40,c3H=22+techs.length*19;
+  const h=Math.max(66,Math.max(c1H,c3H)+22);
+  return {j,a,on,st,techs,h};
+ });
+ const headH=86,gap=8;
+ const bodyH=rowMeta.length?rowMeta.reduce((s,r)=>s+r.h,0)+gap*(rowMeta.length-1):96;
+ const H=padTop+headH+bodyH+padBot;
+ const canvas=document.createElement('canvas');canvas.width=W*dpr;canvas.height=H*dpr;
+ const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
+ // outer card
+ ctx.fillStyle=bg;rr(ctx,0,0,W,H,16);ctx.fill();
+ ctx.strokeStyle=line;ctx.lineWidth=1;rr(ctx,.5,.5,W-1,H-1,16);ctx.stroke();
+ // header
+ ctx.textBaseline='top';ctx.fillStyle=ink;ctx.font=`600 18px ${font}`;
+ ctx.fillText(`งานที่ยังเปิด (${QA.length})`,padX,padTop);
+ const fil=[HF.z?ZONES[HF.z]:'',HF.c||'',HF.u?(IURG[HF.u]||[])[1]:''].filter(Boolean);
+ ctx.fillStyle=muted;ctx.font=`400 13px ${font}`;
+ ctx.fillText(`ข้อมูล ณ ${thDT(now())}${fil.length?' · '+fil.join(' / '):''}`,padX,padTop+26);
+ // right brand tag
+ ctx.textAlign='right';ctx.fillStyle=muted;ctx.font=`500 12.5px ${font}`;
+ ctx.fillText('Production Technology (Machine)',W-padX,padTop+4);
+ ctx.textAlign='left';
+ // 3-dot legend
+ const legY=padTop+52;
+ const legs=[[cv('--q-wait-dot','#d97706'),'รอช่าง < 1 ชม.'],[cv('--q-late-dot','#dc2626'),'รอช่าง ≥ 1 ชม.'],[cv('--q-on-dot','#2563eb'),'กำลังซ่อม']];
+ let lx=padX;ctx.font=`400 12px ${font}`;
+ legs.forEach(([col,lbl])=>{
+  ctx.fillStyle=col;ctx.beginPath();ctx.arc(lx+4.5,legY+7.5,4.5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=muted;ctx.fillText(lbl,lx+14,legY+1);
+  lx+=ctx.measureText(lbl).width+32;
+ });
+ // rows
+ let y=padTop+headH;
+ if(!rowMeta.length){
+  ctx.fillStyle=cv('--panel2','#f8fafc');rr(ctx,padX,y,W-padX*2,88,12);ctx.fill();
+  ctx.strokeStyle=line;ctx.lineWidth=1;rr(ctx,padX+.5,y+.5,W-padX*2-1,87,12);ctx.stroke();
+  ctx.textAlign='center';ctx.fillStyle=ink;ctx.font=`600 15px ${font}`;
+  ctx.fillText(HF.u?'ไม่มีงานค้างในระดับนี้':'ไม่มีงานค้าง',W/2,y+28);
+  ctx.fillStyle=muted;ctx.font=`400 13px ${font}`;
+  ctx.fillText('เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่',W/2,y+52);
+  ctx.textAlign='left';
+ }else{
+  const c1=padX+14,c2=padX+142,c3=padX+438,c4=padX+694,c5=W-padX-14;
+  rowMeta.forEach(({j,a,on,st,techs,h})=>{
+   const rBg=st==='on'?cv('--q-on-bg','#e3f0fe'):st==='late'?cv('--q-late-bg','#fde2e2'):cv('--q-wait-bg','#fef7d6');
+   const rBd=st==='on'?cv('--q-on-bd','#93c5fd'):st==='late'?cv('--q-late-bd','#fca5a5'):cv('--q-wait-bd','#fcd34d');
+   ctx.fillStyle=rBg;rr(ctx,padX,y,W-padX*2,h,10);ctx.fill();
+   ctx.strokeStyle=rBd;ctx.lineWidth=1;rr(ctx,padX+.5,y+.5,W-padX*2-1,h-1,10);ctx.stroke();
+   const ry=y+12;
+   // col 1: job id + date + urgency pill
+   ctx.fillStyle=ink;ctx.font=`600 14.5px ${mono}`;ctx.fillText(j.id,c1,ry);
+   ctx.fillStyle=muted;ctx.font=`400 12px ${font}`;ctx.fillText(shortDT(j.repAt),c1,ry+21);
+   if(j.iurg==='S'){
+    const uTxt='Super High';ctx.font=`600 11px ${font}`;const uw=ctx.measureText(uTxt).width+16;
+    ctx.fillStyle=pillBg;rr(ctx,c1,ry+40,uw,19,99);ctx.fill();
+    ctx.fillStyle=bad;ctx.fillText(uTxt,c1+8,ry+43);
+   }
+   // col 2: machine code + name
+   ctx.fillStyle=ink;ctx.font=`600 14.5px ${font}`;ctx.fillText(trunc(ctx,j.m,280),c2,ry);
+   ctx.fillStyle=muted;ctx.font=`400 12.5px ${font}`;ctx.fillText(trunc(ctx,a.name||'',280),c2,ry+21);
+   // col 3: step + tech team
+   const k=curStep(j),stTxt=k?`${k} ${MSTEPS[k][1]}`:'ปิดงาน';
+   const dotCol=k==='M1'?cv('--q-wait-dot','#d97706'):k==='M3'||k==='M4'?warn:accent;
+   ctx.fillStyle=dotCol;ctx.beginPath();ctx.arc(c3+4,ry+9,4,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle=ink;ctx.font=`600 13.5px ${font}`;ctx.fillText(trunc(ctx,stTxt,230),c3+14,ry+1);
+   ctx.font=`400 12.5px ${font}`;
+   techs.forEach((tn,idx)=>{
+    const ty=ry+22+idx*19;
+    ctx.fillStyle=muted;
+    const isLead=j.techs.length>1&&idx===0;
+    const maxW=isLead?186:236,lbl=trunc(ctx,tn,maxW);
+    ctx.fillText(lbl,c3,ty);
+    if(isLead){
+     const lx2=c3+ctx.measureText(lbl).width+6;
+     ctx.fillStyle=leadBg;rr(ctx,lx2,ty-1,34,17,99);ctx.fill();
+     ctx.fillStyle=accent;ctx.font=`600 10.5px ${font}`;ctx.fillText('หลัก',lx2+7,ty+1);
+     ctx.font=`400 12.5px ${font}`;
+    }
+   });
+   // col 4: dept
+   const dept=deptName(j.dept||ZDEPT[j.z]).replace(/\s*Production$/i,'')||'–';
+   ctx.fillStyle=muted;ctx.font=`400 11.5px ${font}`;ctx.fillText('แผนก',c4,ry+1);
+   ctx.fillStyle=ink;ctx.font=`600 13.5px ${font}`;ctx.fillText(trunc(ctx,dept,115),c4,ry+18);
+   // col 5: duration + state
+   const elapsed=safeHrs(on?j.arrive.t:j.repAt,new Date());
+   ctx.textAlign='right';
+   ctx.fillStyle=st==='late'?bad:st==='wait'?warn:ink;
+   ctx.font=`600 15px ${font}`;ctx.fillText(elapsed!=null?dur(elapsed):'–',c5,ry);
+   ctx.fillStyle=muted;ctx.font=`400 12px ${font}`;ctx.fillText(on?'กำลังซ่อม':'รอช่าง',c5,ry+21);
+   ctx.textAlign='left';
+   y+=h+gap;
+  });
+ }
+ const d=new Date(),p2=n=>String(n).padStart(2,'0');
+ const fname=`open-jobs-${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.png`;
+ canvas.toBlob(async blob=>{
+  if(!blob)return toast('สร้างภาพไม่สำเร็จ');
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=fname;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);
+  let copied=false;
+  try{if(navigator.clipboard&&window.ClipboardItem){await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);copied=true;}}catch(e){}
+  toast(copied?'บันทึกภาพงานที่ยังเปิดและคัดลอกลงคลิปบอร์ดแล้ว (วางใน Teams/LINE ได้เลย)':'บันทึกภาพงานที่ยังเปิดแล้ว ('+fname+')');
+ },'image/png');
+}
 
 /* ================= หน้า: รายการงาน ================= */
 let LF={q:'',st:'',z:'',c:''},page=0;const PAGE=50;
@@ -1153,7 +1277,8 @@ function doAct(j,k,f){const u=meUser();if(!u)return;const fd=new FormData(f),ti=
  if(k==='M4'){j.done.M4={t,by:actBy,note:(fd.get('note')||'').trim()};j.log.push({t,x:'ได้รับอะไหล่'+(fd.get('note')?' – '+fd.get('note'):'')});}
  if(k==='M5'){const rc=(fd.get('rcause')||'').trim(),fx=(fd.get('fix')||'').trim();if(!rc||!fx){err.textContent='กรุณากรอกสาเหตุที่พบและวิธีแก้ไข';return;}
   const rt=readTpm(fd,j);if(rt.err){err.textContent=rt.err;return;}j.tpmChk=rt.tp;j.log.push({t,x:'TPM: '+tpmText(rt.tp)});
-  j.rcause=rc;j.fix=fx;j.done.M5={t,by:actBy};j.log.push({t,x:'ซ่อมเสร็จ ปิดงาน'});}
+  j.rcause=rc;j.fix=fx;j.done.M5={t,by:actBy};j.log.push({t,x:'ซ่อมเสร็จ ปิดงาน'});
+  teamsSend('close',j,teamsRecipients('close',j));}
  delete j.redo;j.log.slice(L0).forEach(l=>l.x+=' [By '+u.name+']');save();renderJob();refreshView();toast('บันทึกแล้ว');}
 function claim(id){const u=meUser();if(!u||!isTech())return;const j=DB.jobs.find(x=>x.id===id);if(!j||curStep(j)!=='M1'||j.techs.length){toast('งานนี้มีช่างรับไปแล้ว');refreshView();return;}
  const t=now(),tn=tName(u);j.techs=[tn];j.done.M1={t,by:tn};j.log.push({t,x:tn+' กดรับงาน เริ่มตรวจสอบ'});save();toast(`รับงาน ${j.id} แล้ว เพิ่มสมาชิกเข้าทีมได้ทีหลัง`);
@@ -1279,39 +1404,51 @@ function bindData(){$('#toQr').onclick=()=>go('qr');$('#xAll').onclick=()=>expor
  if($('#rS'))$('#rS').onclick=async()=>{if(!await askDialog(`<h2 style="margin:0 0 8px">ล้างข้อมูลงานทั้งหมด?</h2><p>ใบแจ้งซ่อม ${DB.jobs.length} ใบจะถูกลบ และกู้คืนไม่ได้ ถ้าไม่ได้สำรองไว้</p>`,'ล้างข้อมูล'))return;DB.jobs=[];Object.keys(PHOTO_CACHE).forEach(k=>delete PHOTO_CACHE[k]);save();FB.db.collection('counters').get().then(s=>s.forEach(d=>d.ref.delete())).catch(fbErr);FB.photos.delAll().catch(fbErr);route();toast('ล้างข้อมูลงานแล้ว');};}
 
 /* ================= จัดการผู้ใช้ ================= */
-let uEdit=null,uQ='';
+let uEdit=null,uQ='',uDeptF='';
+function userDeptOpts(cur){
+ const all=[...USER_DEPTS];if(cur&&!all.includes(cur))all.push(cur);
+ return `<option value="">– เลือกแผนก –</option>${all.map(d=>`<option value="${esc(d)}" ${cur===d?'selected':''}>${esc(d)}</option>`).join('')}`;
+}
 function vUsers(){
  const A=DB.cfg,GR=A.gradeRoles||DEF_GRADE_ROLES;
- const q=uQ.toLowerCase();const L=DB.users.filter(x=>!q||`${x.code} ${x.name} ${x.team||''} ${x.position||''} ${x.grade||''}`.toLowerCase().includes(q)).sort((a,b)=>(GRADES.indexOf(a.grade)<0?99:GRADES.indexOf(a.grade))-(GRADES.indexOf(b.grade)<0?99:GRADES.indexOf(b.grade))||a.name.localeCompare(b.name));
- return `<h1>จัดการผู้ใช้</h1><p class="sub">ลงทะเบียนผู้ใช้ กำหนดระดับ ตำแหน่ง และสิทธิ์ · รีเซ็ต PIN · ปลดล็อก · ประวัติการเข้าใช้</p>
+ const q=uQ.toLowerCase();
+ const L=DB.users.filter(x=>{
+  if(uDeptF==='__none'&&(x.dept||''))return false;
+  if(uDeptF&&uDeptF!=='__none'&&(x.dept||'')!==uDeptF)return false;
+  return !q||`${x.code} ${x.name} ${x.dept||''} ${x.team||''} ${x.position||''} ${x.grade||''} ${x.teams||''}`.toLowerCase().includes(q);
+ }).sort((a,b)=>(a.dept||'zzz').localeCompare(b.dept||'zzz')||(GRADES.indexOf(a.grade)<0?99:GRADES.indexOf(a.grade))-(GRADES.indexOf(b.grade)<0?99:GRADES.indexOf(b.grade))||a.name.localeCompare(b.name));
+ const allDepts=[...new Set([...USER_DEPTS,...DB.users.map(u=>u.dept||'').filter(Boolean)])];
+ return `<h1>จัดการผู้ใช้</h1><p class="sub">ลงทะเบียนผู้ใช้ กำหนดแผนก ระดับ ตำแหน่ง และสิทธิ์ · รีเซ็ต PIN · ปลดล็อก · ประวัติการเข้าใช้</p>
  <div class="card" id="uForm"><h2>${uEdit?'แก้ไขผู้ใช้ '+esc(uEdit):'เพิ่มผู้ใช้'}</h2>
   <div class="g4">
    <label>รหัสพนักงาน<input id="uCode" inputmode="numeric" placeholder="เช่น 10234"></label>
    <label class="span2">ชื่อที่แสดง<input id="uName" placeholder="เช่น สมชาย ใจดี"></label>
    <label>PIN เริ่มต้น (6 หลัก)<input id="uPin" inputmode="numeric" type="password" placeholder="เว้นว่าง = สุ่มให้" pattern="[0-9]*" autocomplete="off" data-pin></label>
+   <label>แผนก<select id="uDept">${userDeptOpts('')}</select></label>
    <label>ระดับ<select id="uGrade"><option value="">— เลือก —</option>${GRADES.map(g=>`<option>${g}</option>`).join('')}</select></label>
    <label class="span2">ชื่อตำแหน่ง<input id="uPos" placeholder="เช่น PRO TECHNOLOGY TECHNICIAN"></label>
    <label>ชื่อในทีม (ช่างซ่อมบำรุง)<input id="uTeam" placeholder="เว้นว่าง = ไม่ใช่ช่าง"></label>
-   <label class="span2">อีเมล Teams (รับแจ้งเตือน)<input id="uMail" type="email" inputmode="email" autocomplete="off" placeholder="เว้นว่าง = ไม่รับแจ้งเตือนทาง Teams"></label>
+   <label class="span2">อีเมล Teams / แจ้งเตือน<input id="uMail" type="email" inputmode="email" autocomplete="off" placeholder="เว้นว่าง = ไม่รับแจ้งเตือนทาง Teams / อีเมล"></label>
    <label class="full">สิทธิ์ <span class="m" style="font-weight:400">(เลือกระดับแล้วระบบติ๊กให้ตามตั้งค่าด้านล่าง แก้เองได้)</span><span class="checks" id="uRoles">${GROLES().map(k=>`<label><input type="checkbox" value="${k}">${ROLES[k]}</label>`).join('')}</span><span class="m" id="uOwner" hidden>บัญชีผู้ดูแลระบบ มีสิทธิ์ทุกอย่างอยู่แล้ว ไม่เปลี่ยนตามระดับ</span></label>
   </div>
   <div id="uMsg" class="mt"></div>
   <div class="actions">${uEdit?'<button class="btn" id="uCancel">ยกเลิกการแก้ไข</button>':''}<button class="btn pri" id="uSave">${uEdit?'บันทึกการแก้ไข':'สร้างบัญชี'}</button></div></div>
 
- <div class="card mt"><div class="row between"><h2 style="margin:0">รายชื่อผู้ใช้ (${DB.users.length})</h2><input id="uQ" placeholder="ค้นหารหัส / ชื่อ / ตำแหน่ง" value="${esc(uQ)}" style="max-width:260px"></div>
- <div class="tw mt"><table class="utab"><thead><tr><th>ผู้ใช้</th><th>ระดับ</th><th>ชื่อตำแหน่ง</th><th>ชื่อในทีม</th><th>อีเมล Teams</th><th>สิทธิ์</th><th class="ctr">สถานะ</th><th>เข้าใช้ล่าสุด</th><th class="num">จัดการ</th></tr></thead><tbody>
+ <div class="card mt"><div class="row between uhead"><h2 style="margin:0">รายชื่อผู้ใช้ (${L.length}${L.length!==DB.users.length?' / '+DB.users.length:''})</h2><div class="row ufil"><select id="uDeptF" aria-label="กรองตามแผนก"><option value="">ทุกแผนก</option>${allDepts.map(d=>`<option value="${esc(d)}" ${uDeptF===d?'selected':''}>${esc(d)}</option>`).join('')}<option value="__none" ${uDeptF==='__none'?'selected':''}>ยังไม่ระบุแผนก</option></select><input id="uQ" placeholder="ค้นหารหัส / ชื่อ / แผนก / ตำแหน่ง" value="${esc(uQ)}" style="max-width:240px"></div></div>
+ <div class="tw mt"><table class="utab"><thead><tr><th>ผู้ใช้</th><th>แผนก</th><th>ระดับ</th><th>ชื่อตำแหน่ง</th><th>ชื่อในทีม</th><th>อีเมล Teams / แจ้งเตือน</th><th>สิทธิ์</th><th class="ctr">สถานะ</th><th>เข้าใช้ล่าสุด</th><th class="num">จัดการ</th></tr></thead><tbody>
  ${L.map(x=>`<tr>
   <td><div class="uwho"><span class="uav">${esc(Chrome.initials(x.name))}</span><div><b>${esc(x.name)}</b>${x.code===ME?' <span class="me">(Me)</span>':''}<div class="m">${esc(x.code)}</div></div></div></td>
+  <td><select data-ud="${esc(x.code)}" aria-label="แผนกของ ${esc(x.name)}">${userDeptOpts(x.dept||'')}</select></td>
   <td><select data-ug="${esc(x.code)}" aria-label="ระดับของ ${esc(x.name)}">${['',...GRADES].map(g=>`<option value="${g}" ${(x.grade||'')===g?'selected':''}>${g||'– เลือก –'}</option>`).join('')}</select></td>
   <td><input data-up="${esc(x.code)}" value="${esc(x.position||'')}" placeholder="–" aria-label="ชื่อตำแหน่งของ ${esc(x.name)}"></td>
   <td><input data-ut="${esc(x.code)}" value="${esc(x.team||'')}" placeholder="–" aria-label="ชื่อในทีมของ ${esc(x.name)}"></td>
-  <td><input data-um="${esc(x.code)}" type="email" inputmode="email" value="${esc(x.teams||'')}" placeholder="–" aria-label="อีเมล Teams ของ ${esc(x.name)}"></td>
+  <td><input data-um="${esc(x.code)}" type="email" inputmode="email" value="${esc(x.teams||'')}" placeholder="–" aria-label="อีเมลแจ้งเตือนของ ${esc(x.name)}"></td>
   <td><div class="uroles">${x.roles.map(r=>`<span class="chip ${r==='admin'?'ok':r==='supervisor'?'warn':'info'}">${ROLES[r]}</span>`).join('')}</div></td>
   <td class="ctr"><div class="ustat">${isLocked(x.code)?`<button class="ust bad" data-uu="${esc(x.code)}" title="กดเพื่อปลดล็อก">ล็อกอยู่</button>`:x.code===ME?'<span class="ust on">ใช้งาน</span>':`<button class="ust ${x.active?'on':''}" data-ua="${esc(x.code)}" title="${x.active?'กดเพื่อปิดใช้งาน':'กดเพื่อเปิดใช้งาน'}">${x.active?'ใช้งาน':'ปิดอยู่'}</button>`}${x.mustChange&&!isLocked(x.code)?'<small>รอตั้ง PIN</small>':''}</div></td>
   <td class="m nowrap">${x.lastLogin?thDT(loc(new Date(x.lastLogin))):'ยังไม่เคย'}</td>
-  <td class="num nowrap"><button class="ib2" data-ue="${esc(x.code)}" title="แก้ไข" aria-label="แก้ไข ${esc(x.name)}">${ico('edit')}</button><button class="ib2" data-ur="${esc(x.code)}" title="รีเซ็ต PIN" aria-label="รีเซ็ต PIN ของ ${esc(x.name)}">${ico('key')}</button>${x.code!==ME?`<button class="ib2 bad" data-ux="${esc(x.code)}" title="${x.lastLogin?'ลบไม่ได้เพราะเคยเข้าใช้แล้ว กดเพื่อปิดใช้งานแทน':'ลบ'}" aria-label="ลบ ${esc(x.name)}">${ico('trash')}</button>`:''}</td></tr>`).join('')||'<tr><td colspan="9" class="m">ไม่พบผู้ใช้</td></tr>'}
+  <td class="num nowrap"><button class="ib2" data-ue="${esc(x.code)}" title="แก้ไข" aria-label="แก้ไข ${esc(x.name)}">${ico('edit')}</button><button class="ib2" data-ur="${esc(x.code)}" title="รีเซ็ต PIN" aria-label="รีเซ็ต PIN ของ ${esc(x.name)}">${ico('key')}</button>${x.code!==ME?`<button class="ib2 bad" data-ux="${esc(x.code)}" title="${x.lastLogin?'ลบไม่ได้เพราะเคยเข้าใช้แล้ว กดเพื่อปิดใช้งานแทน':'ลบ'}" aria-label="ลบ ${esc(x.name)}">${ico('trash')}</button>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="m">ไม่พบผู้ใช้</td></tr>'}
  </tbody></table></div>
- <p class="m">แก้ระดับ ตำแหน่ง หรือชื่อในทีมในตารางได้เลย ระบบบันทึกทันที บัญชีที่เคยเข้าใช้แล้วลบไม่ได้ ให้ปิดใช้งานแทน เพื่อให้ประวัติงานเก่ายังแสดงชื่อคนนั้น</p></div>
+ <p class="m">แก้แผนก ระดับ ตำแหน่ง ชื่อในทีม หรืออีเมลในตารางได้เลย ระบบบันทึกทันที และกำหนดแผนกที่จะรับการแจ้งเตือนได้ที่หน้า "ตั้งค่า" · บัญชีที่เคยเข้าใช้แล้วลบไม่ได้ ให้ปิดใช้งานแทน</p></div>
 
  <div class="cols2 mt">
  <div class="card"><h2>ตั้งค่าการลงทะเบียนและความปลอดภัย</h2>
@@ -1344,27 +1481,29 @@ function bindUsers(){
  const showPin=(x,p,what)=>askDialog(`<h2 style="margin:0 0 6px">${what}</h2><p>รหัส <b>${esc(x.code)}</b> ${esc(x.name)}</p><p>PIN เริ่มต้น: <b style="font-size:26px;letter-spacing:4px">${p}</b></p><p class="m">แจ้ง PIN นี้กับผู้ใช้${A.forceChange!==false?' ระบบจะให้ตั้ง PIN ใหม่ตอนเข้าครั้งแรก':''} · ปิดหน้าต่างนี้แล้วจะดู PIN นี้อีกไม่ได้</p>`,'รับทราบ');
  const fill=()=>{const g=$('#uGrade').value,t=$('#uTeam').value.trim();if((!g&&!t)||!$('#uOwner').hidden)return;const r=gradeRoles(g,t);$('#uRoles').querySelectorAll('input').forEach(c=>c.checked=r.includes(c.value));};
  $('#uGrade').onchange=fill;$('#uTeam').onchange=fill;
- if(uEdit){const x=DB.users.find(u=>u.code===uEdit);if(x){$('#uCode').value=x.code;$('#uCode').disabled=true;$('#uName').value=x.name;$('#uGrade').value=x.grade||'';$('#uPos').value=x.position||'';$('#uTeam').value=x.team||'';$('#uMail').value=x.teams||'';$('#uPin').placeholder='เว้นว่าง = ไม่เปลี่ยน';$('#uRoles').querySelectorAll('input').forEach(c=>c.checked=x.roles.includes(c.value));if(x.roles.includes('admin')){$('#uRoles').hidden=true;$('#uOwner').hidden=false;}}}
+ if(uEdit){const x=DB.users.find(u=>u.code===uEdit);if(x){$('#uCode').value=x.code;$('#uCode').disabled=true;$('#uName').value=x.name;$('#uDept').innerHTML=userDeptOpts(x.dept||'');$('#uGrade').value=x.grade||'';$('#uPos').value=x.position||'';$('#uTeam').value=x.team||'';$('#uMail').value=x.teams||'';$('#uPin').placeholder='เว้นว่าง = ไม่เปลี่ยน';$('#uRoles').querySelectorAll('input').forEach(c=>c.checked=x.roles.includes(c.value));if(x.roles.includes('admin')){$('#uRoles').hidden=true;$('#uOwner').hidden=false;}}}
  if($('#uCancel'))$('#uCancel').onclick=()=>{uEdit=null;route();};
+ $('#uDeptF').onchange=e=>{uDeptF=e.target.value;route();};
  $('#uQ').oninput=e=>{uQ=e.target.value;const p=e.target.selectionStart;route();const i=$('#uQ');i.focus();try{i.setSelectionRange(p,p);}catch(err){}};
  const teamTaken=(t,code)=>t&&DB.users.some(u=>u.code!==code&&tName(u).toLowerCase()===t.toLowerCase());
  $('#uSave').onclick=async()=>{
-  const code=$('#uCode').value.trim(),name=$('#uName').value.trim(),pin=$('#uPin').value.trim(),grade=$('#uGrade').value,position=$('#uPos').value.trim(),team=$('#uTeam').value.trim(),teams=$('#uMail').value.trim(),roles=[...$('#uRoles').querySelectorAll('input:checked')].map(c=>c.value);
+  const code=$('#uCode').value.trim(),name=$('#uName').value.trim(),dept=$('#uDept').value,pin=$('#uPin').value.trim(),grade=$('#uGrade').value,position=$('#uPos').value.trim(),team=$('#uTeam').value.trim(),teams=$('#uMail').value.trim(),roles=[...$('#uRoles').querySelectorAll('input:checked')].map(c=>c.value);
   const msg=t=>$('#uMsg').innerHTML=`<div class="note bad">${t}</div>`;
   if(!/^\d{3,10}$/.test(code))return msg('รหัสพนักงานต้องเป็นตัวเลข 3–10 หลัก');if(!name)return msg('กรอกชื่อที่แสดง');const isOwner=!!uEdit&&DB.users.some(u=>u.code===uEdit&&u.roles.includes('admin'));if(isOwner)roles.splice(0,roles.length,'admin');if(!roles.length)return msg('เลือกสิทธิ์อย่างน้อย 1 อย่าง');
   if(!isOwner&&teamTaken(team||name,uEdit||code)&&roles.includes('tech'))return msg('ชื่อในทีมนี้ซ้ำกับช่างคนอื่น ใช้ชื่อที่ไม่ซ้ำกัน');
   if(pin){const w=weakPin(pin,code);if(w)return msg(w);}
-  if(teams&&!/^\S+@\S+\.\S+$/.test(teams))return msg('อีเมล Teams ไม่ถูกต้อง');
+  if(teams&&!/^\S+@\S+\.\S+$/.test(teams))return msg('อีเมลแจ้งเตือนไม่ถูกต้อง');
   const sv=$('#uSave');sv.disabled=true;const done=()=>{sv.disabled=false;};
   if(uEdit){const x=DB.users.find(u=>u.code===uEdit);if(uEdit===ME&&!roles.includes('admin')){done();return msg('เอาสิทธิ์ผู้ดูแลระบบออกจากตัวเองไม่ได้');}
    if(x.roles.includes('admin')&&!roles.includes('admin')&&activeAdmins().length<2){done();return msg('ต้องมีผู้ดูแลระบบอย่างน้อย 1 คน');}
    if(pin){if(x.code===ME){done();return msg('เปลี่ยน PIN ของตัวเองที่ปุ่ม "เปลี่ยน PIN" ด้านบน');}try{await newPin(x,pin);}catch(e){done();return msg(FB.msg(e));}}
-   const oldT=tName(x);Object.assign(x,{name,grade,position,team,teams,roles});renameTech(oldT,tName(x));
+   const oldT=tName(x);Object.assign(x,{name,dept,grade,position,team,teams,roles});renameTech(oldT,tName(x));
    save();done();uEdit=null;renderShell();toast('บันทึกแล้ว');return;}
   if(DB.users.some(u=>u.code===code)){done();return msg('มีรหัสพนักงานนี้แล้ว');}
-  const p=pin||genPin();const x={code,name,grade,position,team,teams,roles,active:true,mustChange:A.forceChange!==false,created:new Date().toISOString(),lastLogin:'',seen:[]};
+  const p=pin||genPin();const x={code,name,dept,grade,position,team,teams,roles,active:true,mustChange:A.forceChange!==false,created:new Date().toISOString(),lastLogin:'',seen:[]};
   try{await newPin(x,p,true);}catch(e){done();return msg(FB.msg(e));}
   save();done();route();toast('สร้างบัญชีแล้ว');if(!pin)showPin(x,p,'สร้างบัญชีแล้ว');};
+ document.querySelectorAll('[data-ud]').forEach(s=>s.onchange=()=>{const x=DB.users.find(u=>u.code===s.dataset.ud);x.dept=s.value;save();toast('บันทึกแผนกของ '+x.name+' แล้ว');});
  document.querySelectorAll('[data-ug]').forEach(s=>s.onchange=async()=>{const x=DB.users.find(u=>u.code===s.dataset.ug);x.grade=s.value;if(x.roles.includes('admin')){save();route();return toast('บันทึกระดับแล้ว');}
   const r=gradeRoles(x.grade,x.team);const same=r.slice().sort().join()===x.roles.slice().sort().join();
   if(!same&&x.grade&&(await askDialog(`<p>ปรับสิทธิ์ของ <b>${esc(x.name)}</b> ตามระดับ ${x.grade} เป็น: ${r.map(k=>ROLES[k]).join(', ')}?</p>`,'ปรับสิทธิ์'))){
@@ -1394,31 +1533,87 @@ function vSettings(){const A=DB.cfg.assignAfter;
  ${teamsSettings()}
  <p class="m">ตั้งค่าการเข้าสู่ระบบ ความยาว PIN และสิทธิ์ตามระดับ อยู่ที่หน้า "จัดการผู้ใช้"</p>
  <div class="actions"><button class="btn" id="sDef">คืนค่าเริ่มต้น</button><button class="btn pri" id="sSave">บันทึกการตั้งค่า</button></div>`;}
-function bindSettings(){$('#sSave').onclick=()=>{document.querySelectorAll('[data-aa]').forEach(i=>{const v=parseInt(i.value,10);if(v>0)DB.cfg.assignAfter[i.dataset.aa]=v;});
-  const u=$('#tUrl').value.trim();if(u&&!/^https:\/\/\S+$/.test(u)){$('#tUrl').classList.add('err');$('#tUrl').focus();return toast('ลิงก์ Webhook ต้องขึ้นต้นด้วย https://');}
-  DB.cfg.teamsUrl=u;DB.cfg.teamsOn={new:$('#tNew').checked,assign:$('#tAsg').checked};
+function bindSettings(){
+ const readDepts=ev=>[...document.querySelectorAll(`[data-td="${ev}"]:checked`)].map(c=>c.value);
+ $('#sSave').onclick=()=>{document.querySelectorAll('[data-aa]').forEach(i=>{const v=parseInt(i.value,10);if(v>0)DB.cfg.assignAfter[i.dataset.aa]=v;});
+  const u=$('#tUrl').value.trim(),mu=$('#mUrl').value.trim();
+  if(u&&!/^https:\/\/\S+$/.test(u)){$('#tUrl').classList.add('err');$('#tUrl').focus();return toast('ลิงก์ Webhook ของ Teams ต้องขึ้นต้นด้วย https://');}
+  if(mu&&!/^https:\/\/\S+$/.test(mu)){$('#mUrl').classList.add('err');$('#mUrl').focus();return toast('ลิงก์ Webhook สำหรับอีเมลต้องขึ้นต้นด้วย https://');}
+  DB.cfg.teamsUrl=u;DB.cfg.mailUrl=mu;
+  DB.cfg.teamsOn={new:$('#tNew').checked,assign:$('#tAsg').checked,close:$('#tClose').checked};
+  DB.cfg.teamsDepts={new:readDepts('new'),close:readDepts('close')};
+  DB.cfg.teamsSameDept={new:$('#tSameNew').checked,close:$('#tSameClose').checked};
   save();route();toast('บันทึกการตั้งค่าแล้ว');};
  $('#sDef').onclick=()=>{DB.cfg.assignAfter={...DEF_CFG.assignAfter};save();route();toast('คืนค่าเริ่มต้นแล้ว');};
- $('#tTest').onclick=()=>{const u=$('#tUrl').value.trim(),me=meUser()||{};if(!/^https:\/\/\S+$/.test(u))return toast('ใส่ลิงก์ Webhook ก่อน');
-  if(!me.teams)return toast('ใส่อีเมล Teams ของคุณในหน้า "จัดการผู้ใช้" ก่อน');
+ const sampleClosedJob=()=>{
+  const real=DB.jobs.find(j=>!isOpen(j)&&!j.cancelled&&j.done&&j.done.M5);
+  if(real)return real;
+  const a=ASSETS[0],t0=addH(now(),-3),t1=addH(now(),-2.8),t2=addH(now(),-2.5),t5=now();
+  return {id:'MR26-TEST',m:a.id,z:a.z,dept:ZDEPT[a.z],reqName:(meUser()||{}).name||'ผู้แจ้งตัวอย่าง',repAt:t0,cat:'M/C Repair',down:false,iurg:'Q',
+   syms:['stop'],reqNeed:'เครื่อง Alarm',need:'เครื่อง Alarm',route:'buy',techs:['Nanthapong S.'],
+   arrive:{t:t2,by:'Nanthapong S.',via:'M2'},rcause:'น็อตเป็นสนิม',fix:'ซื้อน็อตใหม่มาใส่ให้',
+   tpmChk:{rel:'item',part:'Machine body , บริเวณโดยรอบ',chk:'มีสิ่งสกปรก, คราบเปื้อน, สนิม',who:0,cur:1,review:true},
+   done:{M1:{t:t1,by:'Nanthapong S.'},M2:{t:t2,by:'Nanthapong S.',note:''},M5:{t:t5,by:'Nanthapong S.'}}};
+ };
+ $('#tTest').onclick=()=>{const u=$('#tUrl').value.trim(),me=meUser()||{};if(!/^https:\/\/\S+$/.test(u))return toast('ใส่ลิงก์ Webhook ของ Teams ก่อน');
+  if(!me.teams)return toast('ใส่อีเมลของคุณในหน้า "จัดการผู้ใช้" ก่อน');
   const keep=DB.cfg.teamsUrl;DB.cfg.teamsUrl=u;const a=ASSETS[0];
   const p=teamsSend('test',{id:'TEST',m:a.id,z:a.z,dept:ZDEPT[a.z],reqNeed:'ข้อความทดสอบ ไม่ใช่งานจริง',iurg:'O',reqName:me.name,repAt:now(),techs:[]},[me.teams]);DB.cfg.teamsUrl=keep;
-  toast('กำลังส่งข้อความทดสอบ...');Promise.resolve(p).then(ok=>toast(ok?'ส่งข้อความทดสอบไปที่ '+me.teams+' แล้ว ดูในแชต Workflows ของ Teams ภายใน 1 นาที':'ส่งไม่สำเร็จ ตรวจลิงก์ Webhook ว่าคัดลอกครบ และโฟลว์เปิดใช้งานอยู่'));};
+  toast('กำลังส่งข้อความทดสอบ...');Promise.resolve(p).then(ok=>toast(ok?'ส่งข้อความทดสอบไปที่ '+me.teams+' แล้ว':'ส่งไม่สำเร็จ ตรวจลิงก์ Webhook ว่าคัดลอกครบ และโฟลว์เปิดใช้งานอยู่'));};
+ $('#tTestClose').onclick=()=>{const u=$('#tUrl').value.trim(),mu=$('#mUrl').value.trim(),me=meUser()||{};
+  if(!/^https:\/\/\S+$/.test(u)&&!/^https:\/\/\S+$/.test(mu))return toast('ใส่ลิงก์ Webhook (Teams หรือ อีเมล) อย่างน้อย 1 ช่องก่อน');
+  if(!me.teams)return toast('ใส่อีเมลของคุณในหน้า "จัดการผู้ใช้" ก่อน');
+  const kU=DB.cfg.teamsUrl,kM=DB.cfg.mailUrl;DB.cfg.teamsUrl=u;DB.cfg.mailUrl=mu;
+  const p=teamsSend('testClose',sampleClosedJob(),[me.teams]);DB.cfg.teamsUrl=kU;DB.cfg.mailUrl=kM;
+  toast('กำลังส่งการ์ดปิดงานทดสอบ...');Promise.resolve(p).then(ok=>toast(ok?'ส่งการ์ดสรุปปิดงานไปที่ '+me.teams+' แล้ว':'ส่งไม่สำเร็จ ตรวจลิงก์ Webhook และเปิดใช้งานโฟลว์อยู่'));};
+ $('#tPreviewClose').onclick=()=>{const {emailHtml}=teamsCard('close',sampleClosedJob());
+  askDialog(`<h2 style="margin:0 0 10px">ตัวอย่างการ์ดแจ้งเตือนปิดงาน (ส่งเข้าอีเมล / Teams)</h2><div class="eprev">${emailHtml}</div>`,'ปิด');};
  $('#tCopy').onclick=()=>{try{navigator.clipboard.writeText($('#tSchema').textContent).then(()=>toast('คัดลอก Schema แล้ว'));}catch(e){}};}
-const TEAMS_SCHEMA=JSON.stringify({type:'object',properties:{event:{type:'string'},title:{type:'string'},text:{type:'string'},url:{type:'string'},html:{type:'string'},emails:{type:'array',items:{type:'string'}},card:{type:'object'}}},null,2);
-function teamsSettings(){const c=DB.cfg,on=c.teamsOn||{},R=teamsBook();
- return `<div class="card mt"><h2>แจ้งเตือนผ่าน Microsoft Teams</h2>
- <p class="m" style="margin-top:-4px">ส่งใบแจ้งซ่อมเข้าแชต Teams ของพนักงานแต่ละคน คนที่จะได้รับคือผู้ใช้ที่ใส่ "อีเมล Teams" ไว้ในหน้าจัดการผู้ใช้</p>
- <label class="mt">ลิงก์ Webhook ของ Teams Workflow<input id="tUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://… (คัดลอกจาก Workflow ใน Teams)" value="${esc(c.teamsUrl||'')}"></label>
- <div class="checks mt"><label><input type="checkbox" id="tNew" ${on.new?'checked':''}>มีใบแจ้งซ่อมใหม่ ส่งถึงทุกคนที่มีอีเมล Teams</label><label><input type="checkbox" id="tAsg" ${on.assign?'checked':''}>หัวหน้ามอบหมายงาน ส่งถึงช่างที่ถูกมอบหมาย</label></div>
- <p class="m">ผู้รับตอนนี้ ${R.length} คน${R.length?': '+R.map(x=>esc(x.n)).join(', '):' (ยังไม่มีใครใส่อีเมล Teams)'}</p>
- <div class="actions" style="justify-content:flex-start"><button type="button" class="btn" id="tTest">${ico('bell')}ส่งข้อความทดสอบถึงฉัน</button></div>
- <details class="tguide mt"><summary>วิธีสร้าง Workflow ใน Teams (ทำครั้งเดียว ประมาณ 5 นาที)</summary><ol>
-  <li>ใน Teams เปิดแอป <b>Workflows</b> แล้วกด <b>สร้าง (Create)</b> เลือกเริ่มจากเทมเพลตว่าง ใช้ทริกเกอร์ <b>When a Teams webhook request is received</b> ตั้ง "Who can trigger the flow" เป็น <b>Anyone</b></li>
-  <li>เพิ่มขั้น <b>Parse JSON</b> ช่อง Content ใส่ expression <code>triggerBody()</code> ช่อง Schema วางข้อความด้านล่าง</li>
+const TEAMS_SCHEMA=JSON.stringify({type:'object',properties:{event:{type:'string'},title:{type:'string'},subject:{type:'string'},text:{type:'string'},url:{type:'string'},html:{type:'string'},emailHtml:{type:'string'},recipients:{type:'string'},emails:{type:'array',items:{type:'string'}},card:{type:'object'}}},null,2);
+function teamsSettings(){
+ const c=DB.cfg,on=c.teamsOn||{},td=c.teamsDepts||{},sd=c.teamsSameDept||{},R=teamsBook();
+ const allDepts=[...new Set([...USER_DEPTS,...R.map(x=>x.d||'').filter(Boolean)])];
+ const deptCnt=d=>R.filter(x=>(x.d||'')===(d==='__none'?'':d)).length;
+ const deptPicker=(ev,sel,same,sameLabel)=>{
+  const list=Array.isArray(sel)?sel:[];
+  const opts=[...allDepts.map(d=>[d,`${d} (${deptCnt(d)} คน)`]),['__none',`ยังไม่ระบุแผนก (${deptCnt('__none')} คน)`]];
+  const recips=teamsRecipients(ev,{dept:''});
+  return `<div class="tdept">
+   <div class="checks">${opts.map(([v,lbl])=>`<label><input type="checkbox" data-td="${ev}" value="${esc(v)}" ${list.includes(v)?'checked':''}>${esc(lbl)}</label>`).join('')}</div>
+   <label class="tsame"><input type="checkbox" id="${ev==='new'?'tSameNew':'tSameClose'}" ${same?'checked':''}>${sameLabel}</label>
+   <p class="m" style="margin:4px 0 0">${!list.length&&!same?`ไม่เลือกแผนก = ส่งถึงทุกคนที่มีอีเมล (${R.length} คน)`:`ผู้รับจากแผนกที่เลือก: ${recips.length} คน${same?' (+ คนในแผนกของเครื่องจักรนั้นอัตโนมัติ)':''}`}</p>
+  </div>`;
+ };
+ return `<div class="card mt"><h2>แจ้งเตือนผ่าน Microsoft Teams และอีเมล</h2>
+ <p class="m" style="margin-top:-4px">ส่งใบแจ้งซ่อมใหม่ มอบหมายงาน และสรุปผลการปิดงาน (M5) เข้าแชต Teams / อีเมล Outlook ตามแผนกที่กำหนด (ตั้งแผนกและอีเมลของแต่ละคนในหน้า "จัดการผู้ใช้")</p>
+ <div class="g2 mt">
+  <label>ลิงก์ Webhook ของ Teams / Power Automate<input id="tUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://… (คัดลอกจาก Workflow ใน Teams)" value="${esc(c.teamsUrl||'')}"></label>
+  <label>ลิงก์ Webhook สำหรับส่งอีเมลแยก (ไม่บังคับ)<input id="mUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="เว้นว่าง = ใช้ Workflow เดียวกันด้านซ้าย" value="${esc(c.mailUrl||'')}"></label>
+ </div>
+ <div class="tsec-box mt">
+  <label class="tchk-hd"><input type="checkbox" id="tNew" ${on.new?'checked':''}><b>1. มีใบแจ้งซ่อมใหม่</b> <span class="m">เลือกแผนกที่จะได้รับแจ้งเตือน</span></label>
+  ${deptPicker('new',td.new,sd.new,'ส่งถึงผู้ใช้ในแผนกเดียวกับเครื่องจักรที่แจ้งด้วยอัตโนมัติ')}
+ </div>
+ <div class="tsec-box mt">
+  <label class="tchk-hd"><input type="checkbox" id="tAsg" ${on.assign?'checked':''}><b>2. หัวหน้ามอบหมายงาน</b> <span class="m">ส่งถึงช่างที่ถูกมอบหมายโดยตรง</span></label>
+ </div>
+ <div class="tsec-box mt">
+  <label class="tchk-hd"><input type="checkbox" id="tClose" ${on.close!==false?'checked':''}><b>3. ช่างซ่อมเสร็จและปิดงานแล้ว (M5)</b> <span class="m">ส่งการ์ดสรุปข้อมูลใบงาน, M2 และ M5 เข้าอีเมล/Teams</span></label>
+  ${deptPicker('close',td.close,sd.close!==false,'ส่งถึงผู้ใช้ในแผนกเดียวกับเครื่องจักรที่ปิดงานด้วยอัตโนมัติ')}
+ </div>
+ <p class="m mt">รายชื่อที่มีอีเมลในระบบทั้งหมด ${R.length} คน${R.length?': '+R.map(x=>esc(x.n)+(x.d?` [${esc(x.d.replace(/\s*Production$/i,''))}]`:'')).join(', '):' (ยังไม่มีใครใส่อีเมลในหน้าจัดการผู้ใช้)'}</p>
+ <div class="actions" style="justify-content:flex-start;flex-wrap:wrap">
+  <button type="button" class="btn" id="tTest">${ico('bell')}ส่งข้อความทดสอบแจ้งซ่อมถึงฉัน</button>
+  <button type="button" class="btn" id="tTestClose">${ico('check')}ส่งการ์ดปิดงานทดสอบถึงฉัน</button>
+  <button type="button" class="btn" id="tPreviewClose">ดูตัวอย่างการ์ดปิดงาน</button>
+ </div>
+ <details class="tguide mt"><summary>วิธีตั้งค่า Power Automate ส่งเข้า Teams และ/หรือ อีเมล Outlook (ทำครั้งเดียว)</summary><ol>
+  <li>ใน Teams / Power Automate สร้างโฟลว์ด้วยทริกเกอร์ <b>When a Teams webhook request is received</b> (หรือ <b>When a HTTP request is received</b>) ตั้ง "Who can trigger" เป็น <b>Anyone</b></li>
+  <li>เพิ่มขั้น <b>Parse JSON</b> ช่อง Content ใส่ <code>triggerBody()</code> ช่อง Schema วางข้อความด้านล่าง</li>
   <li>เพิ่มขั้น <b>Apply to each</b> เลือกค่า <code>emails</code> จาก Parse JSON</li>
-  <li>ข้างใน Apply to each เพิ่ม <b>Post message in a chat or channel</b>: Post as = <b>Flow bot</b>, Post in = <b>Chat with Flow bot</b>, Recipient = expression <code>item()</code>, Message = expression <code>triggerBody()?['html']</code> (ข้อความนี้จะขึ้นในการแจ้งเตือนบนมือถือ)</li>
-  <li>กดบันทึก แล้วคัดลอกลิงก์ (HTTP URL) จากขั้นแรกมาวางในช่องด้านบน กด "บันทึกการตั้งค่า" แล้วกด "ส่งข้อความทดสอบถึงฉัน"</li></ol>
+  <li><b>ถ้าต้องการส่งเข้าแชต Teams:</b> ข้างใน Apply to each เพิ่ม <b>Post message in a chat or channel</b> (Post as = Flow bot, Post in = Chat with Flow bot, Recipient = <code>item()</code>, Message = <code>triggerBody()?['html']</code>)</li>
+  <li><b>ถ้าต้องการส่งเข้าอีเมล Outlook (เช่นตอนปิดงาน):</b> เพิ่ม <b>Condition</b> ตรวจ <code>triggerBody()?['event']</code> เท่ากับ <code>close</code> (หรือส่งทุกเหตุการณ์) แล้วใส่ <b>Send an email (V2)</b>: To = <code>item()</code>, Subject = <code>triggerBody()?['subject']</code>, Body = <code>triggerBody()?['emailHtml']</code> (หรือสร้างแยกอีก Flow แล้วนำลิงก์มาวางในช่อง "ลิงก์ Webhook สำหรับส่งอีเมลแยก")</li>
+  <li>กดบันทึก คัดลอก HTTP URL มาวางด้านบน กด "บันทึกการตั้งค่า" แล้วลองกด "ส่งการ์ดปิดงานทดสอบถึงฉัน"</li></ol>
   <div class="row between"><b style="font-size:13px">Schema สำหรับ Parse JSON</b><button type="button" class="btn sm" id="tCopy">คัดลอก</button></div><pre id="tSchema">${esc(TEAMS_SCHEMA)}</pre></details></div>`;}
 
 /* ================= start ================= */
@@ -1450,28 +1645,135 @@ function cardify(root){root.querySelectorAll('table:not(.jtab):not(.cardt)').for
  t.classList.add('cardt');[...t.tBodies].forEach(b=>[...b.rows].forEach(r=>{let k=0;[...r.cells].forEach(c=>{c.dataset.l=H[k]||'';if(!c.textContent.trim()&&!c.querySelector('input,select,button,textarea'))c.classList.add('blank');k+=c.colSpan||1;});if([...r.cells].slice(1).every(c=>c.classList.contains('blank')))r.classList.add('blankrow');}));});}
 {let q=0;const run=()=>{q=0;cardify(document);};new MutationObserver(()=>{if(!q)q=requestAnimationFrame(run);}).observe(document.body,{childList:true,subtree:true});}
 
-/* ================= Microsoft Teams notifications =================
-   The app posts to a Teams "Workflows" webhook URL (set by the admin in Settings); the workflow sends the card
-   to each person's Teams chat. Sent as application/json: the Workflows trigger rejects a text body
-   (TriggerInputSchemaMismatch) and answers the CORS preflight, so the status is readable. */
-function teamsBook(){return DB.users.filter(u=>u.active!==false&&/\S+@\S+\.\S+/.test(u.teams||'')).map(u=>({n:tName(u),e:u.teams.trim()}));}
-function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pathname+'#j='+encodeURIComponent(j.id),
-  title=ev==='assign'?`มอบหมายงาน ${j.id} ให้คุณ`:ev==='test'?'ทดสอบการแจ้งเตือนจาก Machine':`แจ้งซ่อมใหม่ ${j.id}`,
+/* ================= Microsoft Teams & Email notifications =================
+   The app posts to a Teams/Power Automate "Workflows" webhook URL (and optional mailUrl set in Settings);
+   the workflow sends the Teams chat message and/or Outlook email to each recipient. */
+function teamsBook(){return DB.users.filter(u=>u.active!==false&&/\S+@\S+\.\S+/.test(u.teams||'')).map(u=>({n:tName(u),e:u.teams.trim(),d:u.dept||''}));}
+function teamsRecipients(ev,j){
+ const c=DB.cfg,book=c.teamsTo||[];
+ if(ev==='assign')return book.filter(x=>(j.techs||[]).includes(x.n)).map(x=>x.e);
+ const sel=(c.teamsDepts&&Array.isArray(c.teamsDepts[ev]))?c.teamsDepts[ev]:[];
+ const same=!!(c.teamsSameDept&&c.teamsSameDept[ev]);
+ const jDept=deptName(j&&(j.dept||ZDEPT[j.z])||'');
+ if(!sel.length&&!same)return book.map(x=>x.e);
+ return book.filter(x=>{
+  const ud=x.d||'';
+  if(sel.includes(ud||'__none'))return true;
+  if(same&&jDept&&ud&&deptName(ud).toLowerCase()===jDept.toLowerCase())return true;
+  return false;
+ }).map(x=>x.e);
+}
+function closeJobDetails(j){
+ const a=AMAP[j.m]||{},dept=deptName(j.dept||ZDEPT[j.z])||'–',urg=(IURG[j.iurg]||[])[1]||'–';
+ const cat=j.cat?CSHORT[catOf(j)]+(isDown(j)?' (Breakdown)':''):'–';
+ const m2=j.done&&j.done.M2,m5=j.done&&j.done.M5;
+ const syms=(j.syms||[]).map(s=>SYM[s]||s).join(', ');
+ const infoRows=[
+  ['เลขที่ใบแจ้งซ่อม',j.id],
+  ['สถานะ','ปิดงานแล้ว (สำเร็จ)'],
+  ['เครื่องจักร',`${j.m} ${a.name||''}`.trim()+(ZONES[j.z]?' · '+ZONES[j.z]:'')],
+  ['รุ่นเครื่อง',a.model||'–'],
+  ['หมวดงาน / ความเร่งด่วน',`${cat} · ${urg}`],
+  ['ผู้แจ้ง / แผนก',`${j.reqName||'–'} (${dept})`],
+  ['วันเวลาที่แจ้ง',enDT(j.repAt)],
+  ['ทีมช่าง',j.techs&&j.techs.length?j.techs.join(', '):'–'],
+  ['ใบตรวจ TPM',a.tpm||'ไม่มี'],
+  ['สภาพและอาการที่แจ้ง',j.reqNeed||'–']
+ ];
+ const m2Rows=m2?[
+  ['เวลา',enDT(m2.t)],
+  ['ผู้บันทึก',m2.by||'–'],
+  ['ประเภทงาน',cat],
+  ['ความเร่งด่วน',urg],
+  ...(syms?[['อาการที่พบ',syms]]:[]),
+  ['รายละเอียดอาการ',j.need||'–'],
+  ['ผลการตรวจสอบ',j.route==='buy'?'ต้องซื้ออะไหล่ / ส่งใบเสนอราคา':'แก้ไขได้ทันที'],
+  ...(m2.note?[['บันทึกการตรวจสอบ',m2.note]]:[])
+ ]:[];
+ const tp=j.tpmChk;
+ const tpmPlain=!tp?[]:tp.rel==='no'?[['TPM','ไม่เกี่ยวข้องกับ TPM']]:tp.rel==='unsure'?[['TPM','ไม่แน่ใจ – รอหัวหน้าทบทวน']]:
+  tp.rel==='item'?[['TPM','เกี่ยวข้อง – มีจุดตรวจอยู่แล้ว'],['จุดตรวจ',`${tp.part} – ${tp.chk}`],['รอบตรวจเดิม',`${whoT(tp.who)} ทุก ${tp.cur} วัน`],...(tp.review?[['ข้อเสนอ','ควรทบทวนรอบตรวจ']]:[])]:
+  [['TPM','เกี่ยวข้อง – เสนอเพิ่มจุดตรวจใหม่'],['จุดตรวจใหม่',tp.part],['รอบตรวจ',`${whoT(tp.who)} ทุก ${tp.freq} วัน`]];
+ const m5Rows=m5?[
+  ['เวลา',enDT(m5.t)],
+  ['ผู้บันทึก',m5.by||'–'],
+  ['สาเหตุที่พบ',j.rcause||'–'],
+  ['วิธีแก้ไข',j.fix||'–'],
+  ...tpmPlain
+ ]:[];
+ const ts=jobTimes(j);
+ const strip=s=>String(s||'').replace(/<[^>]+>/g,'').trim();
+ const timeRows=ts.figs.map(f=>[f.l,strip(f.v)+(f.sub?' ('+strip(f.sub)+')':'')]);
+ return {a,dept,urg,cat,infoRows,m2Rows,m5Rows,timeRows};
+}
+function closeEmailHtml(j,det,link){
+ const rowTbl=rows=>`<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-size:13.5px;line-height:1.55">${rows.map(([k,v])=>`<tr><td width="155" valign="top" style="padding:5px 10px 5px 0;color:#64748b;white-space:nowrap">${esc(k)}</td><td valign="top" style="padding:5px 0;color:#0f172a;font-weight:500">${esc(v)}</td></tr>`).join('')}</table>`;
+ const sec=(title,rows)=>rows.length?`<div style="margin-top:14px;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px"><div style="font-size:13.5px;font-weight:700;color:#0f172a;margin:0 0 6px">${esc(title)}</div>${rowTbl(rows)}</div>`:'';
+ const badge=(t,bg,fg)=>`<span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:${bg};color:${fg};margin-right:6px">${esc(t)}</span>`;
+ return `<div style="max-width:640px;margin:0 auto;font-family:'IBM Plex Sans Thai','Segoe UI',Tahoma,sans-serif;background:#ffffff;border:1px solid #d8dde6;border-radius:14px;overflow:hidden;color:#0f172a">
+  <div style="background:#0f766e;color:#ffffff;padding:16px 20px">
+   <div style="font-size:12px;letter-spacing:.3px;opacity:.9">Production Technology (Machine) · แจ้งเตือนปิดงานซ่อมสำเร็จ</div>
+   <div style="font-size:20px;font-weight:700;margin-top:4px">${esc(j.id)} — ${esc(j.m)} ${esc(det.a.name||'')}</div>
+   <div style="margin-top:8px">${badge('ปิดงานสำเร็จ','#dcfce7','#166534')}${badge(det.urg,j.iurg==='S'||j.iurg==='Q'?'#fee2e2':'#e0f2fe',j.iurg==='S'||j.iurg==='Q'?'#991b1b':'#075985')}${badge(det.cat,'rgba(255,255,255,.18)','#ffffff')}</div>
+  </div>
+  <div style="padding:16px 20px">
+   ${sec('ข้อมูลใบแจ้งซ่อม',det.infoRows.slice(2))}
+   ${sec('สรุปเวลาดำเนินการ',det.timeRows)}
+   ${sec('M2 ตรวจสอบหาสาเหตุ',det.m2Rows)}
+   ${sec('M5 ซ่อมและปิดงาน',det.m5Rows)}
+   <div style="margin-top:18px;text-align:left"><a href="${esc(link)}" style="display:inline-block;padding:10px 18px;background:#15366f;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600">เปิดดูใบแจ้งซ่อม ${esc(j.id)}</a></div>
+  </div>
+ </div>`;
+}
+function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pathname+'#j='+encodeURIComponent(j.id);
+ if(ev==='close'||ev==='testClose'){
+  const det=closeJobDetails(j);
+  const title=`${ev==='testClose'?'[ทดสอบ] ':''}ปิดงานซ่อมสำเร็จ ${j.id} · ${j.m}${a.name?' '+a.name:''}`;
+  const facts=[...det.infoRows,...det.m2Rows.map(([k,v])=>['M2 '+k,v]),...det.m5Rows.map(([k,v])=>['M5 '+k,v])];
+  const card={type:'AdaptiveCard',$schema:'http://adaptivecards.io/schemas/adaptive-card.json',version:'1.4',
+   body:[
+    {type:'TextBlock',text:title,weight:'Bolder',size:'Medium',wrap:true,color:'Good'},
+    {type:'FactSet',facts:det.infoRows.map(([t,v])=>({title:t,value:String(v)}))},
+    ...(det.m2Rows.length?[{type:'TextBlock',text:'M2 ตรวจสอบหาสาเหตุ',weight:'Bolder',spacing:'Medium',separator:true},{type:'FactSet',facts:det.m2Rows.map(([t,v])=>({title:t,value:String(v)}))}]:[]),
+    ...(det.m5Rows.length?[{type:'TextBlock',text:'M5 ซ่อมและปิดงาน',weight:'Bolder',spacing:'Medium',separator:true},{type:'FactSet',facts:det.m5Rows.map(([t,v])=>({title:t,value:String(v)}))}]:[])
+   ],
+   actions:[{type:'Action.OpenUrl',title:`เปิดใบแจ้งซ่อม ${j.id}`,url:link}]};
+  const ul=rows=>rows.map(([k,v])=>`${esc(k)}: <b>${esc(v)}</b>`).join('<br>');
+  const html=`<b>✅ ${esc(title)}</b><br>`+
+   `${ul(det.infoRows.slice(2))}`+
+   (det.m2Rows.length?`<br><br><b>M2 ตรวจสอบหาสาเหตุ</b><br>${ul(det.m2Rows)}`:'')+
+   (det.m5Rows.length?`<br><br><b>M5 ซ่อมและปิดงาน</b><br>${ul(det.m5Rows)}`:'')+
+   `<br><br><a href="${esc(link)}">เปิดดูใบแจ้งซ่อม ${esc(j.id)}</a>`;
+  const emailHtml=closeEmailHtml(j,det,link);
+  const text=[title,'','[ข้อมูลใบแจ้งซ่อม]',...det.infoRows.map(([k,v])=>`${k}: ${v}`),
+   ...(det.m2Rows.length?['','[M2 ตรวจสอบหาสาเหตุ]',...det.m2Rows.map(([k,v])=>`${k}: ${v}`)]:[]),
+   ...(det.m5Rows.length?['','[M5 ซ่อมและปิดงาน]',...det.m5Rows.map(([k,v])=>`${k}: ${v}`)]:[]),
+   '',link].join('\n');
+  return {title,link,facts,card,html,emailHtml,text};
+ }
+ const title=ev==='assign'?`มอบหมายงาน ${j.id} ให้คุณ`:ev==='test'?'ทดสอบการแจ้งเตือนจาก Machine':`แจ้งซ่อมใหม่ ${j.id}`,
   facts=[['เครื่อง',`${j.m} ${a.name||''}`.trim()],['แผนก',j.dept||ZDEPT[j.z]||'–'],['อาการ',j.reqNeed||'–'],['ความเร่งด่วน',(IURG[j.iurg]||[])[1]||'–'],['ผู้แจ้ง',j.reqName||'–'],['เวลาแจ้ง',enDT(j.repAt)]];
  const card={type:'AdaptiveCard',$schema:'http://adaptivecards.io/schemas/adaptive-card.json',version:'1.4',
   body:[{type:'TextBlock',text:title,weight:'Bolder',size:'Medium',wrap:true,color:j.iurg==='S'?'Attention':'Default'},{type:'FactSet',facts:facts.map(([t,v])=>({title:t,value:String(v)}))}],
   actions:[{type:'Action.OpenUrl',title:'เปิดใบแจ้งซ่อม',url:link}]};
  // chat message: Teams builds the phone notification preview from this text, so the first lines carry the job itself
  const urg=(IURG[j.iurg]||[])[1]||CSHORT[catOf(j)]||'–';
- // the user's pattern: machine (urgency) / symptom | department / reporter – time; the job number rides on the link line
- // all-caps words longer than 3 letters are softened (AUTOMATIC -> Automatic) so the phone banner is easier to read
  const soft=t=>String(t||'').replace(/\b[A-Z]{4,}\b/g,w=>w[0]+w.slice(1).toLowerCase());
  const html=`${ev==='assign'?'มอบหมายงานให้คุณ: ':''}<b>${esc(j.m)}</b>${a.name?' – '+esc(soft(a.name)):''} (${esc(urg)})<br>${esc(j.reqNeed||'–')} | ${esc(j.dept||ZDEPT[j.z]||'–')}<br>`+
   `ผู้แจ้ง: ${esc(j.reqName||'–')} – ${esc(enDT(j.repAt))}<br><a href="${esc(link)}">เปิดใบแจ้งซ่อม ${esc(j.id)}</a>`;
- return {title,link,facts,card,html};}
-function teamsSend(ev,j,to){const c=DB.cfg,url=(c.teamsUrl||'').trim();if(!/^https:\/\//.test(url))return false;if(ev!=='test'&&!(c.teamsOn||{})[ev])return false;
- const emails=[...new Set((to||[]).filter(Boolean))];if(!emails.length)return false;const {title,link,facts,card,html}=teamsCard(ev,j);
- const body={event:ev,title,html,text:facts.map(([t,v])=>t+': '+v).join('\n'),url:link,recipients:emails.join(';'),emails,
-  job:{id:j.id,machine:j.m,dept:j.dept||ZDEPT[j.z]||'',symptom:j.reqNeed||'',urgency:(IURG[j.iurg]||[])[1]||'',reporter:j.reqName||'',reportedAt:j.repAt,techs:j.techs||[]},
+ return {title,link,facts,card,html,emailHtml:html,text:facts.map(([t,v])=>t+': '+v).join('\n')};}
+function teamsSend(ev,j,to){const c=DB.cfg,url=(c.teamsUrl||'').trim(),mUrl=(c.mailUrl||'').trim();
+ const isTest=ev==='test'||ev==='testClose',isClose=ev==='close'||ev==='testClose';
+ if(!isTest&&!(c.teamsOn||{})[ev])return false;
+ const emails=[...new Set((to||[]).filter(Boolean))];if(!emails.length)return false;
+ const {title,link,facts,card,html,emailHtml,text}=teamsCard(ev,j);
+ const body={event:ev==='testClose'?'close':ev,title,subject:title,html,emailHtml,text,url:link,recipients:emails.join(';'),emails,
+  job:{id:j.id,machine:j.m,dept:j.dept||ZDEPT[j.z]||'',symptom:j.reqNeed||'',urgency:(IURG[j.iurg]||[])[1]||'',reporter:j.reqName||'',reportedAt:j.repAt,techs:j.techs||[],
+   rcause:j.rcause||'',fix:j.fix||'',closedAt:j.done&&j.done.M5?j.done.M5.t:''},
   card,type:'message',attachments:[{contentType:'application/vnd.microsoft.card.adaptive',contentUrl:null,content:card}]};
- try{return fetch(url,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.ok,()=>false);}catch(e){return false;}}
+ const targets=[];
+ if(/^https:\/\//.test(url))targets.push(url);
+ if(isClose&&/^https:\/\//.test(mUrl)&&mUrl!==url)targets.push(mUrl);
+ if(!targets.length)return false;
+ const payload=JSON.stringify(body);
+ try{return Promise.all(targets.map(u=>fetch(u,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:payload}).then(r=>r.ok,()=>false))).then(rs=>rs.some(Boolean));}catch(e){return false;}}
