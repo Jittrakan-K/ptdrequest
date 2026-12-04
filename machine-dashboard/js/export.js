@@ -10,7 +10,8 @@ const XL={navy:'FF15366F',navySoft:'FFE8EDF6',ink:'FF1C2333',muted:'FF61666F',li
  ok:'FF1E7D45',okSoft:'FFE6F4EC',warn:'FF9A6200',warnSoft:'FFFFF4DB',bad:'FFC0352B',badSoft:'FFFCE8E6',font:'Tahoma'};
 // app times are local wall-clock strings; ExcelJS stores Dates as UTC serials, so build them in UTC to keep the same wall time
 const xDate=s=>{if(!s)return null;const [d,t='00:00']=s.split('T'),[y,m,dd]=d.split('-').map(Number),[h,mi]=t.split(':').map(Number);return new Date(Date.UTC(y,m-1,dd,h,mi));};
-const xH=(a,b)=>a&&b?Math.round(hrs(a,b)*100)/100:null;
+const xH=(a,b)=>{const h=safeHrs(a,b);return h!=null?Math.round(h*100)/100:null;};
+const xM=(a,b)=>{const h=safeHrs(a,b);return h!=null?Math.round(h*60):null;};
 const xStatus=j=>{const k=curStep(j);return j.cancelled?'ปิดงาน (ไม่ดำเนินการ)':k?`${k} ${MSTEPS[k][1]}`:'ปิดงาน';};
 const xDept=j=>deptName(j.dept||ZDEPT[j.z])||ZONES[j.z]||'';
 
@@ -90,7 +91,7 @@ async function buildReport(jobs,label){
  title(W,'Machine Repair – รายการงาน',C.length);head(W,4,C.map(c=>c[0]));
  jobs.forEach((j,i)=>{const a=AMAP[j.m]||{},ca=closedAt(j),fx=arrived(j)&&j.done.M5&&!j.cancelled;
   W.getRow(5+i).values=[j.id,xDate(j.repAt),j.m,a.name||'',xDept(j),j.reqName||'',CSHORT[catOf(j)],isDown(j)?'ใช่':'',(IURG[j.iurg]||[])[1]||'ยังไม่ประเมิน',
-   j.reqNeed||'',j.techs.join(', '),xStatus(j),arrived(j)?xDate(j.arrive.t):null,arrived(j)?Math.round(hrs(j.repAt,j.arrive.t)*60):null,ca?xDate(ca):null,
+   j.reqNeed||'',j.techs.join(', '),xStatus(j),arrived(j)?xDate(j.arrive.t):null,arrived(j)?xM(j.repAt,j.arrive.t):null,ca?xDate(ca):null,
    fx?xH(j.arrive.t,j.done.M5.t):null,ca?xH(j.repAt,ca):null,j.rcause||'',j.cancelled?(j.fix||'').replace(/^ไม่ดำเนินการ: /,''):j.fix||'',j.tpmChk?tpmText(j.tpmChk):''];});
  const last=4+jobs.length;body(W,5,last,C.length);
  for(let i=5;i<=last;i++){const j=jobs[i-5];[2,13,15].forEach(c=>W.getCell(i,c).numFmt='d mmm yyyy hh:mm');[16,17].forEach(c=>W.getCell(i,c).numFmt='0.00');
@@ -100,10 +101,12 @@ async function buildReport(jobs,label){
  W.autoFilter={from:{row:4,column:1},to:{row:Math.max(5,last),column:C.length}};pageSetup(W,'4:4',8); // 20 columns: A3 keeps the print readable
 
  /* ---------- sheet 3: step times ---------- */
- const SC=[['เลขที่',12],['รหัสเครื่อง',13],['แจ้งซ่อม',17],...Object.keys(MSTEPS).map(s=>[`${s} ${MSTEPS[s][0]}`,17]),['ช่างถึงหน้าเครื่อง',17],['ผู้บันทึก M5',16]];
+ const SC=[['เลขที่',12],['รหัสเครื่อง',13],['แจ้งซ่อม',17],...Object.keys(MSTEPS).map(s=>[`${s} ${MSTEPS[s][0]}`,17]),['ช่างถึงหน้าเครื่อง',17],['ผู้บันทึก M5',16],['รอช่างกดรับงาน (นาที)',14],['รอเริ่มซ่อม (นาที)',14],['เวลาซ่อม (ชม.)',12]];
  const T=wb.addWorksheet('เวลาแต่ละขั้นตอน',{views:[{state:'frozen',xSplit:1,ySplit:4,showGridLines:false}]});T.columns=SC.map(([,w])=>({width:w}));
  title(T,'Machine Repair – เวลาแต่ละขั้นตอน',SC.length);head(T,4,SC.map(c=>c[0]));
- jobs.forEach((j,i)=>{T.getRow(5+i).values=[j.id,j.m,xDate(j.repAt),...Object.keys(MSTEPS).map(s=>j.done[s]?xDate(j.done[s].t):(jRoute(j).includes(s)?null:'ไม่ต้องทำ')),arrived(j)?xDate(j.arrive.t):null,j.done.M5?j.done.M5.by||'':''];});
- const lt=4+jobs.length;body(T,5,lt,SC.length);for(let i=5;i<=lt;i++){for(let c=3;c<=9;c++){const x=T.getCell(i,c);x.numFmt='d mmm yyyy hh:mm';x.alignment={horizontal:'center',vertical:'top'};if(x.value==='ไม่ต้องทำ')x.font=F({color:{argb:XL.muted}});}T.getCell(i,1).font=F({bold:true});}
+ jobs.forEach((j,i)=>{const m1=j.done&&j.done.M1&&j.done.M1.t,ar=arrived(j)?j.arrive.t:null,fx=ar&&j.done&&j.done.M5&&!j.cancelled;
+  T.getRow(5+i).values=[j.id,j.m,xDate(j.repAt),...Object.keys(MSTEPS).map(s=>j.done[s]?xDate(j.done[s].t):(jRoute(j).includes(s)?null:'ไม่ต้องทำ')),ar?xDate(ar):null,j.done.M5?j.done.M5.by||'':'',m1?xM(j.repAt,m1):null,m1&&ar?xM(m1,ar):null,fx?xH(ar,j.done.M5.t):null];});
+ const lt=4+jobs.length;body(T,5,lt,SC.length);for(let i=5;i<=lt;i++){for(let c=3;c<=9;c++){const x=T.getCell(i,c);x.numFmt='d mmm yyyy hh:mm';x.alignment={horizontal:'center',vertical:'top'};if(x.value==='ไม่ต้องทำ')x.font=F({color:{argb:XL.muted}});}
+  [11,12,13].forEach(c=>{T.getCell(i,c).alignment={horizontal:'center',vertical:'top'};});T.getCell(i,13).numFmt='0.00';T.getCell(i,1).font=F({bold:true});}
  T.autoFilter={from:{row:4,column:1},to:{row:Math.max(5,lt),column:SC.length}};pageSetup(T,'4:4');
  return wb.xlsx.writeBuffer();}
