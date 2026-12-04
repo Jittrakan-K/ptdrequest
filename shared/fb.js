@@ -9,7 +9,7 @@ const FB=(()=>{
   if(!window.firebase){
     const noop=()=>{},nopP=()=>Promise.reject(new Error('offline'));
     const ref={doc:()=>ref,collection:()=>ref,where:()=>ref,orderBy:()=>ref,limit:()=>ref,onSnapshot:()=>noop,get:nopP,set:nopP,update:nopP,delete:nopP,add:nopP};
-    return {offline:true,auth:{onAuthStateChanged:()=>noop,signOut:()=>Promise.resolve(),currentUser:null},db:{collection:()=>ref,batch:()=>({set:noop,update:noop,delete:noop,commit:nopP}),runTransaction:nopP},FP:null,FV:null,EMU:false,emailOf:()=>'',codeOf:()=>null,canon:v=>JSON.stringify(v),createAccount:nopP,msg:()=>'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ต',Store:()=>({listen:()=>noop,apply:noop,save:nopP,addOne:nopP,loaded:false}),photos:{compress:nopP,add:nopP,list:nopP,del:nopP,delByJob:nopP},ready:noop};
+    return {offline:true,auth:{onAuthStateChanged:()=>noop,signOut:()=>Promise.resolve(),currentUser:null},db:{collection:()=>ref,batch:()=>({set:noop,update:noop,delete:noop,commit:nopP}),runTransaction:nopP},FP:null,FV:null,EMU:false,emailOf:()=>'',codeOf:()=>null,canon:v=>JSON.stringify(v),createAccount:nopP,msg:()=>'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ต',Store:()=>({listen:()=>noop,apply:noop,save:nopP,addOne:nopP,loaded:false}),photos:{compress:nopP,add:nopP,list:nopP,del:nopP,delByJob:nopP,delAll:nopP},ready:noop};
   }
   const EMU=new URLSearchParams(location.search).has('emu');
   firebase.initializeApp(FIREBASE_CONFIG);
@@ -146,6 +146,14 @@ const FB=(()=>{
         const ops=[];for(let i=0;i<s.docs.length;i+=400){const b=db.batch();s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));ops.push(b.commit());}
         return Promise.all(ops);
       });
+    },
+    async delAll(){
+      while(true){
+        const s=await db.collection('photos').limit(100).get();
+        if(s.empty)return;
+        const b=db.batch();s.docs.forEach(d=>b.delete(d.ref));await b.commit();
+        if(s.size<100)return;
+      }
     }
   };
   /* hide the page loader once the app has something to show, but not before 3 s */
