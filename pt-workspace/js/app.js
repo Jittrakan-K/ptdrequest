@@ -730,7 +730,7 @@ function monthReport(k,D){
  const pts=[`รับงานเข้า ${reg.length} งาน ${dIn>=0?'สูงกว่า':'ต่ำกว่า'}ค่าเฉลี่ยทั้งปี ${Math.abs(dIn).toFixed(1)} งาน${aud?' (เป็นเดือนที่มีรอบตรวจ 5ส)':''}`,
   `ปิดงาน ${cl.length} งาน (Finished ${fin.length}, Cancelled ${can.length}) ${cl.length>=reg.length?'ปิดงานได้มากกว่าหรือเท่ากับงานเข้า งานค้างลดลง':'ปิดงานได้น้อยกว่างานเข้า งานค้างเพิ่มขึ้น'}`,
   `งานที่รับเข้าเดือนนี้สำเร็จแล้ว ${coh}% และงานค้าง ณ สิ้นเดือนอยู่ที่ ${bl} งาน`];
- return `<div id="mrep" class="mrep"><div class="row between"><div><b style="font-size:17px">รายงานผลการดำเนินงานออกแบบและผลิต ประจำเดือน ${lbl}</b><div class="m">Production Technology | จัดทำจาก PT Workspace ณ วันที่ ${thDate(TODAY_S)}</div></div><span class="plate">PT</span></div>
+ return `<div id="mrep" class="mrep"><div class="row between"><div><b style="font-size:17px">รายงานผลการดำเนินงานออกแบบและผลิต ประจำเดือน ${lbl}</b><div class="m">Production Technology | จัดทำจาก PT Design ณ วันที่ ${thDate(TODAY_S)}</div></div><span class="plate">PT</span></div>
  <div class="kpis" style="margin-top:10px">${kpi('งานเข้า',reg.length,'var(--info)')}${kpi('ปิดงาน (รวม Cancelled)',cl.length,'var(--ok)')}${kpi('% สำเร็จของงานเดือนนี้',coh+'%','var(--accent-line)')}${kpi('งานค้าง ณ สิ้นเดือน',bl,'var(--warn)')}</div>
  <h4 style="margin:12px 0 4px">สรุปประเด็น</h4><ul style="margin:0;padding-left:20px;font-size:14px">${pts.map(p=>`<li>${p}</li>`).join('')}</ul>
  <div class="cols2" style="margin-top:10px">
@@ -1587,7 +1587,7 @@ const $g=id=>document.getElementById(id);
 function gate(html){let g=$g('gate');if(!g){g=document.createElement('div');g.id='gate';g.className='gate';document.body.appendChild(g);}
  g.innerHTML=html||'';g.hidden=!html;document.querySelector('.app').hidden=!!html;document.querySelector('.rolebox').hidden=!!html;}
 const gBox=body=>`<div class="gbox"><div class="gbrand"><img class="gmark" src="../shared/favicon.svg" alt=""><b>Production Technology Job Request</b></div>${body}</div>`;
-function gateLogin(m){gate(gBox(`<p class="sub">เข้าสู่ระบบด้วยรหัสพนักงานและ PIN 6 หลัก<br>ใช้บัญชีเดียวกับระบบแจ้งซ่อม Machine Repair</p>
+function gateLogin(m){gate(gBox(`<p class="sub">เข้าสู่ระบบด้วยรหัสพนักงานและ PIN 6 หลัก<br>ใช้บัญชีเดียวกับระบบ Machine</p>
  <form id="gForm" novalidate><label class="f">รหัสพนักงาน<input id="gCode" inputmode="numeric" autocomplete="username"></label>
  <label class="f">PIN<input id="gPin" type="password" inputmode="numeric" autocomplete="current-password"></label>
  <p class="gerr" id="gMsg" role="alert">${esc(m||'')}</p><button class="btn pri" id="gGo">เข้าสู่ระบบ</button></form>`));
@@ -1622,7 +1622,7 @@ FB.auth.onAuthStateChanged(async user=>{
  const code=FB.codeOf(user);gate(gBox('<p class="sub">กำลังตรวจสอบบัญชี…</p>'));
  try{const [ud,ld]=await Promise.all([FB.db.collection('users').doc(code).get(),FB.db.collection('logins').doc(code).get()]);const u=ud.exists&&ud.data(),L=ld.exists&&ld.data();
   if(!u||!u.active||u.uid!==user.uid||(L&&L.locked)){await FB.auth.signOut();return gateLogin('บัญชีนี้ใช้งานไม่ได้ ติดต่อผู้ดูแลระบบ');}
-  if(u.mustChange){gate(gBox(`<p class="sub">บัญชีนี้ต้องตั้ง PIN ใหม่ก่อนใช้งาน<br>เข้าสู่ระบบที่ระบบแจ้งซ่อม Machine Repair หนึ่งครั้งเพื่อตั้ง PIN ใหม่</p>
+  if(u.mustChange){gate(gBox(`<p class="sub">บัญชีนี้ต้องตั้ง PIN ใหม่ก่อนใช้งาน<br>เข้าสู่ระบบที่ระบบ Machine หนึ่งครั้งเพื่อตั้ง PIN ใหม่</p>
    <div class="actions" style="justify-content:center"><a class="btn pri" href="../machine-dashboard/index.html#mine">ไปที่ระบบแจ้งซ่อม</a><button class="btn" onclick="logoutWS()">ออกจากระบบ</button></div>`));FB.ready();return;}
   ME=code;MEU=u;showWho(u);if(L&&L.fails)FB.db.collection('logins').doc(code).update({fails:0}).catch(()=>{});
   gate(gBox('<p class="sub">กำลังโหลดข้อมูล…</p>'));stopWS();

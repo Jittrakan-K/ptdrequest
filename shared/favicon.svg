@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#15366f"/>
-  <g fill="#fff">
-    <rect x="11" y="13" width="9" height="9"/>
-    <rect x="23" y="13" width="9" height="38"/>
-    <path fill-rule="evenodd" d="M35 13h3a14 14 0 0 1 0 28h-3v-8h3a6 6 0 0 0 0-12h-3z"/>
+  <rect width="64" height="64" rx="14" fill="#111111"/>
+  <rect x=".75" y=".75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="1.5"/>
+  <g fill="#ffffff">
+    <path fill-rule="evenodd" d="M12.5 16H24a9.5 9.5 0 0 1 0 19h-3.5v13h-8V16zm11.2 5.7a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6z"/>
+    <polygon points="33.5,16 51.5,16 51.5,23.5 37,23.5"/>
+    <rect x="39.5" y="27.5" width="8" height="20.5"/>
   </g>
 </svg>

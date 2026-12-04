@@ -181,7 +181,7 @@ function loginView(){
  if(lgStage==='new'||lgStage==='confirm')body=`<p class="lhi">${lgStage==='new'?'ตั้ง PIN ใหม่ 6 หลัก':'ยืนยัน PIN ใหม่อีกครั้ง'}</p>${dots(lgPin.length)}${kp}<button type="button" class="btn pri wide" id="lgGo" ${lgBusy?'disabled':''}>${lgStage==='new'?'ถัดไป':'ยืนยัน'}</button>`;
  return `<div class="login"><div class="lbox">
   <img src="assets/logo.png" alt="Orbray" class="llogo">
-  <div class="lname">Production Technology<br>Machine Repair</div>
+  <div class="lname">Production Technology<br>Machine</div>
   <div class="lsub">สำหรับทีมซ่อมบำรุง หัวหน้างาน และผู้ดูแลระบบ</div>
   ${body}${lgMsg?`<div class="lerr">${lgMsg}</div>`:''}
   <button type="button" class="ldemo-t" id="lgHome" style="margin-top:14px">← กลับไปหน้าแจ้งซ่อม</button>
@@ -264,7 +264,7 @@ function renderShell(){
  if($('#navLogin'))$('#navLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
  if($('#navMore'))$('#navMore').onclick=e=>{e.stopPropagation();moreSheet();};
  // links out: the start page and the Workspace (Design team), shown signed in or not
- const out=`<a class="ib" href="../index.html" title="หน้าแรก" aria-label="กลับหน้าแรก">${ico('home')}</a><a class="ib" href="../pt-workspace/index.html" title="สลับไป Workspace (ทีม Design)" aria-label="สลับไป Workspace ทีม Design">${ico('design')}</a>`;
+ const out=`<a class="ib" href="../index.html" title="หน้าแรก" aria-label="กลับหน้าแรก">${ico('home')}</a><a class="ib" href="../pt-workspace/index.html" title="สลับไป Design" aria-label="สลับไป Design">${ico('design')}</a>`;
  $('#who').innerHTML=out+(u?`<button class="ib" id="qrScan" title="สแกน QR เครื่องจักร" aria-label="สแกน QR เครื่องจักร">${ico('scan')}</button>${has('admin')?Chrome.previewBtn():''}<button class="bell ib" id="bell" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">${ico('bell')}<span id="bellN" hidden></span></button>
   ${Chrome.userMenu(u,[{id:'myPin',ic:'key',t:'เปลี่ยน PIN'},{id:'lgOut',ic:'logout',t:'ออกจากระบบ',cls:'danger'}])}`
   :`<button class="btn sm pri" id="topLogin">เข้าสู่ระบบ</button>`);
@@ -497,7 +497,7 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
   ${C.map((r,ri)=>`<tr class="${ri===selM?'sel':''}"><td>${TH_M[ri]}</td><td class="num">${r.n||''}</td>${r.fin.map((v,ci)=>`<td class="num ${ci<ri?'na':v?'hit':''} ${ci===selM?'sel':''}">${ci<ri?'':v||''}</td>`).join('')}<td class="num ${r.open?'opn':''}">${r.n?r.open:''}</td></tr>`).join('')}
   <tr class="tot"><td>รวม</td><td class="num">${C.reduce((a,r)=>a+r.n,0)}</td>${TH_M.map((m,ci)=>`<td class="num ${ci===selM?'sel':''}">${C.reduce((a,r)=>a+r.fin[ci],0)||''}</td>`).join('')}<td class="num opn">${C.reduce((a,r)=>a+r.open,0)}</td></tr></tbody></table>`;
  const ins=C.map(r=>r.n).slice(0,Y===new Date().getFullYear()?new Date().getMonth()+1:12),outs=ins.map((_,i)=>DB.jobs.filter(j=>!isOpen(j)&&closedAt(j).startsWith(Y+'-'+pad(i+1))).length);
- return `<div class="rhead"><div><h1>รายงานประจำเดือน</h1><p class="sub">Machine Repair and Maintenance Team ข้อมูลจากใบแจ้งซ่อมในระบบ</p></div>
+ return `<div class="rhead"><div><h1>รายงานประจำเดือน</h1><p class="sub">Machine and Maintenance Team ข้อมูลจากใบแจ้งซ่อมในระบบ</p></div>
   <div class="row"><select id="rM" aria-label="เดือนของรายงาน">${opts.map(k=>`<option value="${k}" ${k===RM?'selected':''}>${mName(k)}</option>`).join('')}</select><button class="btn pri" id="rX">${ico('sheet')}ส่งออก Excel</button></div></div>
  <div class="card"><div class="chd"><div><h2>1. งานแจ้งซ่อม ${mName(RM)} แยกแผนก</h2><p class="m">งานเข้า ${S.all.n} งาน เสร็จภายในเดือน ${S.all.f} งาน (${pctT(S.all.f,S.all.n)}) เฉลี่ย ${(S.all.n/days).toFixed(1)} งานต่อวัน</p></div></div>
   <div class="tw"><table class="rtab"><thead>${head}</thead><tbody>${S.Z.map(x=>tr(esc(ZDEPT[x.z]),x)).join('')}${tr('รวม',S.all,'tot')}
@@ -1071,7 +1071,7 @@ function cardify(root){root.querySelectorAll('table:not(.jtab):not(.cardt)').for
    (TriggerInputSchemaMismatch) and answers the CORS preflight, so the status is readable. */
 function teamsBook(){return DB.users.filter(u=>u.active!==false&&/\S+@\S+\.\S+/.test(u.teams||'')).map(u=>({n:tName(u),e:u.teams.trim()}));}
 function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pathname+'#j='+encodeURIComponent(j.id),
-  title=ev==='assign'?`มอบหมายงาน ${j.id} ให้คุณ`:ev==='test'?'ทดสอบการแจ้งเตือนจาก Machine Repair':`แจ้งซ่อมใหม่ ${j.id}`,
+  title=ev==='assign'?`มอบหมายงาน ${j.id} ให้คุณ`:ev==='test'?'ทดสอบการแจ้งเตือนจาก Machine':`แจ้งซ่อมใหม่ ${j.id}`,
   facts=[['เครื่อง',`${j.m} ${a.name||''}`.trim()],['แผนก',j.dept||ZDEPT[j.z]||'–'],['อาการ',j.reqNeed||'–'],['ความเร่งด่วน',(IURG[j.iurg]||[])[1]||'–'],['ผู้แจ้ง',j.reqName||'–'],['เวลาแจ้ง',enDT(j.repAt)]];
  const card={type:'AdaptiveCard',$schema:'http://adaptivecards.io/schemas/adaptive-card.json',version:'1.4',
   body:[{type:'TextBlock',text:title,weight:'Bolder',size:'Medium',wrap:true,color:j.iurg==='S'?'Attention':'Default'},{type:'FactSet',facts:facts.map(([t,v])=>({title:t,value:String(v)}))}],
