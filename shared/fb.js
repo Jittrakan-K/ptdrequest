@@ -94,9 +94,58 @@ const FB=(()=>{
       return tx?tx.set(ref,data,opt):ref.set(data,opt);}
     return {listen,apply,save,addOne,get loaded(){return loaded;}};
   }
+  /* ---------- photo attachments (one compressed JPEG per document in /photos) ---------- */
+  function compressPhoto(file,opt){
+    const maxEdge=(opt&&opt.maxEdge)||1500, qual=(opt&&opt.quality)||0.74, maxBytes=(opt&&opt.maxBytes)||700000;
+    return new Promise((ok,no)=>{
+      if(!file||(file.type&&!/^image\//i.test(file.type)))return no(new Error('ไฟล์นี้ไม่ใช่รูปภาพที่รองรับ'));
+      const url=URL.createObjectURL(file), img=new Image();
+      const done=(err,res)=>{try{URL.revokeObjectURL(url);}catch(e){}err?no(err):ok(res);};
+      img.onerror=()=>done(new Error('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้'));
+      img.onload=()=>{
+        try{
+          const sw=img.naturalWidth||img.width, sh=img.naturalHeight||img.height;
+          if(!sw||!sh)return done(new Error('ขนาดรูปภาพไม่ถูกต้อง'));
+          const render=(edge,q)=>{
+            const sc=Math.min(1,edge/Math.max(sw,sh));
+            const w=Math.max(1,Math.round(sw*sc)), h=Math.max(1,Math.round(sh*sc));
+            const c=document.createElement('canvas');c.width=w;c.height=h;
+            const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
+            return {data:c.toDataURL('image/jpeg',q),w,h};
+          };
+          const tries=[[maxEdge,qual],[maxEdge,0.62],[maxEdge,0.52],[1200,0.64],[960,0.56],[720,0.5],[600,0.45]];
+          let out=render(tries[0][0],tries[0][1]);
+          for(let i=1;i<tries.length&&out.data.length>maxBytes;i++)out=render(tries[i][0],tries[i][1]);
+          if(out.data.length>=940000)return done(new Error('รูปภาพมีขนาดใหญ่เกินไป'));
+          const rawName=String(file.name||'photo.jpg').replace(/\.[^.]+$/,'').slice(0,140);
+          done(null,{data:out.data,name:(rawName||'photo')+'.jpg',w:out.w,h:out.h,bytes:out.data.length});
+        }catch(e){done(e);}
+      };
+      img.src=url;
+    });
+  }
+  const photos={
+    compress:compressPhoto,
+    add(doc){
+      const rec={jobId:String(doc.jobId||''),data:String(doc.data||''),name:String(doc.name||'photo.jpg').slice(0,160),at:String(doc.at||new Date().toISOString()).slice(0,40),by:String(doc.by||'').slice(0,80)};
+      return db.collection('photos').add(rec).then(r=>({id:r.id,...rec}));
+    },
+    list(jobId){
+      return db.collection('photos').where('jobId','==',jobId).get()
+        .then(s=>s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.at||'').localeCompare(b.at||'')));
+    },
+    del(id){return db.collection('photos').doc(id).delete();},
+    delByJob(jobId){
+      return db.collection('photos').where('jobId','==',jobId).get().then(s=>{
+        if(s.empty)return;
+        const ops=[];for(let i=0;i<s.docs.length;i+=400){const b=db.batch();s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));ops.push(b.commit());}
+        return Promise.all(ops);
+      });
+    }
+  };
   /* hide the page loader once the app has something to show, but not before 3 s */
   const T0=Date.now();
   function ready(){const el=document.getElementById('loadingpage');if(el&&!el.hidden)setTimeout(()=>{el.hidden=true;},Math.max(0,1200-(Date.now()-T0)));}
   setTimeout(ready,8000); // a slow server never blocks the page
-  return {auth,db,FP,FV,EMU,emailOf,codeOf,canon,createAccount,msg,Store,ready};
+  return {auth,db,FP,FV,EMU,emailOf,codeOf,canon,createAccount,msg,Store,photos,ready};
 })();

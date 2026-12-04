@@ -290,12 +290,22 @@ document.addEventListener('mousemove',e=>{const t=e.target.closest&&e.target.clo
  tip.textContent=t.getAttribute('data-tip');tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+14,y=e.clientY+14;if(x+w>innerWidth-8)x=e.clientX-w-14;if(y+h>innerHeight-8)y=e.clientY-h-14;tip.style.left=x+'px';tip.style.top=y+'px';});
 
 /* ================= หน้า: แจ้งซ่อม (สาธารณะ) ================= */
-let lastDone=null;
+let lastDone=null,newPhotos=[],lastPhotoRes=null,phSeq=0;
+const PH_ICO={
+ cam:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>',
+ img:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>',
+ prev:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>',
+ next:'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>'
+};
 function vNew(){
- if(lastDone){const j=DB.jobs.find(x=>x.id===lastDone);if(j){const a=AMAP[j.m]||{};
+ if(lastDone){const j=DB.jobs.find(x=>x.id===lastDone);if(j){const a=AMAP[j.m]||{},pr=lastPhotoRes&&lastPhotoRes.jobId===j.id?lastPhotoRes:null;
+  const phNote=pr&&pr.total?(pr.failed.length
+   ?`<div class="note warn ph-done-note"><div>บันทึกใบแจ้งซ่อมแล้ว แต่อัปโหลดรูปไม่สำเร็จ ${pr.failed.length} จาก ${pr.total} รูป${pr.failed[0]&&pr.failed[0].err?' ('+esc(pr.failed[0].err)+')':''} · ช่างสามารถเพิ่มรูปภายหลังได้ในหน้างาน</div><div class="ph-done-act"><button class="btn sm pri" id="dRetryPh" type="button">ลองอัปโหลดรูปที่เหลือ (${pr.failed.length} รูป)</button></div></div>`
+   :`<div class="note ok ph-done-note">แนบรูปภาพหน้างานแล้ว ${pr.ok} รูป</div>`):'';
   return `<div class="card done-card"><div class="ok-ic">${ico('check')}</div><h1 style="margin:0">บันทึกใบแจ้งซ่อมแล้ว</h1><p class="m" style="margin:4px 0 6px">เลขที่ใบแจ้งซ่อม</p>
    <div class="bigno" id="dNo">${esc(j.id)}</div><div><button class="btn sm" id="dCopy" type="button">คัดลอกเลขที่</button></div>
    <div class="info"><div><small>เครื่อง</small>${esc(j.m)} ${esc(a.name||'')}</div><div><small>พื้นที่ / แผนก</small>${esc(ZSHORT[j.z]||'')}${j.dept?` (${esc(deptName(j.dept))})`:''}</div><div><small>ผู้แจ้ง</small>${esc(j.reqName)}</div><div><small>วันเวลาที่แจ้ง</small>${thDT(j.repAt)}</div><div class="wide"><small>สภาพและอาการ</small>${esc(j.reqNeed)}</div></div>
+   ${phNote}
    <p class="m" style="margin:0 0 16px">เขียนเลขนี้ลงบนใบแจ้งซ่อมกระดาษ เพื่อใช้อ้างอิงและติดตามงาน · ระบบแจ้งเตือนช่างทุกคนแล้ว</p>
    <button class="btn pri" id="dNew" type="button">แจ้งซ่อมใบใหม่</button></div>`;}}
  return `<h1>แจ้งซ่อมเครื่องจักร</h1><p class="sub">กรอกจากใบแจ้งซ่อม · ไม่ต้องเข้าสู่ระบบ · บันทึกแล้วระบบจะรันเลขที่และแจ้งเตือนช่างทุกคน</p>
@@ -310,15 +320,33 @@ function vNew(){
    <div class="note mt" id="minfo">ยังไม่ได้เลือกเครื่อง</div></div>
   <div class="sec"><h2><span class="sn">3</span>สภาพและอาการ</h2>
    <label><span>รายละเอียดสภาพเครื่องและอาการที่พบ <b class="req">*</b></span><textarea name="reqNeed" maxlength="1000" placeholder="เขียนตามที่ผู้แจ้งระบุในใบแจ้งซ่อม เช่น เครื่องหยุด ขึ้น Alarm ที่หน้าจอ มีเสียงดังที่ Spindle"></textarea><em class="ferr"></em></label>
-   <div class="sugg" id="sugg" hidden><span class="m">เลือกจากที่เคยแจ้ง</span><div id="suggL"></div></div></div>
+   <div class="sugg" id="sugg" hidden><span class="m">เลือกจากที่เคยแจ้ง</span><div id="suggL"></div></div>
+   <div class="ph-block" id="phBlock">
+    <div class="ph-head"><span class="ph-label">รูปภาพหน้างาน / อาการที่พบ <span class="m">(ไม่บังคับ · แนบได้ไม่จำกัด)</span></span><span class="ph-cnt" id="phCnt" hidden></span></div>
+    <div class="ph-bar">
+     <button type="button" class="btn ph-btn" id="phCamBtn">${PH_ICO.cam}<span>ถ่ายรูปหน้างาน</span></button>
+     <button type="button" class="btn ph-btn" id="phPickBtn">${PH_ICO.img}<span>แนบรูปภาพ</span></button>
+     <input type="file" id="phCam" accept="image/*" capture="environment" hidden>
+     <input type="file" id="phPick" accept="image/*" multiple hidden>
+    </div>
+    <div class="ph-prog" id="phProg" role="status" hidden><span id="phProgT"></span><div class="ph-pbar"><i id="phProgB"></i></div></div>
+    <div class="ph-grid" id="phGrid" hidden></div>
+   </div></div>
   <div class="sec"><h2><span class="sn">4</span>ประเภทงาน</h2>
    <div class="choice" id="typeChoice">${CATS.map(([v,t,d])=>`<label><input type="radio" name="cat" value="${esc(v)}"><span>${esc(v==='M/C Repair'?'Repair':v)}<small>${esc(t)}: ${esc(d)}</small></span></label>`).join('')}</div><em class="ferr" data-for="cat"></em>
    <p class="m" style="margin:8px 0 0">ช่างจะยืนยันประเภทงานและประเมินความเร่งด่วนตอนตรวจสอบ</p></div>
   <div class="actions"><button type="button" class="btn" id="frmReset">ล้างฟอร์ม</button><button type="button" class="btn pri" id="frmGo">บันทึกใบแจ้งซ่อม</button></div>
  </form>`;}
 function bindNew(){
- if($('#dNew')){$('#dNew').onclick=()=>{lastDone=null;route();setTimeout(()=>{const f=$('#frm');if(f)f.reqName.focus();},0);};
-  $('#dCopy').onclick=()=>{const t=$('#dNo').textContent,ok=()=>toast('คัดลอก '+t+' แล้ว');try{navigator.clipboard.writeText(t).then(ok,()=>{});}catch(e){}};return;}
+ if($('#dNew')){$('#dNew').onclick=()=>{lastDone=null;lastPhotoRes=null;newPhotos=[];route();setTimeout(()=>{const f=$('#frm');if(f)f.reqName.focus();},0);};
+  $('#dCopy').onclick=()=>{const t=$('#dNo').textContent,ok=()=>toast('คัดลอก '+t+' แล้ว');try{navigator.clipboard.writeText(t).then(ok,()=>{});}catch(e){}};
+  if($('#dRetryPh')&&lastPhotoRes){$('#dRetryPh').onclick=async()=>{const btn=$('#dRetryPh'),pr=lastPhotoRes,todo=pr.failed.slice();if(!todo.length)return;
+   btn.disabled=true;const still=[];
+   for(let i=0;i<todo.length;i++){btn.textContent=`กำลังอัปโหลดรูป ${i+1}/${todo.length}…`;
+    try{await FB.photos.add({jobId:pr.jobId,data:todo[i].photo.data,name:todo[i].photo.name,at:new Date().toISOString(),by:pr.by});pr.ok++;}
+    catch(e){still.push({photo:todo[i].photo,err:FB.msg(e)});}}
+   pr.failed=still;if(!still.length)toast(`อัปโหลดรูปที่เหลือสำเร็จแล้ว (${pr.ok} รูป)`);else toast(`อัปโหลดไม่สำเร็จ ${still.length} รูป`);route();};}
+  return;}
  const frm=$('#frm');frm.onsubmit=e=>e.preventDefault();
  const mFrom=()=>AMAP[frm.machine.value]||null; // exact id: "BPM-001" and "BPM-001 (Motor)" are different machines
  /* machine field: type an id or a name, pick from the matches (area/department narrow the list) */
@@ -359,10 +387,39 @@ function bindNew(){
   if(x&&has('admin')){const t=x.previousElementSibling.textContent;DB.cfg.hideSugg=[t,...(DB.cfg.hideSugg||[]).filter(v=>v!==t)].slice(0,300);
    try{localStorage.setItem('md-need-hist',JSON.stringify(hist().filter(v=>v!==t)));}catch(er){}save();suggest();toast('ลบ "'+t.slice(0,40)+'" ออกจากรายการแล้ว');return;}
   const b=e.target.closest('.sgc');if(!b)return;frm.reqNeed.value=b.textContent;frm.reqNeed.dispatchEvent(new Event('input',{bubbles:true}));frm.reqNeed.focus();};
+ /* photo queue on the public request form: unlimited count, client-side JPEG compression */
+ let phBusy=false;
+ const phGrid=$('#phGrid'),phCnt=$('#phCnt'),phProg=$('#phProg'),phProgT=$('#phProgT'),phProgB=$('#phProgB');
+ const setPhProg=(txt,pct)=>{phProg.hidden=!txt;if(txt){phProgT.textContent=txt;phProgB.style.width=(pct||0)+'%';}};
+ const setPhBusy=on=>{phBusy=on;['#phCamBtn','#phPickBtn','#frmGo','#frmReset'].forEach(s=>{const el=$(s);if(el)el.disabled=on;});};
+ function paintNewPhotos(){
+  phCnt.hidden=!newPhotos.length;phCnt.textContent=`แนบแล้ว ${newPhotos.length} รูป`;
+  phGrid.hidden=!newPhotos.length;
+  phGrid.innerHTML=newPhotos.map((p,i)=>`<div class="ph-item"><button type="button" class="ph-tile" data-nlb="${i}" aria-label="ดูรูปที่ ${i+1}"><img src="${p.data}" alt="${esc(p.name)}"></button><button type="button" class="ph-del" data-ndel="${p.id}" title="ลบรูปนี้" aria-label="ลบรูปที่ ${i+1}">×</button></div>`).join('');
+ }
+ async function queueFiles(list){
+  const files=[...(list||[])];if(!files.length||phBusy)return;
+  setPhBusy(true);let fail=0;
+  try{for(let i=0;i<files.length;i++){
+   setPhProg(`กำลังเตรียมรูป ${i+1}/${files.length}…`,Math.round((i+.5)/files.length*100));
+   try{const r=await FB.photos.compress(files[i]);newPhotos.push({id:++phSeq,...r});paintNewPhotos();}
+   catch(e){fail++;}}
+  }finally{setPhProg('',0);setPhBusy(false);}
+  if(fail)toast(`ไม่สามารถอ่านไฟล์รูปได้ ${fail} ไฟล์ (รองรับเฉพาะไฟล์รูปภาพ)`);
+ }
+ $('#phCamBtn').onclick=()=>{if(!phBusy)$('#phCam').click();};
+ $('#phPickBtn').onclick=()=>{if(!phBusy)$('#phPick').click();};
+ $('#phCam').onchange=e=>{const f=e.target.files;queueFiles(f);e.target.value='';};
+ $('#phPick').onchange=e=>{const f=e.target.files;queueFiles(f);e.target.value='';};
+ phGrid.onclick=e=>{
+  const del=e.target.closest('[data-ndel]');if(del){if(phBusy)return;const id=+del.dataset.ndel;newPhotos=newPhotos.filter(p=>p.id!==id);paintNewPhotos();return;}
+  const tile=e.target.closest('[data-nlb]');if(tile)openLightbox(newPhotos,+tile.dataset.nlb);
+ };
+ paintNewPhotos();
  if(prefillM){const a=AMAP[prefillM];prefillM='';if(a)mPick(a);}
  frm.addEventListener('input',e=>{sync();const l=e.target.closest('label');if(l){const er=l.querySelector('.ferr');if(er)er.textContent='';}e.target.classList.remove('err');if(e.target.name==='cat'){frm.querySelector('[data-for=cat]').textContent='';$('#typeChoice').classList.remove('err');}});
- $('#frmReset').onclick=async()=>{const typed=frm.reqName.value.trim()||frm.reqNeed.value.trim()||mq.value.trim();if(typed&&!await askDialog('<p>ล้างข้อมูลที่กรอกไว้ทั้งหมด?</p>','ล้างฟอร์ม'))return;route();};
- $('#frmGo').onclick=()=>{let ok=true;const er=(n,m)=>{ok=false;const el=frm.querySelector(`[name=${n}]`);if(n==='cat'){frm.querySelector('[data-for=cat]').textContent=m;$('#typeChoice').classList.add('err');return;}el.classList.add('err');el.closest('label').querySelector('.ferr').textContent=m;};
+ $('#frmReset').onclick=async()=>{const typed=frm.reqName.value.trim()||frm.reqNeed.value.trim()||mq.value.trim()||newPhotos.length;if(typed&&!await askDialog('<p>ล้างข้อมูลที่กรอกไว้ทั้งหมด?</p>','ล้างฟอร์ม'))return;newPhotos=[];route();};
+ $('#frmGo').onclick=async()=>{if(phBusy)return;let ok=true;const er=(n,m)=>{ok=false;const el=frm.querySelector(`[name=${n}]`);if(n==='cat'){frm.querySelector('[data-for=cat]').textContent=m;$('#typeChoice').classList.add('err');return;}el.classList.add('err');el.closest('label').querySelector('.ferr').textContent=m;};
   const a=mFrom(),cat=(frm.querySelector('[name=cat]:checked')||{}).value,nw=now();
   if(!frm.reqName.value.trim())er('reqName','กรุณากรอกชื่อผู้แจ้ง');
   if(!frm.repAt.value)er('repAt','กรุณาระบุวันเวลา');else if(frm.repAt.value>addH(nw,.1))er('repAt','วันเวลาที่แจ้งต้องไม่เป็นอนาคต');
@@ -374,8 +431,24 @@ function bindNew(){
   try{localStorage.setItem('md-need-hist',JSON.stringify([t,...hist().filter(x=>x!==t)].slice(0,30)));}catch(e){}
   const j={id:'',m:a.id,z:a.z,dept:frm.dept.value||ZDEPT[a.z]||'',reqName:frm.reqName.value.trim(),repAt:frm.repAt.value,downAt:'',cat,syms:[],reqNeed:t,need:t,
    iurg:'',recAt:nw,recBy:ME||'',techs:[],route:'fix',done:{},log:[{t:nw,x:'บันทึกใบแจ้งซ่อม'+(ME?' [By '+(meUser()||{}).name+']':'')}],rcause:'',fix:''};
-  const go=$('#frmGo');go.disabled=true;go.textContent='กำลังบันทึก…';
-  addJob(j).then(id=>{lastDone=id;teamsSend('new',j,(DB.cfg.teamsTo||[]).map(x=>x.e));route();window.scrollTo(0,0);updateBell();}).catch(e=>{go.disabled=false;go.textContent='บันทึกใบแจ้งซ่อม';toast(FB.msg(e));});};
+  const go=$('#frmGo'),queued=newPhotos.slice();
+  setPhBusy(true);go.textContent='กำลังบันทึก…';
+  let id;
+  try{id=await addJob(j);}catch(e){setPhBusy(false);go.textContent='บันทึกใบแจ้งซ่อม';toast(FB.msg(e));return;}
+  let upOk=0;const failed=[];
+  if(queued.length){
+   for(let i=0;i<queued.length;i++){
+    const st=`กำลังอัปโหลดรูป ${i+1}/${queued.length}…`;
+    go.textContent=st;setPhProg(st,Math.round((i+.5)/queued.length*100));
+    try{await FB.photos.add({jobId:id,data:queued[i].data,name:queued[i].name,at:new Date().toISOString(),by:j.reqName});upOk++;}
+    catch(e){failed.push({photo:queued[i],err:FB.msg(e)});}
+   }
+   setPhProg('',0);
+  }
+  setPhBusy(false);newPhotos=[];lastDone=id;
+  lastPhotoRes=queued.length?{jobId:id,by:j.reqName,total:queued.length,ok:upOk,failed}:null;
+  if(failed.length)toast(`บันทึกใบแจ้งซ่อม ${id} แล้ว แต่อัปโหลดรูปไม่สำเร็จ ${failed.length}/${queued.length} รูป`);
+  teamsSend('new',j,(DB.cfg.teamsTo||[]).map(x=>x.e));route();window.scrollTo(0,0);updateBell();};
  sync();}
 
 /* ================= หน้า: งานของฉัน ================= */
@@ -621,13 +694,135 @@ function vTpm(){const p0=HF.p;HF.p=TF;const clP=DB.jobs.filter(j=>!isOpen(j)&&in
  <div class="card mt"><h2>รายการข้อเสนอ</h2>${rel.length?`<div class="tw"><table><thead><tr><th>เลขที่</th><th>เครื่อง</th><th>ใบตรวจ</th><th>จุดตรวจ</th><th>ข้อเสนอ</th><th>ผู้ตรวจ</th></tr></thead><tbody>${rel.map(j=>{const tp=j.tpmChk;return `<tr class="click" data-open="${esc(j.id)}"><td class="id mono">${esc(j.id)}<div class="m">${enD(closedAt(j))}</div></td><td>${esc(j.m)}<div class="m">${esc((AMAP[j.m]||{}).name||'')}</div></td><td>${esc(tp.sheet||'ยังไม่มีใบ')}</td><td>${esc(tp.part)}${tp.chk?`<div class="m">${esc(tp.chk)}</div>`:''}</td><td>${tp.rel==='item'?`<span class="chip warn">ทบทวนรอบตรวจ</span><div class="m">ปัจจุบันทุก ${tp.cur} วัน</div>`:`<span class="chip info">เพิ่มจุดตรวจ</span><div class="m">เสนอทุก ${tp.freq} วัน</div>`}</td><td>${whoT(tp.who)}</td></tr>`;}).join('')}</tbody></table></div>`:'<p class="empty">ยังไม่มีงานที่สาเหตุเกี่ยวข้องกับ TPM ในช่วงที่เลือก</p>'}</div>`;}
 function bindTpm(){document.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{TF=b.dataset.tp;route();});}
 
+/* ================= รูปภาพหน้างาน & Lightbox ================= */
+const PHOTO_CACHE={};
+const photoDT=s=>{if(!s)return '';const d=new Date(s);return isNaN(d)?enDT(s):enDT(loc(d));};
+let lbState=null;
+function closeLightbox(){
+ const el=$('#lightbox');if(el)el.remove();
+ if(lbState){document.removeEventListener('keydown',lbState.onKey,true);lbState=null;}
+}
+function openLightbox(items,startIdx=0){
+ if(!items||!items.length)return;
+ closeLightbox();
+ let idx=((startIdx%items.length)+items.length)%items.length;
+ const el=document.createElement('div');el.id='lightbox';el.className='lb';
+ el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','ดูรูปภาพขนาดเต็ม');
+ el.innerHTML=`<div class="lb-top"><span class="lb-cnt" id="lbCnt"></span><span class="lb-meta" id="lbMeta"></span><button type="button" class="lb-x" id="lbClose" aria-label="ปิด">×</button></div>
+  <div class="lb-stage" id="lbStage">
+   ${items.length>1?`<button type="button" class="lb-nav lb-prev" id="lbPrev" aria-label="รูปก่อนหน้า">${PH_ICO.prev}</button>`:''}
+   <img class="lb-img" id="lbImg" alt="">
+   ${items.length>1?`<button type="button" class="lb-nav lb-next" id="lbNext" aria-label="รูปถัดไป">${PH_ICO.next}</button>`:''}
+  </div>
+  ${items.length>1?`<div class="lb-strip" id="lbStrip">${items.map((p,i)=>`<button type="button" class="lb-th" data-lbi="${i}" aria-label="รูปที่ ${i+1}"><img src="${p.data}" alt=""></button>`).join('')}</div>`:''}`;
+ document.body.appendChild(el);
+ const paint=()=>{
+  const p=items[idx],img=el.querySelector('#lbImg');
+  img.src=p.data;img.alt=p.name||`รูปที่ ${idx+1}`;
+  el.querySelector('#lbCnt').textContent=`${idx+1} / ${items.length}`;
+  const meta=[];if(p.by)meta.push('โดย '+p.by);if(p.at)meta.push(photoDT(p.at));if(!meta.length&&p.name)meta.push(p.name);
+  el.querySelector('#lbMeta').textContent=meta.join(' · ');
+  el.querySelectorAll('.lb-th').forEach((b,i)=>{b.classList.toggle('on',i===idx);if(i===idx)b.scrollIntoView({block:'nearest',inline:'center'});});
+ };
+ const step=d=>{idx=(idx+d+items.length)%items.length;paint();};
+ const onKey=e=>{
+  if(!$('#lightbox'))return;
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeLightbox();}
+  else if(items.length>1&&e.key==='ArrowLeft'){e.preventDefault();e.stopImmediatePropagation();step(-1);}
+  else if(items.length>1&&e.key==='ArrowRight'){e.preventDefault();e.stopImmediatePropagation();step(1);}
+ };
+ lbState={onKey};
+ document.addEventListener('keydown',onKey,true);
+ el.querySelector('#lbClose').onclick=closeLightbox;
+ if(items.length>1){el.querySelector('#lbPrev').onclick=e=>{e.stopPropagation();step(-1);};el.querySelector('#lbNext').onclick=e=>{e.stopPropagation();step(1);};}
+ el.querySelector('#lbStage').onclick=e=>{if(e.target.id==='lbStage')closeLightbox();};
+ const strip=el.querySelector('#lbStrip');if(strip)strip.onclick=e=>{const b=e.target.closest('[data-lbi]');if(b){idx=+b.dataset.lbi;paint();}};
+ let tx0=null;
+ el.querySelector('#lbStage').addEventListener('touchstart',e=>{if(e.touches.length===1)tx0=e.touches[0].clientX;},{passive:true});
+ el.querySelector('#lbStage').addEventListener('touchend',e=>{if(tx0===null||items.length<2)return;const dx=e.changedTouches[0].clientX-tx0;tx0=null;if(Math.abs(dx)>45)step(dx<0?1:-1);},{passive:true});
+ paint();el.querySelector('#lbClose').focus();
+}
+function photoBoxHtml(j){
+ const st=PHOTO_CACHE[j.id]||{status:'loading',items:[],err:''},items=st.items||[],canAdd=!!(ME&&(isTech()||isSup()));
+ const cnt=st.status==='loading'&&!items.length?'…':`(${items.length})`;
+ let body='';
+ if(st.status==='loading'&&!items.length)body='<p class="m ph-empty">กำลังโหลดรูปภาพ…</p>';
+ else if(st.status==='err'&&!items.length)body=`<div class="note bad ph-err"><span>โหลดรูปภาพไม่สำเร็จ: ${esc(st.err||'')}</span><button type="button" class="btn sm" data-phretry>ลองใหม่</button></div>`;
+ else if(!items.length)body=`<p class="m ph-empty">ยังไม่มีรูปภาพหน้างาน${canAdd?' · ช่างสามารถถ่ายรูปหรือแนบรูปเพิ่มเติมได้':''}</p>`;
+ else body=`<div class="ph-grid">${items.map((p,i)=>`<div class="ph-item"><button type="button" class="ph-tile" data-jlb="${i}" aria-label="ดูรูปที่ ${i+1}"><img src="${p.data}" alt="${esc(p.name||'รูปหน้างาน')}" loading="lazy"></button>${has('admin')?`<button type="button" class="ph-del" data-jphdel="${esc(p.id)}" title="ลบรูปนี้" aria-label="ลบรูปที่ ${i+1}">×</button>`:''}</div>`).join('')}</div>`;
+ return `<div class="ph-hd"><h3>รูปภาพหน้างาน <span class="m ph-cnt">${cnt}</span></h3>${canAdd?`<div class="ph-acts"><button type="button" class="btn sm ph-btn" data-jcam>${PH_ICO.cam}<span>ถ่ายรูป</span></button><button type="button" class="btn sm ph-btn" data-jpick>${PH_ICO.img}<span>แนบรูป</span></button><input type="file" id="jPhCam" accept="image/*" capture="environment" hidden><input type="file" id="jPhPick" accept="image/*" multiple hidden></div>`:''}</div>
+  <div class="ph-prog" id="jPhProg" role="status" hidden><span id="jPhProgT"></span><div class="ph-pbar"><i id="jPhProgB"></i></div></div>${body}`;
+}
+function photoSec(j){return `<div class="sec ph-sec" id="phBox" data-job="${esc(j.id)}">${photoBoxHtml(j)}</div>`;}
+function paintPhotoBox(jobId){
+ if(curJob!==jobId||$('#modal').hidden)return;
+ const box=$('#phBox'),j=DB.jobs.find(x=>x.id===jobId);if(!box||!j)return;
+ box.innerHTML=photoBoxHtml(j);bindPhotoBox(j);
+}
+function fetchJobPhotos(jobId){
+ const prev=PHOTO_CACHE[jobId];
+ PHOTO_CACHE[jobId]={status:'loading',items:prev&&prev.items?prev.items:[],err:''};
+ FB.photos.list(jobId).then(items=>{
+  PHOTO_CACHE[jobId]={status:'ok',items,err:''};paintPhotoBox(jobId);
+ }).catch(e=>{
+  const keep=PHOTO_CACHE[jobId]&&PHOTO_CACHE[jobId].items||[];
+  PHOTO_CACHE[jobId]={status:keep.length?'ok':'err',items:keep,err:FB.msg(e)};paintPhotoBox(jobId);
+ });
+}
+function bindPhotoBox(j){
+ const box=$('#phBox');if(!box)return;
+ let busy=false;
+ const setProg=(txt,pct)=>{const p=box.querySelector('#jPhProg');if(!p)return;p.hidden=!txt;if(txt){box.querySelector('#jPhProgT').textContent=txt;box.querySelector('#jPhProgB').style.width=(pct||0)+'%';}};
+ const setBtns=on=>{busy=on;box.querySelectorAll('[data-jcam],[data-jpick]').forEach(b=>b.disabled=on);};
+ const uploadFiles=async list=>{
+  const files=[...(list||[])];if(!files.length||busy)return;
+  const u=meUser();if(!u)return;
+  setBtns(true);
+  const by=tName(u)||u.name||u.code,ready=[];let bad=0;
+  try{
+   for(let i=0;i<files.length;i++){
+    setProg(`กำลังเตรียมรูป ${i+1}/${files.length}…`,Math.round((i+.5)/files.length*45));
+    try{ready.push(await FB.photos.compress(files[i]));}catch(e){bad++;}
+   }
+   let ok=0,fail=0,lastErr='';
+   if(!PHOTO_CACHE[j.id])PHOTO_CACHE[j.id]={status:'ok',items:[],err:''};
+   for(let i=0;i<ready.length;i++){
+    setProg(`กำลังอัปโหลดรูป ${i+1}/${ready.length}…`,45+Math.round((i+1)/ready.length*55));
+    try{const rec=await FB.photos.add({jobId:j.id,data:ready[i].data,name:ready[i].name,at:new Date().toISOString(),by});PHOTO_CACHE[j.id].status='ok';PHOTO_CACHE[j.id].items.push(rec);ok++;}
+    catch(e){fail++;lastErr=FB.msg(e);}
+   }
+   setProg('',0);setBtns(false);paintPhotoBox(j.id);
+   if(ok&&!fail&&!bad)toast(`เพิ่มรูปภาพแล้ว ${ok} รูป`);
+   else if(ok)toast(`เพิ่มรูปแล้ว ${ok} รูป (ไม่สำเร็จ ${fail+bad} รูป${lastErr?' · '+lastErr:''})`);
+   else toast(lastErr||'ไม่สามารถเพิ่มรูปภาพได้ (รองรับเฉพาะไฟล์รูปภาพ)');
+  }catch(e){setProg('',0);setBtns(false);toast(FB.msg(e));}
+ };
+ const cam=box.querySelector('#jPhCam'),pick=box.querySelector('#jPhPick');
+ if(cam)cam.onchange=e=>{const f=e.target.files;uploadFiles(f);e.target.value='';};
+ if(pick)pick.onchange=e=>{const f=e.target.files;uploadFiles(f);e.target.value='';};
+ box.onclick=async e=>{
+  if(e.target.closest('[data-jcam]')){if(!busy&&cam)cam.click();return;}
+  if(e.target.closest('[data-jpick]')){if(!busy&&pick)pick.click();return;}
+  if(e.target.closest('[data-phretry]')){fetchJobPhotos(j.id);paintPhotoBox(j.id);return;}
+  const del=e.target.closest('[data-jphdel]');
+  if(del&&has('admin')){e.stopPropagation();
+   if(!await askDialog('<p>ลบรูปภาพนี้ออกจากใบแจ้งซ่อม?</p>','ลบรูป'))return;
+   try{await FB.photos.del(del.dataset.jphdel);
+    if(PHOTO_CACHE[j.id])PHOTO_CACHE[j.id].items=PHOTO_CACHE[j.id].items.filter(p=>p.id!==del.dataset.jphdel);
+    paintPhotoBox(j.id);toast('ลบรูปภาพแล้ว');}catch(err){toast(FB.msg(err));}
+   return;}
+  const tile=e.target.closest('[data-jlb]');
+  if(tile){const items=(PHOTO_CACHE[j.id]&&PHOTO_CACHE[j.id].items)||[];openLightbox(items,+tile.dataset.jlb);}
+ };
+}
+
 /* ================= รายละเอียดงาน (modal) ================= */
 let curJob=null;
 document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('[data-open]');if(r&&!e.target.closest('[data-claim]')){openJob(r.dataset.open);}});
-function openJob(id){if(!ME){afterLogin=curView;showLogin=true;renderShell();return;}curJob=id;stepOpen=null;renderJob();$('#modal').hidden=false;}
-function closeJob(){$('#modal').hidden=true;curJob=null;}
+function openJob(id){if(!ME){afterLogin=curView;showLogin=true;renderShell();return;}curJob=id;stepOpen=null;fetchJobPhotos(id);renderJob();$('#modal').hidden=false;}
+function closeJob(){closeLightbox();$('#modal').hidden=true;curJob=null;}
 $('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeJob();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)closeJob();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden&&!$('#lightbox'))closeJob();});
 const tpmText=tp=>tp.rel==='no'?'ไม่เกี่ยวข้องกับ TPM':tp.rel==='unsure'?'ไม่แน่ใจ – รอหัวหน้าทบทวน':tp.rel==='item'?`เกี่ยวข้อง – มีจุดตรวจอยู่แล้ว: ${tp.part} – ${tp.chk} (${whoT(tp.who)} ทุก ${tp.cur} วัน) ควรทบทวนรอบตรวจ`:`เกี่ยวข้อง – เสนอเพิ่มจุดตรวจใหม่: ${tp.part} ทุก ${tp.freq} วัน (${whoT(tp.who)})`;
 function renderJob(){const j=DB.jobs.find(x=>x.id===curJob);if(!j){closeJob();return;}jobDirty=false;const a=AMAP[j.m]||{},k=curStep(j),r=jRoute(j),keepY=$('#modal').scrollTop;
  const steps=MROUTES.buy.map((s,i)=>{const inR=r.includes(s),d=j.done[s];const passed=!inR&&j.done.M5;const can=d||(s==='M3'&&j.cancelled);return `<li class="${d?'d':s===k?'c':''} ${inR?'':'off'} ${passed?'skipd':''} ${can?'sv':''} ${stepOpen===s?'sel':''}"${can?` data-sv="${s}" role="button" tabindex="0" aria-expanded="${stepOpen===s}"`:''}><span>${i+1}</span><em>${MSTEPS[s][0]}${d?`<small class="sdt">${enDT(d.t)}</small>`:inR?'':'<small class="sdt" style="color:var(--muted)">ไม่ต้องทำ</small>'}</em></li>`;}).join('');
@@ -638,6 +833,7 @@ function renderJob(){const j=DB.jobs.find(x=>x.id===curJob);if(!j){closeJob();re
   <div><small>ทีมช่าง</small>${j.techs.length?teamL(j.techs):'ยังไม่มีช่างรับ'}</div><div><small>ใบตรวจ TPM</small>${esc(a.tpm||'ยังไม่มี')}</div>
   <div class="span2"><small>สภาพและอาการ</small>${j.reqNeed?`<div>${esc(j.reqNeed)}</div>`:''}${j.need&&j.need!==j.reqNeed?`<div>ช่าง: ${esc(j.need)}</div>`:''}${j.syms&&j.syms.length?`<div class="m">${j.syms.map(s=>esc(SYM[s]||s)).join(' · ')}</div>`:''}</div></div>
  ${timeSec(j)}
+ ${photoSec(j)}
  <div class="sec" style="border-color:var(--accent-line)"><div class="row between"><h3>ขั้นตอนงาน</h3>${undoOf(j)&&canEdit(j)?`<button class="btn sm" type="button" data-undo>${ico('undo')}ย้อนกลับขั้นตอนล่าสุด</button>`:''}</div><ol class="steps">${steps}</ol>${stepOpen?stepDetail(j,stepOpen):`<p class="m shint">กดที่ขั้นตอนที่ทำแล้วเพื่อดูข้อมูลที่บันทึกไว้</p>`}</div>
  ${k&&k!=='M1'?teamSec(j):''}
  ${k?actionSec(j,k):closedSec(j)}
@@ -675,7 +871,7 @@ function bindAdmin(j){const f=$('#admF');if(!f)return;const by=' [By '+meUser().
   Object.assign(j,{reqName:v('reqName'),repAt:v('repAt'),m:a.id,z:a.z,dept:ZDEPT[a.z]||'',iurg:v('iurg'),reqNeed:v('reqNeed')});
   j.log.push({t:now(),x:'ผู้ดูแลระบบแก้ไข: '+ch.join(', ')+by});save();renderJob();refreshView();toast('บันทึกการแก้ไขแล้ว');};
  $('#mbox').querySelector('[data-adel]').onclick=async()=>{if(!(await askDialog(`<p>ลบงาน <b>${esc(j.id)}</b> ${esc(j.m)} ออกจากระบบ?</p><p class="m">ลบแล้วกู้คืนไม่ได้ ถ้าเป็นงานล่าสุด งานถัดไปจะใช้เลขที่นี้แทน</p>`,'ลบงาน')))return;
-  DB.jobs=DB.jobs.filter(x=>x!==j);save();closeJob();refreshView();toast('ลบงาน '+j.id+' แล้ว');fixCounter(j.id.split('-')[0]);};}
+  DB.jobs=DB.jobs.filter(x=>x!==j);delete PHOTO_CACHE[j.id];FB.photos.delByJob(j.id).catch(()=>{});save();closeJob();refreshView();toast('ลบงาน '+j.id+' แล้ว');fixCounter(j.id.split('-')[0]);};}
 /* after a delete, the next number continues from the highest job still kept (MR26-0001 deleted and nothing after it: the next is MR26-0001 again) */
 async function fixCounter(pre){const m=Math.max(0,...DB.jobs.filter(x=>x.id.startsWith(pre+'-')).map(x=>parseInt(x.id.slice(pre.length+1),10)||0));
  const ref=FB.db.collection('counters').doc(pre);
@@ -768,7 +964,7 @@ function wireTpm(j,form){const box=form&&form.querySelector('.tpmbox');if(!box)r
    :`<div class="m">${txt.trim()?'ไม่พบจุดตรวจที่ใกล้เคียงกับคำที่พิมพ์ ลองเปิดดูรายการทั้งหมดด้านล่าง':'พิมพ์สาเหตุที่พบก่อน ระบบจะช่วยหาจุดตรวจที่อาจเกี่ยวข้อง'}</div>`;};
  ['rcause','fix'].forEach(n=>form[n]&&form[n].addEventListener('input',upd));upd();}
 
-function bindJob(j,k){const mb=$('#mbox');bindAdmin(j);const ub=mb.querySelector('[data-undo]');if(ub)ub.onclick=()=>undoStep(j);
+function bindJob(j,k){const mb=$('#mbox');bindPhotoBox(j);bindAdmin(j);const ub=mb.querySelector('[data-undo]');if(ub)ub.onclick=()=>undoStep(j);
  mb.querySelectorAll('[data-sv]').forEach(li=>{const go=()=>{stepOpen=stepOpen===li.dataset.sv?null:li.dataset.sv;const y=$('#modal').scrollTop;renderJob();$('#modal').scrollTop=y;const f=mb.querySelector(`[data-sv="${li.dataset.sv}"]`);if(f)f.focus({preventScroll:true});};li.onclick=go;li.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};});
  const f=mb.querySelector('#act');if(f){f.onsubmit=e=>e.preventDefault();wireTechs(f);const dn=f.querySelector('[name=down]');if(dn){const upd=()=>{const c=f.querySelector('[name=cat]:checked');dn.closest('label').hidden=!(c&&c.value==='M/C Repair');};f.addEventListener('change',upd);upd();}f.querySelector('[data-act]').onclick=()=>doAct(j,k,f);wireTpm(j,f);if(k==='M5'&&j.redo&&j.tpmChk){const tp=j.tpmChk,r=f.querySelector(`[name=tpmRel][value="${tp.rel}"]`);if(r){r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));}
   const it=tpmItems(AMAP[j.m]||{}),ix=it.findIndex(x=>x[1]===tp.part&&x[2]===tp.chk),sv=(n,v)=>{const e=f.querySelector(`[name=${n}]`);if(e&&v!=null)e.value=v;};
