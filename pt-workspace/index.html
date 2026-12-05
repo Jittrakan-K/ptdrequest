@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="th" class="pt-auto">
+<html lang="th">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -7,48 +7,53 @@
 <meta name="description" content="ระบบแจ้งงานและติดตามงานออกแบบและผลิต ทีม Design แผนก Production Technology">
 <link rel="icon" href="../shared/favicon.svg?v=20261205a" type="image/svg+xml">
 <link rel="icon" href="../shared/favicon-32.png?v=20261205a" sizes="32x32" type="image/png">
+<meta name="theme-color" content="#15366f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Design">
 <link rel="apple-touch-icon" href="../shared/apple-touch-icon.png?v=20261205a">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261204f">
-<link rel="stylesheet" href="../shared/tokens.css?v=20261204f">
-<link rel="stylesheet" href="../shared/theme.css?v=20261204f">
-<link rel="stylesheet" href="../shared/loader.css?v=20261204f">
-<link rel="stylesheet" href="../shared/chrome.css?v=20261204f">
-<link rel="stylesheet" href="css/hz.css?v=20261204f">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=20261205y">
+<link rel="stylesheet" href="../shared/tokens.css?v=20261205c">
+<link rel="stylesheet" href="../shared/theme.css?v=20261205y">
+<link rel="stylesheet" href="../shared/loader.css?v=20261205y">
+<link rel="stylesheet" href="../shared/chrome.css?v=20261205y">
+<link rel="stylesheet" href="css/hz.css?v=20261205y">
 </head>
 <body>
 <div id="loadingpage" role="status" aria-label="กำลังโหลด"><div class="loader"></div><img src="../machine-dashboard/assets/logo.png" alt="Orbray"></div>
 <header class="top">
-  <div class="brand"><img src="../machine-dashboard/assets/logo.png" alt="Orbray" class="logo"><span class="bdiv"></span>
-    <div><b>Production Technology (Design)</b><small>ต้นแบบระบบติดตามงานออกแบบและผลิต (ข้อมูลตัวอย่าง)</small></div>
+  <div class="brand">
+    <button class="ib navtg" id="navTg" type="button" aria-controls="nav" aria-expanded="true" title="ซ่อนเมนูด้านซ้าย" aria-label="ซ่อนเมนูด้านซ้าย"></button>
+    <img src="../machine-dashboard/assets/logo.png" alt="Orbray" class="logo">
+    <span class="bdiv"></span>
+    <div><b>Production Technology (Design)</b><small>ระบบแจ้งงานและติดตามงานออกแบบและผลิต</small></div>
   </div>
-  <div class="tools rolebox">
-    <select id="role" onchange="setRole(this.value)" aria-label="มุมมอง" title="มุมมอง">
-      <optgroup label="มุมที่ 1 ผู้ใช้งาน"><option value="prod">ผู้แจ้งงาน (ฝ่ายผลิต)</option></optgroup>
-      <optgroup label="มุมที่ 2 ผู้รับงาน"><option value="maint">ทีม Machine (ซ่อมบำรุง)</option><option value="pt">ทีม Design (ออกแบบและผลิต)</option></optgroup>
-    </select>
-    <span id="who" class="who" hidden></span>
+  <div class="tools">
+    <button class="thm ib" id="thm" type="button" title="โหมดกลางคืน / กลางวัน" aria-label="สลับโหมดกลางคืน"></button>
+    <div class="who" id="who"></div>
   </div>
 </header>
+<div id="loginBox" hidden></div>
 <div class="app">
   <nav id="nav" aria-label="เมนูหลัก"></nav>
-  <main id="main"></main>
+  <main id="main" class="hz"></main>
 </div>
 <div id="modal" class="modal" hidden onclick="if(event.target===this)closeModal()">
-  <div class="mbox" role="dialog" aria-modal="true"><button class="x" onclick="closeModal()" aria-label="ปิด"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button><div id="mbody"></div></div>
+  <div class="mbox" role="dialog" aria-modal="true"><button class="x" type="button" onclick="closeModal()" aria-label="ปิด"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button><div id="mbody"></div></div>
 </div>
+<div class="tip" id="gTip" hidden></div>
 <div id="toast" role="status"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-<script src="../shared/firebase-config.js?v=20261204f"></script>
-<script src="../shared/fb.js?v=20261204f"></script>
-<script src="../shared/icons.js?v=20261204f"></script>
-<script src="../shared/chrome.js?v=20261204f"></script>
-<script src="js/data.js?v=20261204f"></script>
-<script src="js/app.js?v=20261204f"></script>
+<script src="../shared/firebase-config.js?v=20261205y"></script>
+<script src="../shared/fb.js?v=20261205y"></script>
+<script src="../shared/icons.js?v=20261205i"></script>
+<script src="../shared/chrome.js?v=20261205y"></script>
+<script src="js/data.js?v=20261205y"></script>
+<script src="js/app.js?v=20261205y"></script>
 </body>
 </html>

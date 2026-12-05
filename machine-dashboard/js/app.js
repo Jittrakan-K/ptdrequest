@@ -164,7 +164,7 @@ const canAssign=j=>curStep(j)==='M1'&&!j.techs.length&&(now()>=assignAt(j)||has(
 const pool=()=>DB.jobs.filter(j=>!j.cancelled&&curStep(j)==='M1'&&!j.techs.length).sort((a,b)=>(a.iurg==='S'?0:1)-(b.iurg==='S'?0:1)||a.repAt.localeCompare(b.repAt));
 
 /* ================= ผู้ใช้ / login (จำลอง: รหัสพนักงาน + PIN) ================= */
-const ROLES={admin:'ผู้ดูแลระบบ',supervisor:'หัวหน้างาน',tech:'ช่างซ่อมบำรุง',viewer:'ดูอย่างเดียว'};
+const ROLES={admin:'ผู้ดูแลระบบ',supervisor:'หัวหน้างาน',tech:'ช่างซ่อมบำรุง',design:'ทีม Design',tooling:'ทีม Tooling',viewer:'ดูอย่างเดียว'};
 const GRADES=['G1','G2','G3','G4','G5','G6','G7'];
 const GROLES=()=>Object.keys(ROLES).filter(k=>k!=='admin');
 function gradeRoles(g,team){const r=((DB.cfg.gradeRoles||DEF_GRADE_ROLES)[g]||[]).filter(k=>k!=='admin');if(team&&!r.includes('tech'))r.push('tech');if(!r.length)r.push(team?'tech':'viewer');return r;}
@@ -1646,7 +1646,7 @@ function bindData(){$('#toQr').onclick=()=>go('qr');
  if($('#rJ'))$('#rJ').onchange=e=>{if(!has('admin'))return;const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=async()=>{try{const x=JSON.parse(r.result);if(!Array.isArray(x.jobs))throw 0;
   if(!await askDialog(`<h2 style="margin:0 0 8px">กู้คืนข้อมูล?</h2><p>ข้อมูลปัจจุบันจะถูกแทนที่ด้วยไฟล์ ${esc(f.name)} (${x.jobs.length} งาน)</p>`,'กู้คืน'))return;
   DB.jobs=x.jobs;if(x.cfg)DB.cfg=cfgOf({...x.cfg,setupDone:true});save();await syncCounters(DB.jobs);route();toast('กู้คืนใบแจ้งซ่อมและการตั้งค่าแล้ว (บัญชีผู้ใช้ไม่ถูกแทนที่)');}catch(err){toast('ไฟล์ไม่ถูกต้อง');}};r.readAsText(f);};
- if($('#rS'))$('#rS').onclick=async()=>{if(!await askDialog(`<h2 style="margin:0 0 8px">ล้างข้อมูลงานทั้งหมด?</h2><p>ใบแจ้งซ่อม ${DB.jobs.length} ใบจะถูกลบ และกู้คืนไม่ได้ ถ้าไม่ได้สำรองไว้</p>`,'ล้างข้อมูล'))return;DB.jobs=[];Object.keys(PHOTO_CACHE).forEach(k=>delete PHOTO_CACHE[k]);save();FB.db.collection('counters').get().then(s=>s.forEach(d=>d.ref.delete())).catch(fbErr);FB.photos.delAll().catch(fbErr);route();toast('ล้างข้อมูลงานแล้ว');};}
+ if($('#rS'))$('#rS').onclick=async()=>{if(!await askDialog(`<h2 style="margin:0 0 8px">ล้างข้อมูลงานทั้งหมด?</h2><p>ใบแจ้งซ่อม ${DB.jobs.length} ใบจะถูกลบ และกู้คืนไม่ได้ ถ้าไม่ได้สำรองไว้</p>`,'ล้างข้อมูล'))return;DB.jobs=[];Object.keys(PHOTO_CACHE).forEach(k=>delete PHOTO_CACHE[k]);save();FB.db.collection('counters').get().then(s=>s.forEach(d=>{if(/^MR\d{2}$/.test(d.id))d.ref.delete();})).catch(fbErr);FB.photos.delByApp('md').catch(fbErr);route();toast('ล้างข้อมูลงานแล้ว');};}
 
 /* ================= จัดการผู้ใช้ ================= */
 let uEdit=null,uQ='',uDeptF='';
@@ -1688,7 +1688,7 @@ function vUsers(){
   <td><input data-up="${esc(x.code)}" value="${esc(x.position||'')}" title="${esc(x.position||'')}" placeholder="–" aria-label="ชื่อตำแหน่งของ ${esc(x.name)}"></td>
   <td><input data-ut="${esc(x.code)}" value="${esc(x.team||'')}" title="${esc(x.team||'')}" placeholder="–" aria-label="ชื่อในทีมของ ${esc(x.name)}"></td>
   <td><input data-um="${esc(x.code)}" type="email" inputmode="email" value="${esc(x.teams||'')}" title="${esc(x.teams||'')}" placeholder="–" aria-label="อีเมลแจ้งเตือนของ ${esc(x.name)}"></td>
-  <td><div class="uroles">${x.roles.map(r=>`<span class="chip ${r==='admin'?'ok':r==='supervisor'?'warn':'info'}">${ROLES[r]}</span>`).join('')}</div></td>
+  <td><div class="uroles">${x.roles.map(r=>`<span class="chip ${r==='admin'?'ok':r==='supervisor'?'warn':'info'}">${ROLES[r]||r}</span>`).join('')}</div></td>
   <td class="ctr"><div class="ustat">${isLocked(x.code)?`<button class="ust bad" data-uu="${esc(x.code)}" title="กดเพื่อปลดล็อก">ล็อกอยู่</button>`:x.code===ME?'<span class="ust on">ใช้งาน</span>':`<button class="ust ${x.active?'on':''}" data-ua="${esc(x.code)}" title="${x.active?'กดเพื่อปิดใช้งาน':'กดเพื่อเปิดใช้งาน'}">${x.active?'ใช้งาน':'ปิดอยู่'}</button>`}${x.mustChange&&!isLocked(x.code)?'<small>รอตั้ง PIN</small>':''}</div></td>
   <td class="m ulast">${x.lastLogin?thDT(loc(new Date(x.lastLogin))):'ยังไม่เคย'}</td>
   <td class="num nowrap uact"><button class="ib2" data-ue="${esc(x.code)}" title="แก้ไข" aria-label="แก้ไข ${esc(x.name)}">${ico('edit')}</button><button class="ib2" data-ur="${esc(x.code)}" title="รีเซ็ต PIN" aria-label="รีเซ็ต PIN ของ ${esc(x.name)}">${ico('key')}</button>${x.code!==ME?`<button class="ib2 bad" data-ux="${esc(x.code)}" title="${x.lastLogin?'ลบไม่ได้เพราะเคยเข้าใช้แล้ว กดเพื่อปิดใช้งานแทน':'ลบ'}" aria-label="ลบ ${esc(x.name)}">${ico('trash')}</button>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="m">ไม่พบผู้ใช้</td></tr>'}

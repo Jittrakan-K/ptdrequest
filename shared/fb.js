@@ -9,7 +9,7 @@ const FB=(()=>{
   if(!window.firebase){
     const noop=()=>{},nopP=()=>Promise.reject(new Error('offline'));
     const ref={doc:()=>ref,collection:()=>ref,where:()=>ref,orderBy:()=>ref,limit:()=>ref,onSnapshot:()=>noop,get:nopP,set:nopP,update:nopP,delete:nopP,add:nopP};
-    return {offline:true,auth:{onAuthStateChanged:()=>noop,signOut:()=>Promise.resolve(),currentUser:null},db:{collection:()=>ref,batch:()=>({set:noop,update:noop,delete:noop,commit:nopP}),runTransaction:nopP},FP:null,FV:null,EMU:false,emailOf:()=>'',codeOf:()=>null,canon:v=>JSON.stringify(v),createAccount:nopP,msg:()=>'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ต',Store:()=>({listen:()=>noop,apply:noop,save:nopP,addOne:nopP,loaded:false}),photos:{compress:nopP,add:nopP,list:nopP,del:nopP,delByJob:nopP,delAll:nopP},ready:noop};
+    return {offline:true,auth:{onAuthStateChanged:()=>noop,signOut:()=>Promise.resolve(),currentUser:null},db:{collection:()=>ref,batch:()=>({set:noop,update:noop,delete:noop,commit:nopP}),runTransaction:nopP},FP:null,FV:null,EMU:false,emailOf:()=>'',codeOf:()=>null,canon:v=>JSON.stringify(v),createAccount:nopP,msg:()=>'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ตรวจสอบอินเทอร์เน็ต',Store:()=>({listen:()=>noop,apply:noop,save:nopP,addOne:nopP,loaded:false}),photos:{compress:nopP,add:nopP,list:nopP,del:nopP,delByJob:nopP,delAll:nopP,delByApp:nopP},ready:noop};
   }
   const EMU=new URLSearchParams(location.search).has('emu');
   firebase.initializeApp(FIREBASE_CONFIG);
@@ -133,6 +133,7 @@ const FB=(()=>{
     compress:compressPhoto,
     add(doc){
       const rec={jobId:String(doc.jobId||''),data:String(doc.data||''),name:String(doc.name||'photo.jpg').slice(0,160),at:String(doc.at||new Date().toISOString()).slice(0,40),by:String(doc.by||'').slice(0,80)};
+      if(doc.tag)rec.tag=String(doc.tag).slice(0,20);
       return db.collection('photos').add(rec).then(r=>({id:r.id,...rec}));
     },
     list(jobId){
@@ -146,6 +147,13 @@ const FB=(()=>{
         const ops=[];for(let i=0;i<s.docs.length;i+=400){const b=db.batch();s.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));ops.push(b.commit());}
         return Promise.all(ops);
       });
+    },
+    async delByApp(app){
+      const isMD=id=>/^MR\d{2}-/.test(id||'');
+      const match=id=>app==='md'?isMD(id):app==='ds'?!isMD(id):true;
+      const s=await db.collection('photos').get();
+      const refs=s.docs.filter(d=>match((d.data()||{}).jobId)).map(d=>d.ref);
+      for(let i=0;i<refs.length;i+=400){const b=db.batch();refs.slice(i,i+400).forEach(r=>b.delete(r));await b.commit();}
     },
     async delAll(){
       while(true){

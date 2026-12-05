@@ -20,6 +20,7 @@ service cloud.firestore {
     }
     function isAdmin() { return isActive() && 'admin' in me().roles; }
     function isStaff() { return isActive() && me().roles.hasAny(['tech', 'supervisor', 'admin']); }
+    function isDesignStaff() { return isActive() && me().roles.hasAny(['design', 'tooling', 'supervisor', 'admin']); }
     function setupOpen() { return !exists(cfgPath()) || get(cfgPath()).data.get('setupDone', false) != true; }
     function maxFailCfg() { return exists(cfgPath()) ? get(cfgPath()).data.get('maxFail', 5) : 5; }
     function isAdminCode(c) { return c == '20523' || (exists(userPath(c)) && 'admin' in get(userPath(c)).data.get('roles', [])); }
@@ -81,10 +82,10 @@ service cloud.firestore {
     }
 
     // ---------- app data, stored as maps inside chunk documents ----------
-    // md__*  machine-dashboard (repair requests)   ws__*  pt-workspace
-    function addsOneJob() {
+    // md__*  machine-dashboard (repair requests)   ds__*  production design jobs   ws__*  legacy prototype
+    function addsOneJobFor(appName) {
       let after = request.resource.data;
-      return after.app == 'md' && after.key == 'jobs'
+      return after.app == appName && after.key == 'jobs'
         && (resource == null
             ? after.keys().hasOnly(['app', 'key', 'items']) && after.items.size() == 1
             : changed().hasOnly(['items'])
@@ -93,23 +94,51 @@ service cloud.firestore {
     }
     match /store/{doc} {
       allow read: if isActive();
-      allow write: if (doc.matches('md__.*') && isStaff()) || (doc.matches('ws__.*') && isActive());
-      // anyone (no sign-in) may add one new repair request
-      allow create, update: if doc.matches('md__jobs__.*') && addsOneJob();
+      allow write: if (doc.matches('md__.*') && isStaff())
+        || (doc.matches('ds__.*') && isDesignStaff())
+        || (doc.matches('ws__.*') && isAdmin());
+      // anyone (no sign-in) may add one new repair or design request
+      allow create, update: if (doc.matches('md__jobs__.*') && addsOneJobFor('md'))
+        || (doc.matches('ds__jobs__.*') && addsOneJobFor('ds'));
+    }
+
+    // ---------- requester approvals & comments on Design jobs (least-privilege for Viewers) ----------
+    match /designActions/{id} {
+      allow read: if isActive();
+      allow create: if isActive()
+        && request.resource.data.keys().hasOnly(['jobId', 'type', 'by', 'code', 'note', 'at'])
+        && request.resource.data.keys().hasAll(['jobId', 'type', 'by', 'code', 'at'])
+        && request.resource.data.code == authCode()
+        && request.resource.data.jobId is string && request.resource.data.jobId.size() <= 30
+        && request.resource.data.type in ['approve03', 'approve06', 'comment']
+        && request.resource.data.by is string && request.resource.data.by.size() <= 80
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 1000))
+        && request.resource.data.at is string && request.resource.data.at.size() <= 40;
+      allow update: if false;
+      allow delete: if isDesignStaff();
     }
 
     // ---------- job photo attachments (one compressed image per document) ----------
+    function photoCounterId(jobId) {
+      return jobId.matches('^MR[0-9]{2}-[0-9]{4,6}$')
+        ? jobId.split('-')[0]
+        : (jobId.split('-')[0] + '-' + jobId.split('-')[1]);
+    }
     function validPhoto() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['jobId', 'data', 'name', 'at', 'by'])
+      return d.keys().hasOnly(['jobId', 'data', 'name', 'at', 'by', 'tag'])
         && d.keys().hasAll(['jobId', 'data', 'name', 'at', 'by'])
-        && d.jobId is string && d.jobId.matches('^MR[0-9]{2}-[0-9]{4,6}$')
-        && exists(counterPath(d.jobId.split('-')[0]))
+        && d.jobId is string
+        && (d.jobId.matches('^MR[0-9]{2}-[0-9]{4,6}$')
+            || d.jobId.matches('^[A-Z]{2,4}-J[0-9]{2}-[0-9]{3,5}$')
+            || (isDesignStaff() && d.jobId.matches('^[A-Z]{2,4}-[0-9]{2}-[0-9]{3,5}$')))
+        && (isDesignStaff() || isStaff() || exists(counterPath(photoCounterId(d.jobId))))
         && d.data is string && d.data.size() > 30 && d.data.size() < 950000
         && d.data[0:11] == 'data:image/'
         && d.name is string && d.name.size() <= 160
         && d.at is string && d.at.size() >= 10 && d.at.size() <= 40
-        && d.by is string && d.by.size() <= 80;
+        && d.by is string && d.by.size() <= 80
+        && (!('tag' in d) || (d.tag is string && d.tag.size() <= 20));
     }
     match /photos/{id} {
       allow read: if isActive();
