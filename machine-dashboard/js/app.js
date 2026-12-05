@@ -1895,11 +1895,24 @@ function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pat
  const card={type:'AdaptiveCard',$schema:'http://adaptivecards.io/schemas/adaptive-card.json',version:'1.4',
   body:[{type:'TextBlock',text:title,weight:'Bolder',size:'Medium',wrap:true,color:j.iurg==='S'?'Attention':'Default'},{type:'FactSet',facts:facts.map(([t,v])=>({title:t,value:String(v)}))}],
   actions:[{type:'Action.OpenUrl',title:'เปิดใบแจ้งซ่อม',url:link}]};
- // chat message: Teams builds the phone notification preview from this text, so the first lines carry the job itself
- const urg=(IURG[j.iurg]||[])[1]||CSHORT[catOf(j)]||'–';
+ // chat message: Teams builds the phone notification preview from the first lines, so they carry the event + machine.
+ // One short "label: value" per line so nothing wraps mid-sentence on a phone screen.
  const soft=t=>String(t||'').replace(/\b[A-Z]{4,}\b/g,w=>w[0]+w.slice(1).toLowerCase());
- const html=`${ev==='assign'?'มอบหมายงานให้คุณ: ':''}<b>${esc(j.m)}</b>${a.name?' – '+esc(soft(a.name)):''} (${esc(urg)})<br>${esc(j.reqNeed||'–')} | ${esc(j.dept||ZDEPT[j.z]||'–')}<br>`+
-  `ผู้แจ้ง: ${esc(j.reqName||'–')} – ${esc(enDT(j.repAt))}<br><a href="${esc(link)}">เปิดใบแจ้งซ่อม ${esc(j.id)}</a>`;
+ const head=ev==='assign'?'👷 มอบหมายงานให้คุณ':ev==='test'?'🔔 ทดสอบการแจ้งเตือน':(j.iurg==='S'?'🚨 แจ้งซ่อมด่วน':'🔧 แจ้งซ่อมใหม่');
+ const catTxt=j.cat?CSHORT[catOf(j)]+(isDown(j)?' (เครื่องหยุด)':''):'';
+ const urgTxt=(IURG[j.iurg]||[])[1]||'';
+ const line=(k,v)=>v?`${k}: <b>${esc(v)}</b><br>`:'';
+ const html=`<b>${head} · ${esc(j.m)}</b><br>`+
+  (a.name?`${esc(soft(a.name))}<br>`:'')+
+  `<br>`+
+  line('อาการ',j.reqNeed||'–')+
+  line('แผนก',deptName(j.dept||ZDEPT[j.z])||ZSHORT[j.z]||'–')+
+  line('ประเภทงาน',catTxt)+
+  line('ความเร่งด่วน',urgTxt)+
+  line('ผู้แจ้ง',j.reqName||'–')+
+  line('เวลาแจ้ง',enDT(j.repAt))+
+  line('เลขที่',j.id)+
+  `<br><a href="${esc(link)}">เปิดใบแจ้งซ่อม ${esc(j.id)} →</a>`;
  return {title,link,facts,card,html,emailHtml:html,text:facts.map(([t,v])=>t+': '+v).join('\n')};}
 function teamsSend(ev,j,to){const c=DB.cfg,url=(c.teamsUrl||'').trim(),mUrl=(c.mailUrl||'').trim();
  const isTest=ev==='test'||ev==='testClose',isClose=ev==='close'||ev==='testClose';
