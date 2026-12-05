@@ -692,7 +692,7 @@ function techLoad(k){const open=DB.jobs.filter(isOpen),TE=[...new Set([...TECHS(
  if(!TE.length)return '<p class="empty">ยังไม่มีช่างในระบบ</p>';
  const R=TE.map(t=>({t,o:open.filter(j=>j.techs.includes(t)).length,r:DB.jobs.filter(j=>j.techs.includes(t)&&j.done.M1&&j.done.M1.t.startsWith(k)).length,
   c:DB.jobs.filter(j=>j.techs.includes(t)&&!isOpen(j)&&closedAt(j).startsWith(k)).length})).sort((a,b)=>b.c-a.c||b.r-a.r||b.o-a.o||a.t.localeCompare(b.t)),M=Math.max(1,...R.map(x=>x.c));
- return `<div class="tw"><table class="rtab tload"><thead><tr><th>ช่าง</th><th>ปิดงานในเดือน</th><th class="num">ปิดงานในเดือน</th><th class="num">รับงานในเดือน</th><th class="num">ยังเปิด</th></tr></thead><tbody>${R.map(x=>`<tr><td>${esc(x.t)}</td><td><span class="lbar"><i style="width:${x.c/M*100}%"></i></span></td><td class="num">${x.c}</td><td class="num">${x.r}</td><td class="num">${x.o}</td></tr>`).join('')}</tbody></table></div>`;}
+ return `<div class="tw"><table class="rtab tload"><thead><tr><th>ช่าง</th><th>จำนวนงานที่ปิด</th><th class="num">ปิดงานในเดือน</th><th class="num">รับงานในเดือน</th><th class="num">ยังเปิด</th></tr></thead><tbody>${R.map(x=>`<tr><td>${esc(x.t)}</td><td><span class="lbar"><i style="width:${x.c/M*100}%"></i></span></td><td class="num">${x.c}</td><td class="num">${x.r}</td><td class="num">${x.o}</td></tr>`).join('')}</tbody></table></div>`;}
 function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
  const opts=[...Array(13).keys()].map(i=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);return ymOf(d);});
  const S=monthStats(RM),P=monthStats(prevYM(RM)),Y=+RM.slice(0,4),C=cohort(Y),selM=+RM.slice(5)-1;
