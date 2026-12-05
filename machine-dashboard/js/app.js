@@ -619,7 +619,7 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
   <tr class="tot"><td>รวม</td><td class="num">${C.reduce((a,r)=>a+r.n,0)}</td>${TH_M.map((m,ci)=>`<td class="num ${ci===selM?'sel':''}">${C.reduce((a,r)=>a+r.fin[ci],0)||''}</td>`).join('')}${hasNext?`<td class="num">${C.reduce((a,r)=>a+r.next,0)||''}</td>`:''}<td class="num opn">${C.reduce((a,r)=>a+r.open,0)}</td></tr></tbody></table>`;
  const ins=C.map(r=>r.n).slice(0,Y===new Date().getFullYear()?new Date().getMonth()+1:12),outs=ins.map((_,i)=>DB.jobs.filter(j=>!isOpen(j)&&closedAt(j).startsWith(Y+'-'+pad(i+1))).length);
  return `<div class="rhead"><div><h1>รายงานประจำเดือน</h1><p class="sub">Machine and Maintenance Team ข้อมูลจากใบแจ้งซ่อมในระบบ</p></div>
-  <div class="row"><select id="rM" aria-label="เดือนของรายงาน">${opts.map(k=>`<option value="${k}" ${k===RM?'selected':''}>${mName(k)}</option>`).join('')}</select><button class="btn pri" id="rX">${ico('sheet')}ส่งออก Excel</button></div></div>
+  <div class="row exp-btns"><select id="rM" aria-label="เดือนของรายงาน">${opts.map(k=>`<option value="${k}" ${k===RM?'selected':''}>${mName(k)}</option>`).join('')}</select><button type="button" class="btn exp-xl" id="rX">${ico('sheet')}Excel</button><button type="button" class="btn exp-ppt" id="rPpt">${ico('slides')}PowerPoint</button><button type="button" class="btn exp-doc" id="rDoc">${ico('doc')}Word</button></div></div>
  <div class="card"><div class="chd"><div><h2>1. งานแจ้งซ่อม ${mName(RM)} แยกแผนก</h2><p class="m">งานเข้า ${S.all.n} งาน เสร็จภายในเดือน ${S.all.f} งาน (${pctT(S.all.f,S.all.n)}) เฉลี่ย ${(S.all.n/days).toFixed(1)} งานต่อวัน</p></div></div>
   <div class="tw"><table class="rtab"><thead>${head}</thead><tbody>${S.Z.map(x=>tr(esc(ZDEPT[x.z]),x)).join('')}${tr('รวม',S.all,'tot')}
   <tr class="pct"><td>สัดส่วน</td><td></td>${S.all.t.map(v=>`<td class="num">${pctT(v,S.all.n)}</td>`).join('')}<td class="num">${pctT(S.all.f,S.all.n)}</td><td class="num">${pctT(S.all.n-S.all.f,S.all.n)}</td><td></td></tr></tbody></table></div></div>
@@ -630,11 +630,10 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
  <div class="card mt"><div class="chd"><div><h2>6. ภาระงานช่าง</h2><p class="m">ช่างทุกคน · งานที่ยังเปิดคือข้อมูล ณ ตอนนี้ · รับงานและปิดงานนับใน ${mName(RM)}</p></div></div>${techLoad(RM)}</div>
  <p class="m mt">แผน TPM Maintenance (Plan / Complete / Pending) ยังไม่มีในระบบนี้ ต้องเพิ่มระบบแผน PM ก่อนจึงจะรายงานส่วนนั้นได้</p>`;}
 function bindReport(){$('#rM').onchange=e=>{RM=e.target.value;route();};
- $('#rX').onclick=async()=>{try{await loadXLSX();}catch(e){return toast('โหลดตัวสร้าง Excel ไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่');}
-  const wb=XLSX.utils.book_new();
-  const T=document.querySelectorAll('#main table.rtab');
-  [['แยกแผนก',T[0]],['เทียบเดือนก่อน-ประเภท',T[1]],['เทียบเดือนก่อน-แผนก',T[2]],['งานเข้าและงานที่เสร็จ',T[3]],['ภาระงานช่าง',T[4]]].forEach(([n,t])=>{if(t)XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([...t.querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>{const v=td.textContent.trim().replace('−','-');return /^[+-]?\d+(\.\d+)?$/.test(v)?+v:v;}))),n);});
-  XLSX.writeFile(wb,`Machine-Repair-Report-${RM}.xlsx`);};}
+ const rJobs=()=>DB.jobs.filter(j=>(j.repAt||'').startsWith(RM)).slice().sort((a,b)=>(a.repAt||'').localeCompare(b.repAt||''));
+ $('#rX').onclick=()=>runFormalExport('xlsx',rJobs(),mName(RM),RM,RM);
+ $('#rPpt').onclick=()=>runFormalExport('pptx',rJobs(),mName(RM),RM,RM);
+ $('#rDoc').onclick=()=>runFormalExport('docx',rJobs(),mName(RM),RM,RM);}
 
 /* ================= หน้า: ภาพรวม ================= */
 let HF={p:'month',z:'',c:'',u:''};
@@ -714,7 +713,7 @@ function vHome(){
  const cnt={};inP.forEach(j=>cnt[j.m]=(cnt[j.m]||0)+1);
  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
  return `<div class="hz dash"><div class="hzhead"><div><p class="crumb">ติดตามงาน / ภาพรวม</p><h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร – ${thDT(nw)}</p></div>
- <div class="hfil" role="group" aria-label="ตัวกรอง">${segP()}<select id="hZ" aria-label="พื้นที่"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),HF.z)}</select><select id="hC" aria-label="หมวดงาน"><option value="">ทุกหมวดงาน</option>${opt(CATK.map(c=>[c,c]),HF.c)}</select></div></div>
+ <div class="hfil" role="group" aria-label="ตัวกรอง">${segP()}<select id="hZ" aria-label="พื้นที่"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),HF.z)}</select><select id="hC" aria-label="หมวดงาน"><option value="">ทุกหมวดงาน</option>${opt(CATK.map(c=>[c,c]),HF.c)}</select><button type="button" class="btn sm" id="hExp" title="ส่งออกรายงานทางการ Excel / PowerPoint / Word">${ico('doc')}ส่งออกรายงาน</button></div></div>
  ${storageOK?'':'<div class="note bad">เชื่อมต่อฐานข้อมูลไม่ได้ – ตรวจสอบอินเทอร์เน็ต แล้วรีเฟรชหน้านี้</div>'}
  <div class="kgrid mt"><section class="kgrp" aria-label="สถานะปัจจุบัน"><header><h2>สถานะปัจจุบัน</h2><span>ข้อมูลเรียลไทม์</span></header><div class="krow">
    ${T(open.length,'งาน','งานซ่อมค้างทั้งหมด','ทุกขั้นตอนที่ยังไม่ปิดงาน','var(--chart-1)',{st:'open'},0)}
@@ -737,6 +736,7 @@ function vHome(){
 function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onclick=()=>{HF.p=b.dataset.p;route();});
  $('#hZ').onchange=e=>{HF.z=e.target.value;route();};$('#hC').onchange=e=>{HF.c=e.target.value;route();};$('#hU').onchange=e=>{HF.u=e.target.value;route();};
  if($('#qCap'))$('#qCap').onclick=captureOpenJobs;
+ if($('#hExp'))$('#hExp').onclick=()=>exportDialog();
  document.querySelectorAll('[data-golist]').forEach(el=>el.onclick=()=>{const g=JSON.parse(el.dataset.golist);LF={q:g.q||'',st:g.st===undefined?'open':g.st,z:g.z||HF.z,c:HF.c};go('list');});}
 function captureOpenJobs(){
  const base=DB.jobs.filter(j=>(!HF.z||j.z===HF.z)&&(!HF.c||catOf(j)===HF.c));
@@ -868,7 +868,7 @@ function filtered(){const q=LF.q.trim().toLowerCase();return DB.jobs.filter(j=>{
  if(/^M\d$/.test(LF.st)&&k!==LF.st)return false;if(LF.z&&j.z!==LF.z)return false;if(LF.c&&catOf(j)!==LF.c)return false;
  if(q){const a=AMAP[j.m]||{};if(![j.id,j.m,a.name,j.need,j.reqNeed,j.reqName,...j.techs].join(' ').toLowerCase().includes(q))return false;}return true;}).sort((a,b)=>b.repAt.localeCompare(a.repAt));}
 function vList(){const L=filtered(),P=L.slice(page*PAGE,page*PAGE+PAGE),pages=Math.max(1,Math.ceil(L.length/PAGE));
- return `<div class="lhead"><div><h1>รายการงาน</h1><p class="sub">พบ ${L.length} งาน คลิกแถวเพื่อเปิดรายละเอียดและอัปเดตขั้นตอน</p></div><button class="btn" type="button" id="lX">${ico('sheet')}ส่งออก Excel</button></div>
+ return `<div class="lhead"><div><h1>รายการงาน</h1><p class="sub">พบ ${L.length} งาน คลิกแถวเพื่อเปิดรายละเอียดและอัปเดตขั้นตอน</p></div><button class="btn" type="button" id="lX">${ico('doc')}ส่งออกรายงาน</button></div>
  <div class="filters card"><label class="q"><span class="vh">ค้นหา</span>${ico('search')}<input type="search" id="lQ" value="${esc(LF.q)}" placeholder="ค้นหาเลขที่ เครื่อง อาการ ผู้แจ้ง หรือช่าง"></label>
   <label><span class="vh">สถานะ</span><select id="lSt">${opt([['','ทั้งหมด'],['open','ยังไม่ปิด'],['bd','Breakdown ที่ยังไม่ปิด'],['parts','รออนุมัติ / รออะไหล่'],...Object.keys(MSTEPS).map(k=>[k,k+' '+MSTEPS[k][1]]),['closed','ปิดงานแล้ว']],LF.st)}</select></label>
   <label><span class="vh">พื้นที่</span><select id="lZ"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),LF.z)}</select></label>
@@ -1456,8 +1456,8 @@ async function exportX(rows){const data=[XCOLS.map(c=>c[0]),...rows.map(j=>XCOLS
 function vData(){return `<h1>นำเข้า / นำออก</h1><p class="sub">งานทั้งหมด ${DB.jobs.length} งาน · ข้อมูลเก็บบนเซิร์ฟเวอร์ Firebase ควรสำรองเป็นไฟล์เป็นประจำ</p>
  ${storageOK?'':'<div class="note bad">เชื่อมต่อฐานข้อมูลไม่ได้ – ตรวจสอบอินเทอร์เน็ต แล้วรีเฟรชหน้านี้</div>'}
  <div class="card qrlink"><div><h2 style="margin:0">สติกเกอร์ QR เครื่องจักร</h2><p class="m" style="margin:2px 0 0">ติดที่ตัวเครื่อง ช่างสแกนด้วยกล้องมือถือเพื่อเปิดงานของเครื่องนั้นและกดเริ่มซ่อม</p></div><button class="btn pri" id="toQr">${ico('phone')}พิมพ์สติกเกอร์ QR</button></div>
- <div class="cols mt"><div class="card"><h2>นำออกเป็น Excel</h2><p class="m" style="margin-top:-6px">1 แถวต่อ 1 ใบแจ้งซ่อม · เวลาแต่ละขั้น สาเหตุ วิธีแก้ และผล TPM</p>
-   <div class="row"><button class="btn pri" id="xAll">${ico('sheet')}งานทั้งหมด (.xlsx)</button><button class="btn" id="xFil">ตามตัวกรองในหน้ารายการ</button></div></div>
+ <div class="cols mt"><div class="card"><h2>ส่งออกรายงานทางการ (Excel / PowerPoint / Word)</h2><p class="m" style="margin-top:-6px">สร้างรายงานพร้อมกราฟ ตารางสรุป KPI แยกแผนก/หมวดงาน ภาระงานช่าง และข้อเสนอ TPM (ข้อมูลทั้งหมดในระบบ ${DB.jobs.length} งาน)</p>
+   <div class="exp-btns"><button type="button" class="btn exp-xl" id="xXl">${ico('sheet')}Excel (.xlsx)</button><button type="button" class="btn exp-ppt" id="xPpt">${ico('slides')}PowerPoint (.pptx)</button><button type="button" class="btn exp-doc" id="xDoc">${ico('doc')}Word (.docx)</button><button type="button" class="btn" id="xDlg">เลือกเดือน / ตัวกรอง</button></div></div>
   <div class="card"><h2>${has('admin')?'สำรอง / กู้คืน':'สำรองข้อมูล'}</h2><p class="m" style="margin-top:-6px">ไฟล์ .json เก็บใบแจ้งซ่อม ประวัติ รายชื่อผู้ใช้ และการตั้งค่า${has('admin')?' ใช้กู้คืนใบแจ้งซ่อมได้':''}</p>
    <div class="row"><button class="btn pri" id="bJ">${ico('save')}สำรอง (.json)</button>${has('admin')?`<label class="btn" style="flex-direction:row;font-size:14px;color:var(--ink)">${ico('open')}กู้คืน<input type="file" id="rJ" accept=".json" hidden></label>`:''}</div>
    <p class="m">สำรองล่าสุด: ${DB.cfg.backupAt?thDT(DB.cfg.backupAt):'ยังไม่เคย'}</p></div>
@@ -1468,7 +1468,13 @@ async function syncCounters(jobs){if(!has('admin'))return;const max={};
   snap.forEach(d=>{if(!(d.id in max))b.delete(d.ref);});
   Object.entries(max).forEach(([pre,n])=>b.set(FB.db.collection('counters').doc(pre),{n}));
   await b.commit();}catch(e){fbErr(e);}}
-function bindData(){$('#toQr').onclick=()=>go('qr');$('#xAll').onclick=()=>exportX(DB.jobs.slice().sort((a,b)=>a.id.localeCompare(b.id)));$('#xFil').onclick=()=>exportX(filtered());
+function bindData(){$('#toQr').onclick=()=>go('qr');
+ const allSorted=()=>DB.jobs.slice().sort((a,b)=>(a.repAt||'').localeCompare(b.repAt||''));
+ const allLbl=()=>`ข้อมูลทั้งหมด (${DB.jobs.length} งาน)`;
+ $('#xXl').onclick=()=>runFormalExport('xlsx',allSorted(),allLbl(),'all_'+now().slice(0,10));
+ $('#xPpt').onclick=()=>runFormalExport('pptx',allSorted(),allLbl(),'all_'+now().slice(0,10));
+ $('#xDoc').onclick=()=>runFormalExport('docx',allSorted(),allLbl(),'all_'+now().slice(0,10));
+ $('#xDlg').onclick=()=>exportDialog('all');
  $('#bJ').onclick=()=>{if(has('admin')){DB.cfg.backupAt=now();save();}download(new Blob([JSON.stringify({...DB,users:DB.users.map(userDoc)})],{type:'application/json'}),`MachineRepair-backup-${stamp()}.json`);if(has('admin'))route();};
  if($('#rJ'))$('#rJ').onchange=e=>{if(!has('admin'))return;const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=async()=>{try{const x=JSON.parse(r.result);if(!Array.isArray(x.jobs))throw 0;
   if(!await askDialog(`<h2 style="margin:0 0 8px">กู้คืนข้อมูล?</h2><p>ข้อมูลปัจจุบันจะถูกแทนที่ด้วยไฟล์ ${esc(f.name)} (${x.jobs.length} งาน)</p>`,'กู้คืน'))return;
