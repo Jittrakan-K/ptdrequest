@@ -35,92 +35,107 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 .cs-dot.bad{background:#dc2626}
 .cs-leg-r{margin-left:auto}
 
-/* Paper Sheet Wrapper (exact QR-PT-046-D Excel typography: Calibri + Windows Thai fallback, #D9D9D9 fills, crisp borders) */
-.cs-stage{width:100%;overflow-x:auto;padding-bottom:6px}
-.cs-paper{min-width:1180px;background:#ffffff;color:#000000;border:1px solid #cbd5e1;border-radius:12px;padding:18px 20px 16px;box-shadow:0 14px 36px -16px rgba(15,23,42,.18);font-family:"Calibri","Carlito","Leelawadee UI","Cordia New","Tahoma",Arial,sans-serif;line-height:1.3;-webkit-font-smoothing:antialiased}
-.cs-docno{text-align:right;font-size:12px;font-weight:400;color:#000000;letter-spacing:0;margin-bottom:2px}
-.cs-title{text-align:center;font-size:26px;font-weight:700;color:#000000;letter-spacing:.2px;margin:0 0 12px}
+/* Paper Sheet Wrapper — Exact 1:1 QR-PT-046-D (TECHNICIAN) Excel proportions, Calibri+Tahoma typography, #D9D9D9 fills & crisp black borders */
+.cs-stage{width:100%;overflow-x:auto;padding-bottom:8px}
+.cs-paper{width:100%;min-width:1420px;background:#ffffff;color:#000000;border:1px solid #cbd5e1;border-radius:10px;padding:18px 22px 16px;box-shadow:0 12px 32px -18px rgba(15,23,42,.16);font-family:"Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif;line-height:1.28}
+.cs-paper table{font-family:inherit;color:#000000}
+.cs-paper th,.cs-paper td{color:#000000!important;font-family:"Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif}
+.cs-docno{text-align:right;font-size:11px;font-weight:400;color:#000000;line-height:1.2;margin-bottom:2px}
+.cs-title{text-align:center;font-size:28px;font-weight:700;color:#000000;letter-spacing:.1px;line-height:1.2;padding:8px 0 14px;margin:0}
 
-/* Header Metadata Grid (Left fixed info + Right editable 5-col box from Image 4) */
-.cs-hdr-grid{display:grid;grid-template-columns:minmax(360px,1.15fr) minmax(420px,1.35fr);gap:18px;align-items:stretch;margin-bottom:12px}
+/* Header Metadata Grid — Exact Excel 43-column alignment: A:F (32.6%) | gap G (4.3%) | H:AA (35.1%) | open AB:AQ (28.0%) */
+.cs-hdr-grid{display:grid;grid-template-columns:32.6% 4.3% 35.1% 28.0%;align-items:stretch;margin-bottom:12px}
 .cs-meta-l,.cs-meta-r{width:100%;border-collapse:collapse;table-layout:fixed}
-.cs-meta-l th,.cs-meta-l td,.cs-meta-r th,.cs-meta-r td{border:1px solid #000000;padding:4px 8px;font-size:13px;color:#000000;font-weight:400}
-.cs-meta-l th{width:38%;background:#d9d9d9;text-align:left;white-space:nowrap}
-.cs-meta-l td{background:#d9d9d9;font-weight:400}
-.cs-meta-r th{background:#d9d9d9;font-weight:400;text-align:center;padding:5px 4px;font-size:12.5px}
-.cs-meta-r td{background:#ffffff;padding:2px;height:42px}
-.cs-meta-in{width:100%;height:100%;border:0!important;border-radius:0!important;background:transparent!important;color:#000000!important;text-align:center;font:400 13.5px/1.2 "Calibri","Carlito","Leelawadee UI","Cordia New","Tahoma",Arial,sans-serif;padding:4px!important;outline:none}
-.cs-meta-in:hover{background:#eff6ff!important}
+.cs-meta-l th,.cs-meta-l td,.cs-meta-r th,.cs-meta-r td{border:1px solid #000000!important;padding:4px 8px;font-size:12px;line-height:1.25;color:#000000!important;font-weight:400!important;white-space:normal}
+.cs-meta-l tr{height:27px}
+.cs-meta-l th{background:#d9d9d9!important;text-align:left;white-space:nowrap}
+.cs-meta-l td{background:#d9d9d9!important;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs-meta-r thead tr{height:27px}
+.cs-meta-r th{background:#d9d9d9!important;text-align:center;padding:4px 3px;font-size:11.5px;white-space:nowrap}
+.cs-meta-r tbody tr{height:54px}
+.cs-meta-r td{background:#ffffff!important;padding:2px;vertical-align:middle}
+.cs-meta-in{width:100%;height:100%;border:0!important;border-radius:0!important;background:transparent!important;color:#000000!important;text-align:center;font:400 12.5px/1.2 "Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif;padding:4px!important;outline:none}
+.cs-meta-in:hover{background:#f0f7ff!important}
 .cs-meta-in:focus{background:#dbeafe!important;box-shadow:inset 0 0 0 1.5px #1d4ed8!important}
 
-/* Main 12-Month Check Grid (Image 3 & Image 5) */
+/* Main 12-Month Check Grid — Exact Excel widths: No 1.9% | Item 10.4% | Std 20.3% | Period 4.3% | 36 ticks 63.1% */
 .cs-grid{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:12px}
-.cs-grid col.col-no{width:28px}
-.cs-grid col.col-item{width:118px}
-.cs-grid col.col-std{width:244px}
-.cs-grid col.col-per{width:56px}
-.cs-grid col.col-m{width:22px}
-.cs-grid th,.cs-grid td{border:1px solid #000000;padding:3px 4px;color:#000000;vertical-align:middle}
-.cs-mhead th{background:#d9d9d9;font-size:13px;font-weight:700;text-align:center;padding:5px 2px}
-.cs-mhead th small{font-weight:700;font-size:12px;color:#000000}
-.cs-mhead th.cs-mon{font-size:12.5px;font-weight:700;padding:4px 1px}
-.cs-mhead th.curm,.cs-shead th.curm{background:#dbeafe;color:#15366f}
-.cs-shead th.cs-sub{background:#d9d9d9;font-size:8.5px;font-weight:700;text-align:center;padding:3px 1px;line-height:1.08;letter-spacing:-.2px}
-.cs-shead th.cs-sub-n{font-size:7.5px}
+.cs-grid col.col-no{width:1.9%}
+.cs-grid col.col-item{width:10.4%}
+.cs-grid col.col-std{width:20.3%}
+.cs-grid col.col-per{width:4.3%}
+.cs-grid col.col-m{width:1.752%}
+.cs-grid th,.cs-grid td{border:1px solid #000000!important;padding:3px 5px;color:#000000!important;vertical-align:middle}
+.cs-mhead{height:28px}
+.cs-mhead th{background:#d9d9d9!important;font-size:12.5px;font-weight:700!important;text-align:center;padding:4px 2px;line-height:1.25;white-space:normal}
+.cs-mhead th small{font-weight:700;font-size:11.5px;color:#000000}
+.cs-mhead th.cs-mon{font-size:12px;font-weight:700!important;padding:4px 1px;white-space:nowrap}
+.cs-mhead th.curm{box-shadow:inset 0 2.5px 0 #15366f}
+.cs-shead{height:28px}
+.cs-shead th.cs-sub{background:#d9d9d9!important;font-size:8px;font-weight:400!important;text-align:center;padding:2px 0;line-height:1.12;white-space:normal;letter-spacing:0}
+.cs-shead th.cs-sub-n{font-size:7px;letter-spacing:-.15px}
 
-/* Section Divider Rows (<<จุดตรวจเช็ค >> etc.) */
-.cs-secrow td{background:#d9d9d9;font-size:13px;font-weight:700;text-align:left;padding:4px 8px;color:#000000}
+/* Section Divider Rows (<<จุดตรวจเช็ค >> — Excel R9/R13/R15: 12pt Bold, #D9D9D9, h=30pt) */
+.cs-secrow{height:28px}
+.cs-secrow td{background:#d9d9d9!important;font-size:11.5px;font-weight:700!important;text-align:left;padding:4px 8px}
 
-/* Checklist Item Rows */
-.cs-irow td{background:#ffffff;font-size:13px;font-weight:400;color:#000000}
-.cs-irow .cs-no{text-align:center;font-weight:400}
-.cs-irow .cs-item{font-weight:400;padding:4px 6px;overflow-wrap:anywhere}
-.cs-irow .cs-std{padding:4px 6px;line-height:1.3;overflow-wrap:anywhere}
-.cs-irow .cs-per{text-align:center;font-size:12.5px;white-space:nowrap}
+/* Checklist Item Rows (Excel R10..R16: 12pt Regular, white, h=30pt) */
+.cs-irow{height:30px}
+.cs-irow td{background:#ffffff!important;font-size:11.5px;font-weight:400!important}
+.cs-irow .cs-no{text-align:center}
+.cs-irow .cs-item{padding:4px 7px;overflow-wrap:anywhere}
+.cs-irow .cs-std{padding:4px 7px;line-height:1.35;overflow-wrap:anywhere}
+.cs-irow .cs-per{text-align:center;font-size:11.5px;white-space:nowrap}
 
 /* Interactive Tick Cells (PASS / FAIL / Not Operate) */
-.cs-chk{text-align:center;padding:0!important;height:28px;font-size:16px;font-weight:700;cursor:pointer;user-select:none;transition:background-color .12s}
+.cs-chk{text-align:center;padding:0!important;height:30px;font-size:15px;font-weight:700!important;cursor:pointer;user-select:none;transition:background-color .12s}
 .cs-chk.ro{cursor:default}
-.cs-chk:not(.ro):hover{background:#eff6ff}
-.cs-chk.p.on{background:#dcfce7;color:#15803d}
-.cs-chk.f.on{background:#fee2e2;color:#b91c1c}
-.cs-chk.n.on{background:#e2e8f0;color:#334155}
+.cs-chk:not(.ro):hover{background:#eff6ff!important}
+.cs-chk.p.on{background:#dcfce7!important;color:#15803d!important}
+.cs-chk.f.on{background:#fee2e2!important;color:#b91c1c!important}
+.cs-chk.n.on{background:#e2e8f0!important;color:#334155!important}
 .cs-chk:focus-visible{outline:2px solid #1d4ed8;outline-offset:-2px}
 
-/* Digital Signature Block (Image 5 — Exact 2-line format: Name + DD-MMM-YY) */
-.cs-pm-lbl{background:#ffffff;text-align:center;font-size:13px;font-weight:400;color:#000000;border-top:1.5px solid #000000!important}
-.cs-sig-sep td{border-top:1.5px solid #000000!important}
-.cs-sig-hdr{background:#ffffff;text-align:center;font-size:12.5px;font-weight:700;padding:3px 2px!important}
-.cs-sig-hdr.curm{background:#dbeafe;color:#15366f}
-.cs-sig-foot{background:#ffffff;text-align:center;font-size:10.5px;font-weight:700;padding:3px 1px!important;letter-spacing:-.2px;white-space:nowrap}
-.cs-sigcell{background:#ffffff;padding:2px 2px!important;height:42px;text-align:center;vertical-align:middle;user-select:none}
+/* Excel Row 17: Clean 15pt blank gap between Checklist and PM Signature Block */
+.cs-gaprow{height:12px}
+.cs-gaprow td{border:0!important;background:#ffffff!important;padding:0!important}
+
+/* Digital Signature Block (Excel R18..R24: white fill, 14pt Bold headers, 2-row tall sign boxes) */
+.cs-pm-lbl{background:#ffffff!important;text-align:center;font-size:12.5px;font-weight:400!important}
+.cs-sig-hdr{background:#ffffff!important;text-align:center;font-size:12px;font-weight:700!important;padding:3px 2px!important;height:21px}
+.cs-sig-hdr.curm{box-shadow:inset 0 2px 0 #15366f}
+.cs-sig-foot{background:#ffffff!important;text-align:center;font-size:11px;font-weight:700!important;padding:3px 1px!important;height:21px;white-space:nowrap}
+.cs-sigcell{background:#ffffff!important;padding:2px!important;height:44px;text-align:center;vertical-align:middle;user-select:none}
 .cs-sigcell.can{cursor:pointer;transition:background-color .14s}
-.cs-sigcell.can:hover{background:#eff6ff}
-.cs-sigcell.signed{background:#f8fbff}
-.cs-sig-inner{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:36px;line-height:1.15}
-.cs-sig-name{font-size:11px;font-weight:700;color:#15366f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:66px}
-.cs-sig-date{font-size:10px;font-weight:400;color:#111827;white-space:nowrap}
+.cs-sigcell.can:hover{background:#eff6ff!important}
+.cs-sigcell.signed{background:#f8fbff!important}
+.cs-sig-inner{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:38px;line-height:1.18}
+.cs-sig-name{font-size:11px;font-weight:700;color:#15366f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:72px}
+.cs-sig-date{font-size:10px;font-weight:400;color:#000000;white-space:nowrap}
 .cs-sig-ph{font-size:10px;color:#cbd5e1;opacity:0;transition:opacity .14s}
 .cs-sigcell.can:hover .cs-sig-ph{opacity:1;color:#2563eb}
 
-/* Footer: Abnormal Detail Table (Image 6) + Official Remark Legend */
-.cs-foot-grid{display:grid;grid-template-columns:minmax(560px,1.55fr) minmax(300px,1fr);gap:16px;align-items:start}
+/* Footer: Abnormal Detail Table (Excel A26:V30 = 57%) + Side-by-side Remark Legend (Excel X26:AQ28) */
+.cs-foot-grid{display:grid;grid-template-columns:57% minmax(0,1fr);gap:24px;align-items:start}
 .cs-ab-tbl{width:100%;border-collapse:collapse;table-layout:fixed}
-.cs-ab-tbl th,.cs-ab-tbl td{border:1px solid #000000;color:#000000}
-.cs-ab-tbl th{background:#d9d9d9;font-size:12.5px;font-weight:400;text-align:center;padding:5px 6px}
-.cs-ab-tbl td{background:#ffffff;padding:1px;height:26px}
-.cs-in{width:100%;height:100%;border:0!important;border-radius:0!important;background:transparent!important;color:#000000!important;font:400 13px/1.25 "Calibri","Carlito","Leelawadee UI","Cordia New","Tahoma",Arial,sans-serif;padding:3px 6px!important;outline:none}
+.cs-ab-tbl th,.cs-ab-tbl td{border:1px solid #000000!important;color:#000000!important}
+.cs-ab-tbl thead tr{height:28px}
+.cs-ab-tbl th{background:#d9d9d9!important;font-size:12.5px;font-weight:400!important;text-align:center;padding:4px 6px;white-space:nowrap}
+.cs-ab-tbl tbody tr{height:28px}
+.cs-ab-tbl td{background:#ffffff!important;padding:1px}
+.cs-in{width:100%;height:100%;border:0!important;border-radius:0!important;background:transparent!important;color:#000000!important;font:400 12px/1.25 "Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif;padding:3px 6px!important;outline:none}
 .cs-in-c{text-align:center}
 .cs-in:hover{background:#f8fafc!important}
 .cs-in:focus{background:#eff6ff!important;box-shadow:inset 0 0 0 1.5px #1d4ed8!important}
-.cs-ab-tools{margin-top:6px}
+.cs-ab-tools{margin-top:8px}
 
-.cs-remark{font-size:13px;line-height:1.65;color:#000000;padding:4px 6px}
-.cs-remark>b{display:inline-block;margin-bottom:2px;font-size:13px}
-.cs-rk-ok{font-weight:700;color:#15803d}
-.cs-rk-bad{font-weight:700;color:#b91c1c}
-.cs-rk-no{font-weight:700;color:#334155}
-.cs-pagefoot{margin-top:10px;text-align:right;font-size:10px;color:#64748b}
+.cs-remark{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:start;font-size:12px;color:#000000;padding-top:2px}
+.cs-rk-lbl{font-weight:700;line-height:28px;white-space:nowrap}
+.cs-rk-lines>div{line-height:28px;white-space:nowrap}
+.cs-rk-ok{font-weight:700;color:#000000}
+.cs-rk-bad{font-weight:700;color:#000000}
+.cs-rk-no{font-weight:700;color:#000000}
+.cs-pagefoot{margin-top:14px;text-align:right;font-size:12px;font-weight:400;color:#000000}
 
 @media (max-width:960px){
   .cs-ctrl-row{grid-template-columns:1fr 1fr}

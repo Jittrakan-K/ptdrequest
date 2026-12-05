@@ -209,11 +209,14 @@ function renderSheetHtml(sh,rec){
   <div class="cs-title">TPM OPERATION STANDARD CHECK SHEET (TECHNICIAN)</div>
   <div class="cs-hdr-grid">
    <table class="cs-meta-l cs-tbl">
+    <colgroup><col style="width:38%"><col style="width:62%"></colgroup>
     <tr><th>USING AREA</th><td>${esc(sh.area||'FERRULE')}</td></tr>
     <tr><th>MACHINE NAME</th><td>${esc(sh.name||'')}</td></tr>
     <tr><th>WORK INSTRUCTION NO.</th><td>${esc(sh.wi||'')}</td></tr>
    </table>
+   <div class="cs-hdr-gap" aria-hidden="true"></div>
    <table class="cs-meta-r cs-tbl">
+    <colgroup><col style="width:20%"><col style="width:20%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>
     <thead><tr><th>MACHINE CODE</th><th>ISSUE REVISION</th><th>ISSUE DATE</th><th>FACTORY</th><th>YEAR</th></tr></thead>
     <tbody><tr>
      <td><input type="text" class="cs-meta-in" data-meta="code" value="${esc(m.code||'')}" ${ro?'readonly':''}></td>
@@ -223,6 +226,7 @@ function renderSheetHtml(sh,rec){
      <td><input type="text" class="cs-meta-in" data-meta="year" value="${esc(m.year||csYear)}" ${ro?'readonly':''}></td>
     </tr></tbody>
    </table>
+   <div class="cs-hdr-trail" aria-hidden="true"></div>
   </div>
 
   <table class="cs-grid cs-tbl">
@@ -244,6 +248,7 @@ function renderSheetHtml(sh,rec){
    </thead>
    <tbody>
     ${bodyRows}
+    <tr class="cs-gaprow" aria-hidden="true"><td colspan="40"></td></tr>
     <tr class="cs-sig-sep">
      <td rowspan="5" colspan="4" class="cs-pm-lbl">By Preventive Maintenance (PM) :</td>
      ${byTop}
@@ -258,20 +263,22 @@ function renderSheetHtml(sh,rec){
   <div class="cs-foot-grid">
    <div class="cs-ab-wrap">
     <table class="cs-ab-tbl cs-tbl">
-     <colgroup><col style="width:15%"><col style="width:37%"><col style="width:32%"><col style="width:16%"></colgroup>
+     <colgroup><col style="width:14%"><col style="width:38%"><col style="width:32%"><col style="width:16%"></colgroup>
      <thead><tr><th>Date</th><th>Abnormal detail (FAIL)</th><th>Action</th><th>By</th></tr></thead>
      <tbody>${abRows}</tbody>
     </table>
     ${ro?'':`<div class="cs-ab-tools noprint"><button type="button" class="btn sm" id="csAddAb">+ เพิ่มแถวบันทึกอาการผิดปกติ</button></div>`}
    </div>
    <div class="cs-remark">
-    <b>Remark :</b>
-    <div>ถ้า <b>PASS.</b> ให้เช็ค <span class="cs-rk-ok">✓</span> ในช่อง PASS</div>
-    <div>ถ้า <b>FAIL.</b> ให้เช็ค <span class="cs-rk-bad">✓</span> ในช่อง FAIL (พร้อมใส่รายละเอียดในช่อง Abnormal detail และ Action)</div>
-    <div>ถ้า <b>Not Operate</b> ให้เช็ค <span class="cs-rk-no">✓</span> ในช่อง Not Operate (ไม่อยู่ในรอบการตรวจเช็คประจำเดือนนั้นๆ)</div>
+    <div class="cs-rk-lbl">Remark :</div>
+    <div class="cs-rk-lines">
+     <div>ถ้า PASS. ให้เช็ค &nbsp;<span class="cs-rk-ok">✓</span>&nbsp; ในช่อง PASS</div>
+     <div>ถ้า FAIL. ให้เช็ค &nbsp;<span class="cs-rk-bad">✓</span>&nbsp; ในช่อง FAIL &nbsp;(พร้อมใส่รายละเอียดในช่อง Abnormal detail และ Action )</div>
+     <div>ถ้า Not Operate ให้เช็ค &nbsp;<span class="cs-rk-no">✓</span>&nbsp; ในช่อง Not Operate (ไม่อยู่ในรอบการตรวจเช็คประจำเดือนนั้นๆ)</div>
+    </div>
    </div>
   </div>
-  <div class="cs-pagefoot">PAGE 2 / 2 · Digital TPM Record (${esc(sh.wi)} · ${esc(m.code||csMachine)} · ${esc(m.year||csYear)})</div>
+  <div class="cs-pagefoot">PAGE 2 / 2</div>
  </div>`;
 }
 
