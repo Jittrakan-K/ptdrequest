@@ -1,1 +1,0 @@
-pdfjs-dist 4.10.38 (Apache-2.0) https://github.com/mozilla/pdf.js — ใช้แปลงหน้าแรกของไฟล์ PDF แผนผังโรงงานเป็นภาพ โหลดเฉพาะตอนอัปโหลด PDF
