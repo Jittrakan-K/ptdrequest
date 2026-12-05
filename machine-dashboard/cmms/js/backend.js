@@ -99,7 +99,7 @@ async function resolveFB() {
   try {
     if (window.parent && window.parent !== window && window.parent.__ptHost) {
       const h = window.parent.__ptHost();
-      if (h && h.FB && h.FB.db) return { FB: h.FB, host: window.parent.__ptHost };
+      if (h && h.FB && h.FB.db) return { FB: h.FB, host: window.parent.__ptHost, firebase: h.firebase || window.parent.firebase };
     }
   } catch { /* cross-origin fallback */ }
   if (!window.FB) {
@@ -111,7 +111,28 @@ async function resolveFB() {
     await loadScript('../../shared/firebase-config.js?v=20261204f');
     await loadScript('../../shared/fb.js?v=20261205a');
   }
-  return { FB: window.FB, host: null };
+  return { FB: window.FB, host: null, firebase: window.firebase };
+}
+
+const LEGACY_CMMS_CONFIG = {
+  apiKey: 'AIzaSyBdIyIwzhYBNiP_dsfetOysAxdbaCb0g5E',
+  authDomain: 'cmmsepic.firebaseapp.com',
+  projectId: 'cmmsepic',
+  storageBucket: 'cmmsepic.firebasestorage.app',
+  messagingSenderId: '607234875826',
+  appId: '1:607234875826:web:813284068aee9d1a5a44ab'
+};
+
+function cleanFirestoreData(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== 'object') return v;
+  if (typeof v.toMillis === 'function') return v.toMillis();
+  if (Array.isArray(v)) return v.map(cleanFirestoreData).filter((x) => x !== undefined);
+  const out = {};
+  Object.entries(v).forEach(([k, val]) => {
+    if (val !== undefined) out[k] = cleanFirestoreData(val);
+  });
+  return out;
 }
 
 class PtFirestoreBackend {
@@ -119,8 +140,9 @@ class PtFirestoreBackend {
   integrated = true;
   projectId = 'pt-job-request';
 
-  constructor(FB, host) {
+  constructor(FB, host, firebaseSdk) {
     this.FB = FB;
+    this.firebase = firebaseSdk || window.firebase;
     this.db = FB.db;
     this.auth = FB.auth;
     this.FP = FB.FP;
@@ -458,6 +480,61 @@ class PtFirestoreBackend {
     await batch.commit();
   }
 
+  async importLegacyLayout({ empId, password, includeAssets = true }) {
+    const id = normEmpId(empId);
+    if (!EMP_RE.test(id)) throw new Error('รหัสพนักงานไม่ถูกต้อง');
+    if (!password) throw new Error('กรุณากรอกรหัสผ่านของ CMMS เดิม');
+    const fb = this.firebase;
+    if (!fb || !fb.initializeApp) throw new Error('ไม่พบ Firebase SDK สำหรับเชื่อมต่อ CMMS เดิม');
+    const appName = `legacy-cmms-${Date.now()}`;
+    const secApp = fb.initializeApp(LEGACY_CMMS_CONFIG, appName);
+    try {
+      const secAuth = secApp.auth();
+      const secDb = secApp.firestore();
+      await secAuth.setPersistence(fb.auth.Auth.Persistence.NONE);
+      const loginSnap = await secDb.collection('logins').doc(id).get();
+      if (!loginSnap.exists || !loginSnap.data()?.email) throw new Error('ไม่พบรหัสพนักงานนี้ในระบบ CMMS เดิม');
+      await secAuth.signInWithEmailAndPassword(loginSnap.data().email, password);
+      const [mapsSnap, assetsSnap] = await Promise.all([
+        secDb.collection('maps').get(),
+        includeAssets ? secDb.collection('assets').get() : Promise.resolve(null)
+      ]);
+      const maps = mapsSnap.docs.map((d) => cleanFirestoreData({ ...d.data(), id: d.id }));
+      for (const m of maps) {
+        await this.put('maps', m.id, m);
+      }
+      let assetsCount = 0, placedCount = 0;
+      if (assetsSnap) {
+        const assets = assetsSnap.docs.map((d) => cleanFirestoreData({ ...d.data(), id: d.id }));
+        assetsCount = assets.length;
+        placedCount = assets.filter((a) => a.mapId && typeof a.mapX === 'number' && typeof a.mapY === 'number').length;
+        if (assets.length) await this.importRows('assets', assets);
+      }
+      await secAuth.signOut().catch(() => {});
+      return { mapsCount: maps.length, assetsCount, placedCount };
+    } finally {
+      await secApp.delete().catch(() => {});
+    }
+  }
+
+  async importHostAssets() {
+    const h = this.host ? this.host() : null;
+    const raw = (h && Array.isArray(h.assets)) ? h.assets : [];
+    const zones = (h && h.zones) || { A: 'Ferrule Production Area', B: 'Optical (Fiber) Production Area', E: 'Motor Production Area' };
+    if (!raw.length) throw new Error('ไม่พบรายชื่อเครื่องจักรจากระบบหลัก');
+    const rows = raw.map((a) => ({
+      id: a.id,
+      name: a.name || '',
+      model: a.model || '',
+      line: zones[a.z] || a.z || '',
+      wi: a.tpm || '',
+      use: 'inuse',
+      cls: 'B'
+    }));
+    await this.importRows('assets', rows);
+    return rows.length;
+  }
+
   async isEmpty() { return false; }
   async seed() {}
   reset() {}
@@ -469,6 +546,6 @@ export function clearConfig() {}
 export function parseConfig() { return null; }
 
 export async function createBackend() {
-  const { FB, host } = await resolveFB();
-  return new PtFirestoreBackend(FB, host);
+  const { FB, host, firebase } = await resolveFB();
+  return new PtFirestoreBackend(FB, host, firebase);
 }

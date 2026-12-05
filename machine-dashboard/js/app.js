@@ -184,7 +184,6 @@ const CMMS_FULL_URL='cmms/index.html';
 const CMMS_ITEMS=[
  ['board','แดชบอร์ด','board'],
  ['plant','แผนผังโรงงาน','map'],
- ['quick','แจ้งซ่อมด่วน','zap'],
  ['work','งานซ่อม','list'],
  ['assets','เครื่องจักร','asset'],
  ['pm','แผน PM','cal'],
@@ -193,7 +192,7 @@ const CMMS_ITEMS=[
  ['report','รายงาน KPI','kpi']
 ];
 let cmmsPage='board',cmmsOpen=(()=>{try{return localStorage.getItem('md-cmms-open')==='1';}catch(e){return false;}})(),tvMode=false;
-window.__ptHost=()=>({FB,user:meUser,users:DB?DB.users:[]});
+window.__ptHost=()=>({FB,firebase:window.firebase,user:meUser,users:DB?DB.users:[],assets:ASSETS,zones:ZONES});
 window.addEventListener('message',e=>{
  if(e.origin!==location.origin||!e.data||e.data.type!=='cmms-nav')return;
  const p=e.data.page;
