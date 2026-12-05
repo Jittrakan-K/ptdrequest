@@ -1,5 +1,5 @@
 import { fit, fitGoto, fitStep, fitActive, fitWanted, fitReveal, fitPref, setFitPref } from './fit.js?v=20261205c';
-import { createBackend, parseConfig, saveConfig, savedConfig, clearConfig, startOfToday, COLLECTIONS } from './backend.js?v=20261205c';
+import { createBackend, parseConfig, saveConfig, savedConfig, clearConfig, startOfToday, COLLECTIONS } from './backend.js?v=20261206a';
 const EMBED = new URLSearchParams(location.search).get('embed') === '1';
 
 const HOUR = 3600000;
@@ -331,30 +331,18 @@ function mapLegend(list) {
 }
 
 function viewPlant() {
-  const legacyBox = state.legacyLayout && canAdmin() ? `<section class="box"><div class="bar"><h2>นำเข้า Layout จาก CMMS เดิม (cmmsepic)</h2></div>
-    <form class="pad stack" data-form="legacy-layout">
-      <p class="dim">ดึงเฉพาะ<b>รูปแผนผังโรงงาน (Layout)</b> และ<b>ตำแหน่งจุดเครื่องจักรบนแผนผัง</b>จากระบบ CMMS เดิมเข้ามาเก็บในเว็บนี้ถาวร (ไม่ดึงใบแจ้งซ่อมเก่า)</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:var(--space-sm);align-items:end">
-        <div class="field"><label for="lg-emp">รหัสพนักงาน (CMMS เดิม)</label><input id="lg-emp" name="empId" required autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(state.draft.legacyEmp || state.user?.empId || '')}"></div>
-        <div class="field"><label for="lg-pass">รหัสผ่าน (CMMS เดิม)</label><input id="lg-pass" name="password" type="password" required autocomplete="off"></div>
-      </div>
-      <label class="chk"><input type="checkbox" name="includeAssets" value="1" checked><span>นำเข้าตำแหน่งจุดและทะเบียนเครื่องจักรบนแผนผังมาด้วย (แนะนำ)</span></label>
-      ${state.legacyErr ? `<p class="notice err">${esc(state.legacyErr)}</p>` : ''}
-      <div class="actions"><button class="btn solid" ${state.legacyBusy ? 'disabled' : ''}>${state.legacyBusy ? 'กำลังนำเข้า Layout…' : 'ดึงข้อมูล Layout เข้ามาเลย'}</button><button type="button" class="btn" data-act="legacy-layout" ${state.legacyBusy ? 'disabled' : ''}>ยกเลิก</button></div>
-    </form></section>` : '';
   const add = state.mapAdding && canAdmin() ? `<section class="box"><div class="bar"><h2>เพิ่มแผนผัง</h2></div><div class="pad">
       <div class="u-row u-wrap u-bottom"><div class="field"><label for="map-name">ชื่อแผนผัง (เช่น Fac A, Motor ชั้น 2)</label><input id="map-name" type="text" maxlength="40" value="${esc(state.mapNewName || '')}" autocomplete="off"></div>
       <label class="btn solid">เลือกรูปแผนผัง<input type="file" id="map-file-new" accept="image/png,image/jpeg,image/webp,application/pdf" class="sr"></label>
       <button type="button" class="btn" data-act="map-add">ยกเลิก</button></div>
       <p class="hint">ไฟล์ JPG, PNG, WebP หรือ PDF (ใช้หน้าแรก) ระบบย่อรูปให้ไม่เกินประมาณ 1 MB</p></div></section>` : '';
   if (!state.assets.length && !state.maps.length) {
-    return `${legacyBox}${add}<section class="box"><div class="bar"><h2>ยังไม่มีข้อมูลแผนผังโรงงาน (Layout)</h2></div><div class="pad stack">
-      <p class="dim">สามารถดึงข้อมูลแผนผังโรงงานและตำแหน่งเครื่องจักรจาก CMMS เดิมเข้ามาเก็บในเว็บนี้ได้ทันที หรืออัปโหลดไฟล์แผนผังใหม่</p>
+    return `${add}<section class="box"><div class="bar"><h2>ยังไม่มีข้อมูลแผนผังโรงงาน (Layout)</h2></div><div class="pad stack">
+      <p class="dim">เริ่มต้นสร้างแผนผังโรงงานใหม่ โดยอัปโหลดไฟล์รูปแผนผัง (PNG/JPG/WebP/PDF) และโหลดรายชื่อเครื่องจักรจากระบบหลักเพื่อจัดวางจุดตำแหน่งบนแผนผัง</p>
       ${canAdmin() ? `<div class="actions">
-        <button type="button" class="btn solid" data-act="legacy-layout">นำเข้า Layout จาก CMMS เดิม</button>
-        <button type="button" class="btn" data-act="map-add">เพิ่มแผนผังใหม่ (รูป/PDF)</button>
+        <button type="button" class="btn solid" data-act="map-add">เพิ่มแผนผังใหม่ (รูป/PDF)</button>
         <button type="button" class="btn" data-act="import-host-assets">โหลดเครื่องจักรจากระบบหลัก</button>
-      </div>` : '<p class="hint">กรุณาติดต่อผู้ดูแลระบบหรือหัวหน้างานเพื่อนำเข้าแผนผังโรงงาน</p>'}
+      </div>` : '<p class="hint">กรุณาติดต่อผู้ดูแลระบบหรือหัวหน้างานเพื่อสร้างแผนผังโรงงาน</p>'}
     </div></section>`;
   }
   const id = curMap();
@@ -364,9 +352,10 @@ function viewPlant() {
   const name = mp ? mapName(mp) : 'เครื่องที่ยังไม่ได้วางบนแผนผัง';
   const tools = canAdmin() ? `<div class="u-row u-wrap">
       ${mp ? `<button type="button" class="btn ${edit ? 'solid' : ''}" data-act="map-edit">${edit ? 'เสร็จสิ้น' : 'จัดตำแหน่งเครื่อง'}</button>` : ''}
-      ${!edit ? `<button type="button" class="btn" data-act="legacy-layout">นำเข้า Layout จาก CMMS เดิม</button><button type="button" class="btn" data-act="map-add">เพิ่มแผนผัง</button>` : ''}
+      ${!edit ? `<button type="button" class="btn" data-act="map-add">เพิ่มแผนผัง</button>${!state.assets.length ? '<button type="button" class="btn" data-act="import-host-assets">โหลดเครื่องจักรจากระบบหลัก</button>' : ''}` : ''}
       ${mp && !edit ? `<label class="btn">เปลี่ยนรูป<input type="file" id="map-file" accept="image/png,image/jpeg,image/webp,application/pdf" class="sr"></label>
-        <button type="button" class="btn" data-act="map-export">ส่งออกตำแหน่ง CSV</button><button type="button" class="btn danger" data-act="map-del">ลบแผนผังนี้</button>` : ''}</div>` : '';
+        <button type="button" class="btn" data-act="map-export">ส่งออกตำแหน่ง CSV</button><button type="button" class="btn danger" data-act="map-del">ลบแผนผังนี้</button>` : ''}
+      ${!edit && (state.maps.length || state.assets.length) ? '<button type="button" class="btn danger" data-act="map-clear-all">ล้างแผนผังทั้งหมด</button>' : ''}</div>` : '';
   const head = `<div class="u-spread">${plantTabs(id)}${tools}</div>`;
   if (state.mapBusy) return `${head}<section class="box"><p class="empty">กำลังเตรียมรูปแผนผัง…</p></section>`;
   if (!edit) {
@@ -2332,11 +2321,17 @@ const actions = {
       .map((a) => [a.id, a.name, a.line || '', placed(a) ? mapName(mapById(a.mapId)) : '', placed(a) ? (a.mapX * 100).toFixed(2) : '', placed(a) ? (a.mapY * 100).toFixed(2) : '']);
     download(`cmms-map-positions-${isoDate(Date.now())}.csv`, csv([['id', 'name', 'line', 'map', 'map_x', 'map_y'], ...rows]));
   },
-  'legacy-layout': () => { state.legacyLayout = !state.legacyLayout; state.legacyErr = ''; state.mapAdding = false; render(); },
   'import-host-assets': () => run(async () => {
     const n = await state.backend.importHostAssets();
     toast(`นำเข้าเครื่องจักรจากระบบหลักแล้ว ${n} เครื่อง`);
   }),
+  'map-clear-all': (id, el) => {
+    if (!canAdmin()) return;
+    if (!el.dataset.confirm) { el.dataset.confirm = '1'; el.textContent = 'กดอีกครั้งเพื่อยืนยันล้างทั้งหมด'; return; }
+    state.mapEdit = false;
+    state.mapId = '';
+    run(() => state.backend.clearAllLayouts(), 'ล้างข้อมูลแผนผังและตำแหน่งเครื่องทั้งหมดแล้ว');
+  },
   'map-del': (id, el) => {
     const mp = mapById(state.mapId); if (!mp) return;
     if (!el.dataset.confirm) { el.dataset.confirm = '1'; el.textContent = `กดอีกครั้งเพื่อลบแผนผัง ${mapName(mp)}`; return; }
@@ -2838,29 +2833,6 @@ app.addEventListener('submit', (e) => {
       form.reset();
       render();
     }),
-    'legacy-layout': async () => {
-      if (state.legacyBusy) return;
-      state.legacyBusy = true;
-      state.legacyErr = '';
-      state.draft.legacyEmp = d.empId;
-      render();
-      try {
-        const res = await state.backend.importLegacyLayout({
-          empId: d.empId,
-          password: d.password,
-          includeAssets: !!d.includeAssets
-        });
-        state.legacyBusy = false;
-        state.legacyLayout = false;
-        state.legacyErr = '';
-        render();
-        toast(`นำเข้า Layout สำเร็จ: ${res.mapsCount} แผนผัง, ${res.placedCount} ตำแหน่งเครื่อง (${res.assetsCount} เครื่อง)`);
-      } catch (err) {
-        state.legacyBusy = false;
-        state.legacyErr = explain(err);
-        render();
-      }
-    },
     plant: () => run(async () => {
       const plant = d.plant.trim();
       const dept = (d.dept || '').trim();

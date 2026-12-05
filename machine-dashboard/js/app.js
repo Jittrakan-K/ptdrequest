@@ -179,8 +179,8 @@ const TECHS=()=>DB.users.filter(u=>u.active&&u.roles.includes('tech')).map(tName
 const isTech=()=>has('tech')||has('admin'); // the admin can also claim, join and update jobs
 const isSup=()=>has('supervisor')||has('admin');
 const canExport=()=>isTech()||isSup();
-const CMMS_URL='cmms/index.html?embed=1';
-const CMMS_FULL_URL='cmms/index.html';
+const CMMS_URL='cmms/index.html?embed=1&v=20261206a';
+const CMMS_FULL_URL='cmms/index.html?v=20261206a';
 const CMMS_ITEMS=[
  ['plant','แผนผังโรงงาน','map']
 ];

@@ -114,27 +114,6 @@ async function resolveFB() {
   return { FB: window.FB, host: null, hostWin: window, firebase: window.firebase };
 }
 
-const LEGACY_CMMS_CONFIG = {
-  apiKey: 'AIzaSyBdIyIwzhYBNiP_dsfetOysAxdbaCb0g5E',
-  authDomain: 'cmmsepic.firebaseapp.com',
-  projectId: 'cmmsepic',
-  storageBucket: 'cmmsepic.firebasestorage.app',
-  messagingSenderId: '607234875826',
-  appId: '1:607234875826:web:813284068aee9d1a5a44ab'
-};
-
-function cleanFirestoreData(v) {
-  if (v === null || v === undefined) return null;
-  if (typeof v !== 'object') return v;
-  if (typeof v.toMillis === 'function') return v.toMillis();
-  if (Array.isArray(v)) return v.map(cleanFirestoreData).filter((x) => x !== undefined);
-  const out = {};
-  Object.entries(v).forEach(([k, val]) => {
-    if (val !== undefined) out[k] = cleanFirestoreData(val);
-  });
-  return out;
-}
-
 class PtFirestoreBackend {
   mode = 'firebase';
   integrated = true;
@@ -152,10 +131,11 @@ class PtFirestoreBackend {
     this.col = this.db.collection('store');
     this.cache = Object.fromEntries(ALL_COLLS.map((c) => [c, []]));
     this.tpmStates = {};
-    this.meta = { seq: 0, setup: { plant: 'Orbray (Thailand)', dept: 'Production Technology' } };
+    this.meta = { seq: 0, legacyClearedV1: false, setup: { plant: 'Orbray (Thailand)', dept: 'Production Technology' } };
     this.subs = {};
     this.storeUnsub = null;
     this.storeReady = false;
+    this.legacyClearPromise = null;
   }
 
   plain(v) {
@@ -194,12 +174,14 @@ class PtFirestoreBackend {
     this.storeUnsub = this.col.where('app', '==', 'cmms').onSnapshot((snap) => {
       const next = Object.fromEntries(ALL_COLLS.map((c) => [c, []]));
       const nextTpm = {};
-      let nextMeta = this.meta;
+      let nextMeta = { ...this.meta };
+      const legacyRefs = [];
       snap.forEach((docSnap) => {
         const d = docSnap.data() || {};
         if (d.coll === 'meta') {
           nextMeta = {
             seq: Number(d.seq) || 0,
+            legacyClearedV1: !!d.legacyClearedV1,
             setup: { plant: 'Orbray (Thailand)', dept: 'Production Technology', ...(d.setup || {}) }
           };
           return;
@@ -208,9 +190,13 @@ class PtFirestoreBackend {
           Object.assign(nextTpm, d.states || {});
           return;
         }
-        if (d.coll === 'maps' && d.map) {
-          next.maps.push(d.map);
+        if (d.coll === 'maps' || docSnap.id.startsWith('md__cmms__map__')) {
+          legacyRefs.push(docSnap.ref);
+          if (d.map) next.maps.push(d.map);
           return;
+        }
+        if (d.coll === 'assets' || docSnap.id.startsWith('md__cmms__assets__')) {
+          legacyRefs.push(docSnap.ref);
         }
         if (next[d.coll] && d.items && typeof d.items === 'object') {
           Object.entries(d.items).forEach(([id, obj]) => {
@@ -218,6 +204,13 @@ class PtFirestoreBackend {
           });
         }
       });
+      if (!nextMeta.legacyClearedV1) {
+        next.maps = [];
+        next.assets = [];
+        if (!this.legacyClearPromise) {
+          this.legacyClearPromise = this.clearLegacyLayoutDocs(legacyRefs);
+        }
+      }
       next.workOrders.sort((a, b) => (b.startAt || 0) - (a.startAt || 0));
       next.stockMoves.sort((a, b) => (b.at || 0) - (a.at || 0));
       next.assets.sort((a, b) => String(a.id || '').localeCompare(String(b.id || '')));
@@ -351,7 +344,38 @@ class PtFirestoreBackend {
     await this.update('workOrders', id, patch);
   }
 
+  async clearLegacyLayoutDocs(refs) {
+    try {
+      for (let i = 0; i < refs.length; i += 400) {
+        const batch = this.db.batch();
+        refs.slice(i, i + 400).forEach((r) => batch.delete(r));
+        await batch.commit();
+      }
+      this.meta.legacyClearedV1 = true;
+      await this.metaDoc().set(
+        this.plain({ app: 'cmms', coll: 'meta', seq: this.meta.seq || 0, legacyClearedV1: true, setup: this.meta.setup }),
+        this.mergeOpt()
+      );
+    } catch (err) {
+      // non-staff cannot delete; leave legacyClearPromise reset so staff clears on login
+      this.legacyClearPromise = null;
+      console.warn('Legacy layout auto-clear skipped:', err);
+    }
+  }
+
+  async ensureLegacyCleared() {
+    if (this.legacyClearPromise) await this.legacyClearPromise;
+    if (!this.meta.legacyClearedV1) {
+      this.meta.legacyClearedV1 = true;
+      await this.metaDoc().set(
+        this.plain({ app: 'cmms', coll: 'meta', seq: this.meta.seq || 0, legacyClearedV1: true, setup: this.meta.setup }),
+        this.mergeOpt()
+      );
+    }
+  }
+
   async put(coll, id, data) {
+    if (coll === 'maps' || coll === 'assets') await this.ensureLegacyCleared();
     const docId = id ?? `${coll}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const rec = { ...data, id: docId };
     if (coll === 'maps') {
@@ -396,6 +420,7 @@ class PtFirestoreBackend {
 
   async importRows(coll, rows) {
     if (!rows || !rows.length) return;
+    if (coll === 'maps' || coll === 'assets') await this.ensureLegacyCleared();
     if (coll === 'maps') {
       for (const r of rows) await this.put('maps', r.id, r);
       return;
@@ -498,41 +523,25 @@ class PtFirestoreBackend {
     await batch.commit();
   }
 
-  async importLegacyLayout({ empId, password, includeAssets = true }) {
-    const id = normEmpId(empId);
-    if (!EMP_RE.test(id)) throw new Error('รหัสพนักงานไม่ถูกต้อง');
-    if (!password) throw new Error('กรุณากรอกรหัสผ่านของ CMMS เดิม');
-    const fb = this.firebase;
-    if (!fb || !fb.initializeApp) throw new Error('ไม่พบ Firebase SDK สำหรับเชื่อมต่อ CMMS เดิม');
-    const appName = `legacy-cmms-${Date.now()}`;
-    const secApp = fb.initializeApp(this.plain(LEGACY_CMMS_CONFIG), appName);
-    try {
-      const secAuth = secApp.auth();
-      const secDb = secApp.firestore();
-      await secAuth.setPersistence(fb.auth.Auth.Persistence.NONE);
-      const loginSnap = await secDb.collection('logins').doc(id).get();
-      if (!loginSnap.exists || !loginSnap.data()?.email) throw new Error('ไม่พบรหัสพนักงานนี้ในระบบ CMMS เดิม');
-      await secAuth.signInWithEmailAndPassword(loginSnap.data().email, password);
-      const [mapsSnap, assetsSnap] = await Promise.all([
-        secDb.collection('maps').get(),
-        includeAssets ? secDb.collection('assets').get() : Promise.resolve(null)
-      ]);
-      const maps = mapsSnap.docs.map((d) => cleanFirestoreData({ ...d.data(), id: d.id }));
-      for (const m of maps) {
-        await this.put('maps', m.id, m);
-      }
-      let assetsCount = 0, placedCount = 0;
-      if (assetsSnap) {
-        const assets = assetsSnap.docs.map((d) => cleanFirestoreData({ ...d.data(), id: d.id }));
-        assetsCount = assets.length;
-        placedCount = assets.filter((a) => a.mapId && typeof a.mapX === 'number' && typeof a.mapY === 'number').length;
-        if (assets.length) await this.importRows('assets', assets);
-      }
-      await secAuth.signOut().catch(() => {});
-      return { mapsCount: maps.length, assetsCount, placedCount };
-    } finally {
-      await secApp.delete().catch(() => {});
+  async clearAllLayouts() {
+    const snap = await this.col.where('app', '==', 'cmms').get();
+    const refs = snap.docs
+      .filter((d) => {
+        const data = d.data() || {};
+        return data.coll === 'maps' || data.coll === 'assets' || d.id.startsWith('md__cmms__map__') || d.id.startsWith('md__cmms__assets__');
+      })
+      .map((d) => d.ref);
+    for (let i = 0; i < refs.length; i += 400) {
+      const batch = this.db.batch();
+      refs.slice(i, i + 400).forEach((r) => batch.delete(r));
+      await batch.commit();
     }
+    this.meta.legacyClearedV1 = true;
+    await this.metaDoc().set(
+      this.plain({ app: 'cmms', coll: 'meta', seq: this.meta.seq || 0, legacyClearedV1: true, setup: this.meta.setup }),
+      this.mergeOpt()
+    );
+    return refs.length;
   }
 
   async importHostAssets() {
