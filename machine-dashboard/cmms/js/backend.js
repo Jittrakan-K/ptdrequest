@@ -99,7 +99,7 @@ async function resolveFB() {
   try {
     if (window.parent && window.parent !== window && window.parent.__ptHost) {
       const h = window.parent.__ptHost();
-      if (h && h.FB && h.FB.db) return { FB: h.FB, host: window.parent.__ptHost, firebase: h.firebase || window.parent.firebase };
+      if (h && h.FB && h.FB.db) return { FB: h.FB, host: window.parent.__ptHost, hostWin: window.parent, firebase: h.firebase || window.parent.firebase };
     }
   } catch { /* cross-origin fallback */ }
   if (!window.FB) {
@@ -111,7 +111,7 @@ async function resolveFB() {
     await loadScript('../../shared/firebase-config.js?v=20261204f');
     await loadScript('../../shared/fb.js?v=20261205a');
   }
-  return { FB: window.FB, host: null, firebase: window.firebase };
+  return { FB: window.FB, host: null, hostWin: window, firebase: window.firebase };
 }
 
 const LEGACY_CMMS_CONFIG = {
@@ -140,8 +140,9 @@ class PtFirestoreBackend {
   integrated = true;
   projectId = 'pt-job-request';
 
-  constructor(FB, host, firebaseSdk) {
+  constructor(FB, host, hostWin, firebaseSdk) {
     this.FB = FB;
+    this.hostWin = hostWin || window;
     this.firebase = firebaseSdk || window.firebase;
     this.db = FB.db;
     this.auth = FB.auth;
@@ -155,6 +156,23 @@ class PtFirestoreBackend {
     this.subs = {};
     this.storeUnsub = null;
     this.storeReady = false;
+  }
+
+  plain(v) {
+    return this.hostWin && this.hostWin !== window ? this.hostWin.JSON.parse(JSON.stringify(v)) : v;
+  }
+
+  mergeOpt() {
+    return this.plain({ merge: true });
+  }
+
+  fieldsOpt(fields) {
+    if (!this.hostWin || this.hostWin === window) return { mergeFields: fields };
+    const arr = new this.hostWin.Array();
+    fields.forEach((f) => arr.push(f));
+    const opt = new this.hostWin.Object();
+    opt.mergeFields = arr;
+    return opt;
   }
 
   shardDoc(coll, id) {
@@ -266,7 +284,7 @@ class PtFirestoreBackend {
 
   async updateSetup(patch) {
     this.meta.setup = { ...this.meta.setup, ...patch };
-    await this.metaDoc().set({ app: 'cmms', coll: 'meta', seq: this.meta.seq || 0, setup: this.meta.setup }, { merge: true });
+    await this.metaDoc().set(this.plain({ app: 'cmms', coll: 'meta', seq: this.meta.seq || 0, setup: this.meta.setup }), this.mergeOpt());
   }
 
   async signIn() {}
@@ -316,7 +334,7 @@ class PtFirestoreBackend {
       const snap = await tx.get(ref);
       const cur = snap.exists ? (Number(snap.data()?.seq) || 0) : 0;
       const next = cur + 1;
-      tx.set(ref, { app: 'cmms', coll: 'meta', seq: next, setup: this.meta.setup }, { merge: true });
+      tx.set(ref, this.plain({ app: 'cmms', coll: 'meta', seq: next, setup: this.meta.setup }), this.mergeOpt());
       this.meta.seq = next;
       return workOrderId(next);
     });
@@ -337,13 +355,13 @@ class PtFirestoreBackend {
     const docId = id ?? `${coll}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const rec = { ...data, id: docId };
     if (coll === 'maps') {
-      await this.shardDoc('maps', docId).set({ app: 'cmms', coll: 'maps', map: rec });
+      await this.shardDoc('maps', docId).set(this.plain({ app: 'cmms', coll: 'maps', map: rec }));
       return docId;
     }
     const ref = this.shardDoc(coll, docId);
     await ref.set(
-      { app: 'cmms', coll, items: { [docId]: rec } },
-      { mergeFields: ['app', 'coll', new this.FP('items', docId)] }
+      this.plain({ app: 'cmms', coll, items: { [docId]: rec } }),
+      this.fieldsOpt(['app', 'coll', new this.FP('items', docId)])
     );
     return docId;
   }
@@ -352,14 +370,14 @@ class PtFirestoreBackend {
     const existing = (this.cache[coll] || []).find((x) => x.id === id);
     if (coll === 'maps') {
       const merged = { ...(existing || {}), ...patch, id };
-      await this.shardDoc('maps', id).set({ app: 'cmms', coll: 'maps', map: merged });
+      await this.shardDoc('maps', id).set(this.plain({ app: 'cmms', coll: 'maps', map: merged }));
       return;
     }
     const merged = { ...(existing || {}), ...patch, id };
     const ref = this.shardDoc(coll, id);
     await ref.set(
-      { app: 'cmms', coll, items: { [id]: merged } },
-      { mergeFields: ['app', 'coll', new this.FP('items', id)] }
+      this.plain({ app: 'cmms', coll, items: { [id]: merged } }),
+      this.fieldsOpt(['app', 'coll', new this.FP('items', id)])
     );
   }
 
@@ -396,7 +414,7 @@ class PtFirestoreBackend {
     byShard.forEach((items, shard) => {
       const ref = this.col.doc(`md__cmms__${coll}__${shard}`);
       const fields = ['app', 'coll', ...Object.keys(items).map((id) => new this.FP('items', id))];
-      batch.set(ref, { app: 'cmms', coll, items }, { mergeFields: fields });
+      batch.set(ref, this.plain({ app: 'cmms', coll, items }), this.fieldsOpt(fields));
     });
     await batch.commit();
   }
@@ -417,9 +435,9 @@ class PtFirestoreBackend {
     const mv = { id: mvId, part: id, dir, qty, ref: refNo, note, by, at: Date.now(), after };
     const batch = this.db.batch();
     const pRef = this.shardDoc('parts', id);
-    batch.set(pRef, { app: 'cmms', coll: 'parts', items: { [id]: { ...part, qty: after } } }, { mergeFields: ['app', 'coll', new this.FP('items', id)] });
+    batch.set(pRef, this.plain({ app: 'cmms', coll: 'parts', items: { [id]: { ...part, qty: after } } }), this.fieldsOpt(['app', 'coll', new this.FP('items', id)]));
     const mRef = this.shardDoc('stockMoves', mvId);
-    batch.set(mRef, { app: 'cmms', coll: 'stockMoves', items: { [mvId]: mv } }, { mergeFields: ['app', 'coll', new this.FP('items', mvId)] });
+    batch.set(mRef, this.plain({ app: 'cmms', coll: 'stockMoves', items: { [mvId]: mv } }), this.fieldsOpt(['app', 'coll', new this.FP('items', mvId)]));
     await batch.commit();
   }
 
@@ -438,9 +456,9 @@ class PtFirestoreBackend {
     const mvId = `mv-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
     const mv = { id: mvId, part: partId, dir: 'out', qty, ref: woId, note: 'เบิกเข้าใบงาน', by: text.split(' เบิก')[0], at: Date.now(), after };
     const batch = this.db.batch();
-    batch.set(this.shardDoc('parts', partId), { app: 'cmms', coll: 'parts', items: { [partId]: { ...part, qty: after } } }, { mergeFields: ['app', 'coll', new this.FP('items', partId)] });
-    batch.set(this.shardDoc('workOrders', woId), { app: 'cmms', coll: 'workOrders', items: { [woId]: nextWo } }, { mergeFields: ['app', 'coll', new this.FP('items', woId)] });
-    batch.set(this.shardDoc('stockMoves', mvId), { app: 'cmms', coll: 'stockMoves', items: { [mvId]: mv } }, { mergeFields: ['app', 'coll', new this.FP('items', mvId)] });
+    batch.set(this.shardDoc('parts', partId), this.plain({ app: 'cmms', coll: 'parts', items: { [partId]: { ...part, qty: after } } }), this.fieldsOpt(['app', 'coll', new this.FP('items', partId)]));
+    batch.set(this.shardDoc('workOrders', woId), this.plain({ app: 'cmms', coll: 'workOrders', items: { [woId]: nextWo } }), this.fieldsOpt(['app', 'coll', new this.FP('items', woId)]));
+    batch.set(this.shardDoc('stockMoves', mvId), this.plain({ app: 'cmms', coll: 'stockMoves', items: { [mvId]: mv } }), this.fieldsOpt(['app', 'coll', new this.FP('items', mvId)]));
     await batch.commit();
   }
 
@@ -451,8 +469,8 @@ class PtFirestoreBackend {
     const wo = pmWorkOrder(plan, doneBy, woId);
     const nextPlan = { ...plan, dueDate: startOfToday() + plan.intervalDays * DAY, lastDone: Date.now() };
     const batch = this.db.batch();
-    batch.set(this.shardDoc('pmPlans', id), { app: 'cmms', coll: 'pmPlans', items: { [id]: nextPlan } }, { mergeFields: ['app', 'coll', new this.FP('items', id)] });
-    batch.set(this.shardDoc('workOrders', woId), { app: 'cmms', coll: 'workOrders', items: { [woId]: wo } }, { mergeFields: ['app', 'coll', new this.FP('items', woId)] });
+    batch.set(this.shardDoc('pmPlans', id), this.plain({ app: 'cmms', coll: 'pmPlans', items: { [id]: nextPlan } }), this.fieldsOpt(['app', 'coll', new this.FP('items', id)]));
+    batch.set(this.shardDoc('workOrders', woId), this.plain({ app: 'cmms', coll: 'workOrders', items: { [woId]: wo } }), this.fieldsOpt(['app', 'coll', new this.FP('items', woId)]));
     await batch.commit();
   }
 
@@ -475,8 +493,8 @@ class PtFirestoreBackend {
     const nextState = { last, lastAt: rec.at, lastBy: rec.by, ng: rec.results.filter((r) => !r.ok).length };
     this.tpmStates[rec.asset] = nextState;
     const batch = this.db.batch();
-    batch.set(this.shardDoc('inspections', inspId), { app: 'cmms', coll: 'inspections', items: { [inspId]: { ...rec, id: inspId } } }, { mergeFields: ['app', 'coll', new this.FP('items', inspId)] });
-    batch.set(this.tpmDoc(), { app: 'cmms', coll: 'tpmState', states: { [rec.asset]: nextState } }, { mergeFields: ['app', 'coll', new this.FP('states', rec.asset)] });
+    batch.set(this.shardDoc('inspections', inspId), this.plain({ app: 'cmms', coll: 'inspections', items: { [inspId]: { ...rec, id: inspId } } }), this.fieldsOpt(['app', 'coll', new this.FP('items', inspId)]));
+    batch.set(this.tpmDoc(), this.plain({ app: 'cmms', coll: 'tpmState', states: { [rec.asset]: nextState } }), this.fieldsOpt(['app', 'coll', new this.FP('states', rec.asset)]));
     await batch.commit();
   }
 
@@ -487,7 +505,7 @@ class PtFirestoreBackend {
     const fb = this.firebase;
     if (!fb || !fb.initializeApp) throw new Error('ไม่พบ Firebase SDK สำหรับเชื่อมต่อ CMMS เดิม');
     const appName = `legacy-cmms-${Date.now()}`;
-    const secApp = fb.initializeApp(LEGACY_CMMS_CONFIG, appName);
+    const secApp = fb.initializeApp(this.plain(LEGACY_CMMS_CONFIG), appName);
     try {
       const secAuth = secApp.auth();
       const secDb = secApp.firestore();
@@ -546,6 +564,6 @@ export function clearConfig() {}
 export function parseConfig() { return null; }
 
 export async function createBackend() {
-  const { FB, host, firebase } = await resolveFB();
-  return new PtFirestoreBackend(FB, host, firebase);
+  const { FB, host, hostWin, firebase } = await resolveFB();
+  return new PtFirestoreBackend(FB, host, hostWin, firebase);
 }
