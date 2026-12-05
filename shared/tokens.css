@@ -9,7 +9,7 @@
   --ok:#15803d; --ok-soft:#ecf7ef; --bad:#c62828; --bad-soft:#fdeeee; --warn:#a15c00; --warn-soft:#fdf5e6;
   --idle:#6b7079; --idle-soft:#eceef1; --info:#15366f; --info-soft:#eef2f9;
   --dot-ok:#22a55a; --dot-bad:#e03131; --dot-warn:#f0a020; --dot-idle:#a3a8b0;
-  --chart-1:#15366f; --chart-2:#b8c4da; --chart-3:#8b95a5;
+  --chart-1:#15366f; --chart-2:#b8c4da; --chart-3:#8b95a5; --cat-repair:#2456a4;
   --t1:#17191c; --t2:#a15c00; --t3:#15366f; --t4:#6b7079;
   --p0:#a3a8b0; --p1:#15366f; --p2:#a15c00; --p3:#6b7079; --p4:#15803d; --p5:#17191c;
   --r-sm:6px; --r:8px; --r-card:12px; --r-panel:16px;
@@ -28,7 +28,7 @@ html.dark,:root[data-theme="dark"]{
   --ok:#4cc38a; --ok-soft:#16261d; --bad:#f06a6a; --bad-soft:#2c1a1a; --warn:#e8b04a; --warn-soft:#2b2414;
   --idle:#a1a1a6; --idle-soft:#262628; --info:#9db8ea; --info-soft:#1f2636;
   --dot-ok:#4cc38a; --dot-bad:#f06a6a; --dot-warn:#f0b040; --dot-idle:#77777d;
-  --chart-1:#9db8ea; --chart-2:#3a4558; --chart-3:#6b7280;
+  --chart-1:#9db8ea; --chart-2:#3a4558; --chart-3:#6b7280; --cat-repair:#6094e8;
   --t1:#ededed; --t2:#e8b04a; --t3:#9db8ea; --t4:#a1a1a6;
   --p0:#77777d; --p1:#9db8ea; --p2:#e8b04a; --p3:#a1a1a6; --p4:#4cc38a; --p5:#ededed;
   --hz-bg:#111113; --hz-card:#1b1b1e; --hz-ink:#ededed; --hz-label:#a1a1a6; --hz-shadow:rgba(0,0,0,.35); --hz-icon:#1f2636; --hz-track:#26262a;
@@ -46,7 +46,7 @@ html.dark,:root[data-theme="dark"]{
   --ok:#4cc38a; --ok-soft:#16261d; --bad:#f06a6a; --bad-soft:#2c1a1a; --warn:#e8b04a; --warn-soft:#2b2414;
   --idle:#a1a1a6; --idle-soft:#262628; --info:#9db8ea; --info-soft:#1f2636;
   --dot-ok:#4cc38a; --dot-bad:#f06a6a; --dot-warn:#f0b040; --dot-idle:#77777d;
-  --chart-1:#9db8ea; --chart-2:#3a4558; --chart-3:#6b7280;
+  --chart-1:#9db8ea; --chart-2:#3a4558; --chart-3:#6b7280; --cat-repair:#6094e8;
   --t1:#ededed; --t2:#e8b04a; --t3:#9db8ea; --t4:#a1a1a6;
   --p0:#77777d; --p1:#9db8ea; --p2:#e8b04a; --p3:#a1a1a6; --p4:#4cc38a; --p5:#ededed;
   --hz-bg:#111113; --hz-card:#1b1b1e; --hz-ink:#ededed; --hz-label:#a1a1a6; --hz-shadow:rgba(0,0,0,.35); --hz-icon:#1f2636; --hz-track:#26262a;

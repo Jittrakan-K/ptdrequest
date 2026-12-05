@@ -24,7 +24,7 @@ const IURG={S:['ด้านความปลอดภัย, กระบว�
 const MSTEPS={M1:['รับงาน','รอช่างรับงาน'],M2:['ตรวจสอบหาสาเหตุ','กำลังตรวจสอบ'],M3:['ใบเสนอราคา / อนุมัติ','รออนุมัติ'],M4:['สั่งซื้อ / รับอะไหล่','รออะไหล่'],M5:['ซ่อมและปิดงาน','กำลังซ่อม']};
 const MROUTES={fix:['M1','M2','M5'],buy:['M1','M2','M3','M4','M5']};
 const PAL=['var(--chart-1)','var(--chart-1)','var(--chart-3)','var(--chart-1)','var(--chart-3)','var(--ok)','var(--chart-1)','var(--bad)'];
-const CC={'M/C Repair':'var(--chart-1)','Setting':'var(--dot-warn)','Other':'#0ea5a4','':'var(--dot-idle)'};
+const CC={'M/C Repair':'var(--cat-repair)','Setting':'var(--dot-warn)','Other':'#0d9488','':'#94a3b8'};
 
 /* ================= storage: Firebase (Firestore) ================= */
 let DB,storageOK=true,dataReady=false,loggingIn=false;
@@ -1468,19 +1468,19 @@ function vUsers(){
   <div id="uMsg" class="mt"></div>
   <div class="actions">${uEdit?'<button class="btn" id="uCancel">ยกเลิกการแก้ไข</button>':''}<button class="btn pri" id="uSave">${uEdit?'บันทึกการแก้ไข':'สร้างบัญชี'}</button></div></div>
 
- <div class="card mt"><div class="row between uhead"><h2 style="margin:0">รายชื่อผู้ใช้ (${L.length}${L.length!==DB.users.length?' / '+DB.users.length:''})</h2><div class="row ufil"><select id="uDeptF" aria-label="กรองตามแผนก"><option value="">ทุกแผนก</option>${allDepts.map(d=>`<option value="${esc(d)}" ${uDeptF===d?'selected':''}>${esc(d)}</option>`).join('')}<option value="__none" ${uDeptF==='__none'?'selected':''}>ยังไม่ระบุแผนก</option></select><input id="uQ" placeholder="ค้นหารหัส / ชื่อ / แผนก / ตำแหน่ง" value="${esc(uQ)}" style="max-width:240px"></div></div>
+ <div class="card mt"><div class="row between uhead"><h2 style="margin:0">รายชื่อผู้ใช้ (${L.length}${L.length!==DB.users.length?' / '+DB.users.length:''})</h2><div class="row ufil"><select id="uDeptF" aria-label="กรองตามแผนก"><option value="">ทุกแผนก</option>${allDepts.map(d=>`<option value="${esc(d)}" ${uDeptF===d?'selected':''}>${esc(d)}</option>`).join('')}<option value="__none" ${uDeptF==='__none'?'selected':''}>ยังไม่ระบุแผนก</option></select><input id="uQ" placeholder="ค้นหารหัส / ชื่อ / แผนก / ตำแหน่ง" value="${esc(uQ)}"></div></div>
  <div class="tw mt"><table class="utab"><thead><tr><th>ผู้ใช้</th><th>แผนก</th><th>ระดับ</th><th>ชื่อตำแหน่ง</th><th>ชื่อในทีม</th><th>อีเมล Teams / แจ้งเตือน</th><th>สิทธิ์</th><th class="ctr">สถานะ</th><th>เข้าใช้ล่าสุด</th><th class="num">จัดการ</th></tr></thead><tbody>
  ${L.map(x=>`<tr>
-  <td><div class="uwho"><span class="uav">${esc(Chrome.initials(x.name))}</span><div><b>${esc(x.name)}</b>${x.code===ME?' <span class="me">(Me)</span>':''}<div class="m">${esc(x.code)}</div></div></div></td>
-  <td><select data-ud="${esc(x.code)}" aria-label="แผนกของ ${esc(x.name)}">${userDeptOpts(x.dept||'')}</select></td>
-  <td><select data-ug="${esc(x.code)}" aria-label="ระดับของ ${esc(x.name)}">${['',...GRADES].map(g=>`<option value="${g}" ${(x.grade||'')===g?'selected':''}>${g||'– เลือก –'}</option>`).join('')}</select></td>
-  <td><input data-up="${esc(x.code)}" value="${esc(x.position||'')}" placeholder="–" aria-label="ชื่อตำแหน่งของ ${esc(x.name)}"></td>
-  <td><input data-ut="${esc(x.code)}" value="${esc(x.team||'')}" placeholder="–" aria-label="ชื่อในทีมของ ${esc(x.name)}"></td>
-  <td><input data-um="${esc(x.code)}" type="email" inputmode="email" value="${esc(x.teams||'')}" placeholder="–" aria-label="อีเมลแจ้งเตือนของ ${esc(x.name)}"></td>
+  <td><div class="uwho"><span class="uav">${esc(Chrome.initials(x.name))}</span><div class="uwho-t"><b title="${esc(x.name)}">${esc(x.name)}</b>${x.code===ME?' <span class="me">(Me)</span>':''}<div class="m">${esc(x.code)}</div></div></div></td>
+  <td><select data-ud="${esc(x.code)}" title="${esc(x.dept||'ยังไม่ระบุแผนก')}" aria-label="แผนกของ ${esc(x.name)}">${userDeptOpts(x.dept||'')}</select></td>
+  <td><select data-ug="${esc(x.code)}" aria-label="ระดับของ ${esc(x.name)}">${['',...GRADES].map(g=>`<option value="${g}" ${(x.grade||'')===g?'selected':''}>${g||'–'}</option>`).join('')}</select></td>
+  <td><input data-up="${esc(x.code)}" value="${esc(x.position||'')}" title="${esc(x.position||'')}" placeholder="–" aria-label="ชื่อตำแหน่งของ ${esc(x.name)}"></td>
+  <td><input data-ut="${esc(x.code)}" value="${esc(x.team||'')}" title="${esc(x.team||'')}" placeholder="–" aria-label="ชื่อในทีมของ ${esc(x.name)}"></td>
+  <td><input data-um="${esc(x.code)}" type="email" inputmode="email" value="${esc(x.teams||'')}" title="${esc(x.teams||'')}" placeholder="–" aria-label="อีเมลแจ้งเตือนของ ${esc(x.name)}"></td>
   <td><div class="uroles">${x.roles.map(r=>`<span class="chip ${r==='admin'?'ok':r==='supervisor'?'warn':'info'}">${ROLES[r]}</span>`).join('')}</div></td>
   <td class="ctr"><div class="ustat">${isLocked(x.code)?`<button class="ust bad" data-uu="${esc(x.code)}" title="กดเพื่อปลดล็อก">ล็อกอยู่</button>`:x.code===ME?'<span class="ust on">ใช้งาน</span>':`<button class="ust ${x.active?'on':''}" data-ua="${esc(x.code)}" title="${x.active?'กดเพื่อปิดใช้งาน':'กดเพื่อเปิดใช้งาน'}">${x.active?'ใช้งาน':'ปิดอยู่'}</button>`}${x.mustChange&&!isLocked(x.code)?'<small>รอตั้ง PIN</small>':''}</div></td>
-  <td class="m nowrap">${x.lastLogin?thDT(loc(new Date(x.lastLogin))):'ยังไม่เคย'}</td>
-  <td class="num nowrap"><button class="ib2" data-ue="${esc(x.code)}" title="แก้ไข" aria-label="แก้ไข ${esc(x.name)}">${ico('edit')}</button><button class="ib2" data-ur="${esc(x.code)}" title="รีเซ็ต PIN" aria-label="รีเซ็ต PIN ของ ${esc(x.name)}">${ico('key')}</button>${x.code!==ME?`<button class="ib2 bad" data-ux="${esc(x.code)}" title="${x.lastLogin?'ลบไม่ได้เพราะเคยเข้าใช้แล้ว กดเพื่อปิดใช้งานแทน':'ลบ'}" aria-label="ลบ ${esc(x.name)}">${ico('trash')}</button>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="m">ไม่พบผู้ใช้</td></tr>'}
+  <td class="m ulast">${x.lastLogin?thDT(loc(new Date(x.lastLogin))):'ยังไม่เคย'}</td>
+  <td class="num nowrap uact"><button class="ib2" data-ue="${esc(x.code)}" title="แก้ไข" aria-label="แก้ไข ${esc(x.name)}">${ico('edit')}</button><button class="ib2" data-ur="${esc(x.code)}" title="รีเซ็ต PIN" aria-label="รีเซ็ต PIN ของ ${esc(x.name)}">${ico('key')}</button>${x.code!==ME?`<button class="ib2 bad" data-ux="${esc(x.code)}" title="${x.lastLogin?'ลบไม่ได้เพราะเคยเข้าใช้แล้ว กดเพื่อปิดใช้งานแทน':'ลบ'}" aria-label="ลบ ${esc(x.name)}">${ico('trash')}</button>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="m">ไม่พบผู้ใช้</td></tr>'}
  </tbody></table></div>
  <p class="m">แก้แผนก ระดับ ตำแหน่ง ชื่อในทีม หรืออีเมลในตารางได้เลย ระบบบันทึกทันที และกำหนดแผนกที่จะรับการแจ้งเตือนได้ที่หน้า "ตั้งค่า" · บัญชีที่เคยเข้าใช้แล้วลบไม่ได้ ให้ปิดใช้งานแทน</p></div>
 
