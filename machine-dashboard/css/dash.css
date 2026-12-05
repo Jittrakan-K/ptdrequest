@@ -796,8 +796,8 @@ html.dark .btn.exp-doc,:root[data-theme="dark"] .btn.exp-doc{background:#131e33;
 .lhead .btn{flex:none;margin-bottom:6px}
 
 /* Open jobs capture button, user department filter, and notification routing */
-.hz .qcap{height:34px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.hz .qcap svg.i{width:15px;height:15px;margin:0}
+.hz .qcap{width:34px;height:34px;padding:0;border-radius:999px;display:inline-grid;place-items:center;flex:none}
+.hz .qcap svg.i{width:16px;height:16px;margin:0}
 .uhead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .hz .ufil{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:8px;flex:0 1 auto}
 .hz .ufil select{width:168px;min-width:136px;flex:0 0 auto;height:36px;margin:0;padding:0 28px 0 12px;border-radius:10px;border:1px solid var(--line2);background-color:var(--panel2);color:var(--ink);font-size:13.5px}

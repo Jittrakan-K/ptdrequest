@@ -304,11 +304,12 @@ function renderShell(){
  document.querySelectorAll('#nav .grp').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('grp')){if(n.tagName==='A')any=true;n=n.nextElementSibling;}g.hidden=!any;});
  if($('#navLogin'))$('#navLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
  if($('#navMore'))$('#navMore').onclick=e=>{e.stopPropagation();moreSheet();};
- // links out: the start page and the Workspace (Design team), shown signed in or not
- const out=`<a class="ib" href="../index.html" title="หน้าแรก" aria-label="กลับหน้าแรก">${ico('home')}</a><a class="ib" href="../pt-workspace/index.html" title="สลับไป Design" aria-label="สลับไป Design">${ico('design')}</a>`;
+ // links out: the start page, Workspace, and quick page screenshot (icon-only), shown signed in or not
+ const out=`<a class="ib" href="../index.html" title="หน้าแรก" aria-label="กลับหน้าแรก">${ico('home')}</a><a class="ib" href="../pt-workspace/index.html" title="สลับไป Design" aria-label="สลับไป Design">${ico('design')}</a><button type="button" class="ib" id="pageCap" title="แคปภาพหน้านี้เป็น PNG" aria-label="แคปภาพหน้านี้เป็น PNG">${PH_ICO.cam}</button>`;
  $('#who').innerHTML=out+(u?`<button class="ib" id="qrScan" title="สแกน QR เครื่องจักร" aria-label="สแกน QR เครื่องจักร">${ico('scan')}</button>${has('admin')?Chrome.previewBtn():''}<button class="bell ib" id="bell" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">${ico('bell')}<span id="bellN" hidden></span></button>
   ${Chrome.userMenu(u,[{id:'myPin',ic:'key',t:'เปลี่ยน PIN'},{id:'lgOut',ic:'logout',t:'ออกจากระบบ',cls:'danger'}])}`
   :`<button class="btn sm pri" id="topLogin">เข้าสู่ระบบ</button>`);
+ if($('#pageCap'))$('#pageCap').onclick=captureCurrentPage;
  if(u){Chrome.bindMenu();$('#lgOut').onclick=()=>logout('ออกจากระบบแล้ว');$('#myPin').onclick=pinDialog;$('#bell').onclick=e=>{e.stopPropagation();toggleNotif();};
   if($('#mobPrev'))$('#mobPrev').onclick=Chrome.mobilePreview;$('#qrScan').onclick=openScanner;}
  else $('#topLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
@@ -756,7 +757,7 @@ function vHome(){
    ${T(arrP.length?dur(respT):'–','','เวลารอช่างรวม',arrP.length?`จาก ${arrP.length} งานที่ช่างเริ่มซ่อม`:'ยังไม่มีงานที่เริ่มซ่อม','var(--chart-1)',null,0)}
    ${T(fixC.length?dur(fixT):'–','','เวลาซ่อมรวม',fixC.length?`จาก ${fixC.length} งานที่ปิดแล้ว`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0)}</div></section></div>
  <div class="cols2 mt dgrid">
-  <div class="card qcard"><div class="chd"><div><h2>งานที่ยังเปิด (${QA.length})</h2><p class="m">เรียงจากเวลานานที่สุด นับเวลาสดทุก 20 วินาที</p></div><div class="row qtools"><button type="button" class="btn sm qcap" id="qCap" title="แคปภาพเฉพาะส่วนงานที่ยังเปิด (PNG)">${PH_ICO.cam}<span>แคปภาพ</span></button><select id="hU" aria-label="ระดับความเร่งด่วน"><option value="">ทุกระดับ</option>${opt(Object.entries(IURG).map(([k,v])=>[k,v[1]]),HF.u)}</select>${QA.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div></div>
+  <div class="card qcard"><div class="chd"><div><h2>งานที่ยังเปิด (${QA.length})</h2><p class="m">เรียงจากเวลานานที่สุด นับเวลาสดทุก 20 วินาที</p></div><div class="row qtools"><button type="button" class="btn sm qcap" id="qCap" title="แคปภาพเฉพาะส่วนงานที่ยังเปิด (PNG)" aria-label="แคปภาพเฉพาะส่วนงานที่ยังเปิด (PNG)">${PH_ICO.cam}</button><select id="hU" aria-label="ระดับความเร่งด่วน"><option value="">ทุกระดับ</option>${opt(Object.entries(IURG).map(([k,v])=>[k,v[1]]),HF.u)}</select>${QA.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div></div>
    <div class="legend qleg"><span><b style="background:var(--q-wait-dot)"></b>รอเริ่มซ่อม &lt; 1 ชม.</span><span><b style="background:var(--q-late-dot)"></b>รอนาน ≥ 1 ชม.</span><span><b style="background:var(--q-on-dot)"></b>กำลังซ่อม</span></div>
    ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${QA.length>QN?`<p class="m qmore">และอีก ${QA.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>${HF.u?'ไม่มีงานค้างในระดับนี้':wait.length?'ยังไม่มีงานที่ช่างรับแล้ว':'ไม่มีงานค้าง'}</b><span>${HF.u?`ไม่มีงานระดับ ${IURG[HF.u][1]} ที่เปิดอยู่`:wait.length?`มีงานใหม่รอช่างกดรับอยู่ ${wait.length} งาน ในช่อง "การแจ้งเตือน"`:'เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่'}</span></div>`}</div>
   <div class="card dcard"><div class="chd"><div><h2>ประเภทงาน</h2><p class="m">${pLabel()} แยกตามโรงงาน</p></div></div>${deptPies(inP)}</div>
@@ -769,6 +770,37 @@ function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onc
  if($('#qCap'))$('#qCap').onclick=captureOpenJobs;
  if($('#hExp'))$('#hExp').onclick=()=>exportDialog();
  document.querySelectorAll('[data-golist]').forEach(el=>el.onclick=()=>{const g=JSON.parse(el.dataset.golist);LF={q:g.q||'',st:g.st===undefined?'open':g.st,z:g.z||HF.z,c:HF.c};go('list');});}
+let ssLib=null;
+const loadScreenshotLib=()=>ssLib=ssLib||new Promise((ok,no)=>{
+ if(window.modernScreenshot&&window.modernScreenshot.domToBlob)return ok();
+ const urls=['https://cdn.jsdelivr.net/npm/modern-screenshot@4.6.0/dist/index.js','https://unpkg.com/modern-screenshot@4.6.0/dist/index.js'];
+ const tryAt=i=>{if(i>=urls.length)return no(new Error('โหลดเครื่องมือแคปภาพไม่สำเร็จ'));const sc=document.createElement('script');sc.src=urls[i];sc.onload=()=>window.modernScreenshot&&window.modernScreenshot.domToBlob?ok():tryAt(i+1);sc.onerror=()=>{sc.remove();tryAt(i+1);};document.head.appendChild(sc);};
+ tryAt(0);
+}).catch(e=>{ssLib=null;throw e;});
+async function captureCurrentPage(){
+ const btn=$('#pageCap');if(btn&&btn.disabled)return;
+ const modalOpen=$('#modal')&&!$('#modal').hidden&&$('#mbox');
+ const target=modalOpen?$('#mbox'):$('#main');if(!target)return;
+ if(btn)btn.disabled=true;
+ toast(modalOpen?'กำลังแคปภาพใบแจ้งซ่อม...':'กำลังแคปภาพหน้านี้...');
+ try{
+  await loadScreenshotLib();
+  const bg=getComputedStyle(document.body).backgroundColor||'#f4f6fb';
+  const isHome=!modalOpen&&curView==='home',isNew=!modalOpen&&curView==='new';
+  const opts={scale:2,backgroundColor:bg,timeout:15000,
+   filter:el=>!(el&&el.classList&&(el.classList.contains('toast')||el.classList.contains('tip')||el.classList.contains('pops')))};
+  if(!modalOpen&&!isHome)opts.style=isNew?{height:'auto',overflow:'visible'}:{zoom:'1',height:'auto',overflow:'visible'};
+  const blob=await window.modernScreenshot.domToBlob(target,opts);
+  if(!blob)throw new Error('ไม่สามารถสร้างไฟล์ภาพได้');
+  const tag=modalOpen&&curJob?curJob:curView;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=`PT-Machine_${tag}_${now().replace(/[:T]/g,'-').slice(0,16)}.png`;
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+  toast('บันทึกภาพ PNG สำเร็จ');
+ }catch(err){console.error('Page capture failed:',err);toast('แคปภาพไม่สำเร็จ: '+(err&&err.message?err.message:'ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'));}
+ finally{if(btn)btn.disabled=false;}
+}
 function captureOpenJobs(){
  const base=DB.jobs.filter(j=>(!HF.z||j.z===HF.z)&&(!HF.c||catOf(j)===HF.c));
  const open=base.filter(j=>isOpen(j)&&curStep(j)!=='M1'),qT=j=>qStage(j).from;
