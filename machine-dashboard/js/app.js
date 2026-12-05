@@ -209,13 +209,14 @@ window.addEventListener('message',e=>{
 const NAV=[
  {g:'ติดตามงาน'},{v:'home',ic:'overview',t:'ภาพรวม'},{v:'list',ic:'list',t:'รายการงาน',s:'รายการ'},{v:'report',ic:'pie',t:'รายงานประจำเดือน',s:'รายงาน'},{v:'tpm',ic:'tpm',t:'ทบทวน TPM',s:'TPM'},{v:'cmms',ic:'board',t:'CMMS',s:'CMMS',sub:CMMS_ITEMS},
  {g:'แจ้งซ่อม'},{v:'new',ic:'plus',t:'แจ้งซ่อมเครื่องจักร',s:'แจ้งซ่อม',pub:true},
+ {g:'Check Sheet'},{v:'checksheet',ic:'doc',t:'TPM Check Sheet',s:'Check Sheet'},
  {g:'ช่างซ่อมบำรุง'},{v:'mine',ic:'mine',t:'งานของฉัน',roles:['tech','supervisor','admin'],badge:true},
  {g:'ข้อมูล'},{v:'data',ic:'data',t:'นำเข้า / นำออก',s:'ข้อมูล',roles:['supervisor','admin']},{v:'users',ic:'users',t:'จัดการผู้ใช้',s:'ผู้ใช้',roles:['admin']},{v:'settings',ic:'settings',t:'ตั้งค่า',roles:['admin']}];
 const HIDDEN={scan:{v:'scan',pub:true},qr:{v:'qr',roles:['supervisor','admin']}}; // pages reached by link, not by the menu
 const canView=v=>{const n=NAV.find(x=>x.v===v)||HIDDEN[v];if(!n)return false;if(n.pub)return true;if(!ME)return false;return !n.roles||n.roles.some(has);};
 function logLogin(code,ok,why){const l={at:new Date().toISOString(),code:String(code||'').slice(0,12),ok:!!ok,why:why||''};DB.loginLog.unshift(l);DB.loginLog=DB.loginLog.slice(0,300);FB.db.collection('loginLog').add(l).catch(()=>{});}
 function startSession(code){ME=code;lastAct=Date.now();}
-function logout(msg){if(tvMode)setTvMode(false);ME=null;stopData();DB.users=[];FB.auth.signOut().catch(()=>{});closeCameraModal();closeLightbox();$('#modal').hidden=true;curJob=null;showLogin=false;openAfter='';afterLogin=null;curView='new';renderShell();if(msg)toast(msg);}
+function logout(msg){if(tvMode)setTvMode(false);if(typeof stopCheckSheetListeners==='function')stopCheckSheetListeners();ME=null;stopData();DB.users=[];FB.auth.signOut().catch(()=>{});closeCameraModal();closeLightbox();$('#modal').hidden=true;curJob=null;showLogin=false;openAfter='';afterLogin=null;curView='new';renderShell();if(msg)toast(msg);}
 ['mousemove','keydown','click','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now();},{passive:true}));
 // the Overview on a large screen (or Full-Screen TV mode) is a wall display: it stays signed in
 const wallMode=()=>tvMode||(curView==='home'&&matchMedia('(min-width:1100px) and (min-height:650px)').matches);
@@ -309,8 +310,8 @@ function pinDialog(){const u=meUser();const d=document.createElement('div');d.cl
 
 /* ================= shell / router ================= */
 let curView='new';
-const VIEWS={report:vReport,scan:vScan,qr:vQr,new:vNew,mine:vMine,home:vHome,list:vList,tpm:vTpm,cmms:vCmms,data:vData,users:vUsers,settings:vSettings};
-const AFTER={report:bindReport,scan:bindScan,qr:bindQr,new:bindNew,home:bindHome,list:bindList,tpm:bindTpm,cmms:bindCmms,data:bindData,users:bindUsers,settings:bindSettings};
+const VIEWS={report:vReport,scan:vScan,qr:vQr,new:vNew,mine:vMine,home:vHome,list:vList,tpm:vTpm,cmms:vCmms,checksheet:vCheckSheet,data:vData,users:vUsers,settings:vSettings};
+const AFTER={report:bindReport,scan:bindScan,qr:bindQr,new:bindNew,home:bindHome,list:bindList,tpm:bindTpm,cmms:bindCmms,checksheet:bindCheckSheet,data:bindData,users:bindUsers,settings:bindSettings};
 /* phones: the bottom bar keeps 4 main pages; the rest open from 'เพิ่มเติม' */
 const MAIN_TABS=['home','list','new','mine'];
 function moreSheet(){let m=$('#moreSheet');const b=$('#navMore');if(m){m.remove();b.setAttribute('aria-expanded','false');return;}
@@ -417,9 +418,9 @@ addEventListener('resize',reqFitZoom);
 addEventListener('orientationchange',reqFitZoom);
 if(window.visualViewport)window.visualViewport.addEventListener('resize',reqFitZoom);
 if(window.ResizeObserver){const _m=document.getElementById('main');if(_m)new ResizeObserver(reqFitZoom).observe(_m);}
-function route(){document.body.classList.toggle('v-home',curView==='home');document.body.classList.toggle('v-new',curView==='new');document.body.classList.toggle('v-users',curView==='users');document.body.classList.toggle('v-cmms',curView==='cmms');if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());syncNavActive();
+function route(){document.body.classList.toggle('v-home',curView==='home');document.body.classList.toggle('v-new',curView==='new');document.body.classList.toggle('v-users',curView==='users');document.body.classList.toggle('v-cmms',curView==='cmms');document.body.classList.toggle('v-checksheet',curView==='checksheet');if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());syncNavActive();
  if(curView==='cmms'&&$('#cmmsFrame')){const fr=$('#cmmsFrame'),fullUrl=CMMS_FULL_URL+'#'+cmmsPage;try{fr.contentWindow.postMessage({type:'cmms-go',page:cmmsPage},location.origin);}catch(e){fr.src=CMMS_URL+'#'+cmmsPage;}const ext=$('#cmmsExt');if(ext)ext.href=fullUrl;const mext=document.querySelector('.cmms-mob-ext');if(mext)mext.href=fullUrl;document.querySelectorAll('.cmms-mobbar button[data-cmms]').forEach(b=>b.classList.toggle('on',b.dataset.cmms===cmmsPage));updateBell();reqFitZoom();return;}
- if(ME&&!dataReady&&curView!=='new'&&curView!=='cmms'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';reqFitZoom();return;}
+ if(ME&&!dataReady&&curView!=='new'&&curView!=='cmms'&&curView!=='checksheet'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';reqFitZoom();return;}
  $('#main').innerHTML=(curView==='home'||curView==='cmms'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();reqFitZoom();
  if(openAfter&&ME&&dataReady){const id=openAfter;openAfter='';if(location.hash.startsWith('#j='))try{history.replaceState(null,'','#'+curView);}catch(e){}if(DB.jobs.some(x=>x.id===id))openJob(id);else toast('ไม่พบใบแจ้งซ่อม '+id);}}
 let openAfter='';
@@ -1556,7 +1557,7 @@ function teamEdit(j,name,act){const u=meUser();if(!u||!isOpen(j))return;const t=
  if(act==='rem'){if(!name||j.techs.length<2||!j.techs.includes(name)||j.techs[0]===name)return;if(j.techs[0]!==tn&&!isSup())return;j.techs=j.techs.filter(x=>x!==name);j.log.push({t,x:`${tn} นำ ${name} ออกจากทีม`});toast(`นำ ${name} ออกจากงานแล้ว`);}
  save();renderJob();refreshView();}
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-claim]');if(c){e.stopPropagation();claim(c.dataset.claim);}});
-function refreshView(){const ae=document.activeElement;if(curView==='new'||curView==='cmms'||($('#main').contains(ae)&&ae.matches('input,textarea,select'))){updateBell();return;}route();}
+function refreshView(){const ae=document.activeElement;if(curView==='new'||curView==='cmms'||curView==='checksheet'||($('#main').contains(ae)&&ae.matches('input,textarea,select'))){updateBell();return;}route();}
 
 /* ================= แจ้งเตือน ================= */
 function notifs(){const u=meUser();if(!u)return [];const out=[],nw=now(),myPool=pool().filter(j=>userGetsJob(u,j));
@@ -1926,7 +1927,7 @@ function setTheme(d){document.documentElement.classList.toggle('dark',d);documen
 (function(){let t=null;try{t=localStorage.getItem('pt-theme');}catch(e){}setTheme(t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches));const b=document.getElementById('thm');if(b)b.onclick=()=>setTheme(!document.documentElement.classList.contains('dark'));})();
 
 /* phones: wide tables become one card per row, each cell labelled with its column header, so nothing scrolls sideways */
-function cardify(root){root.querySelectorAll('table:not(.jtab):not(.cardt)').forEach(t=>{const hr=t.tHead&&t.tHead.rows[t.tHead.rows.length-1];if(!hr)return;
+function cardify(root){root.querySelectorAll('table:not(.jtab):not(.cs-tbl):not(.cardt)').forEach(t=>{const hr=t.tHead&&t.tHead.rows[t.tHead.rows.length-1];if(!hr)return;
  const H=[];[...hr.cells].forEach(c=>{for(let i=0;i<(c.colSpan||1);i++)H.push(c.textContent.trim());});
  t.classList.add('cardt');[...t.tBodies].forEach(b=>[...b.rows].forEach(r=>{let k=0;[...r.cells].forEach(c=>{c.dataset.l=H[k]||'';if(!c.textContent.trim()&&!c.querySelector('input,select,button,textarea'))c.classList.add('blank');k+=c.colSpan||1;});if([...r.cells].slice(1).every(c=>c.classList.contains('blank')))r.classList.add('blankrow');}));});}
 {let q=0;const run=()=>{q=0;cardify(document);};new MutationObserver(()=>{if(!q)q=requestAnimationFrame(run);}).observe(document.body,{childList:true,subtree:true});}
