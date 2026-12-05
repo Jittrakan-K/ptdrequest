@@ -1229,7 +1229,7 @@ function wireTechs(f){const box=f.querySelector('.techs');if(!box)return;const a
  box.onclick=e=>{const b=e.target.closest('[data-deltech]');if(b){b.closest('.trow').remove();renum();}};renum();}
 function teamSec(j){const u=meUser(),tn=tName(u),inT=j.techs.includes(tn),canAdd=inT||isSup(),canLead=j.techs.length>1&&(j.techs[0]===tn||isSup()),rest=TECHS().filter(t=>!j.techs.includes(t));
  return `<div class="sec"><h3>ทีมช่าง (${j.techs.length} คน)</h3><div class="row between"><div class="team">${j.techs.map((t,i)=>i
-  ?`<span class="chip${canLead?' has-act':''}"><span>${esc(t)}</span>${canLead?`<button type="button" class="tlead-btn" data-setlead="${esc(t)}" title="โอนช่างหลักให้ ${esc(t)}">โอนหลัก</button>`:''}</span>`
+  ?`<span class="chip${canLead?' has-act':''}"><span>${esc(t)}</span>${canLead?`<button type="button" class="tlead-btn" data-setlead="${esc(t)}" title="โอนช่างหลักให้ ${esc(t)}">โอนหลัก</button><button type="button" class="trem-btn" data-remm="${esc(t)}" title="นำ ${esc(t)} ออกจากงานนี้" aria-label="นำ ${esc(t)} ออกจากงานนี้">×</button>`:''}</span>`
   :`<span class="chip lead">${esc(t)} · หลัก</span>`).join('')}</div>
   <div class="row">${isTech()&&!inT?`<button class="btn sm pri" data-join>ร่วมงานนี้</button>`:''}${inT&&j.techs[0]!==tn?`<button class="btn sm bad" data-quit>ออกจากทีม</button>`:''}
   ${canAdd&&rest.length?`<select id="addM" style="width:auto"><option value="">– เพิ่มสมาชิก –</option>${rest.map(t=>`<option>${esc(t)}</option>`).join('')}</select><button class="btn sm" data-addm>เพิ่ม</button>`:''}</div></div></div>`;}
@@ -1368,6 +1368,11 @@ function bindJob(j,k){const mb=$('#mbox');bindPhotoBox(j);bindAdmin(j);const ub=
   const target=b.dataset.setlead;if(!target||j.techs[0]===target)return;
   if(!(await askDialog(`<p>โอนช่างหลักของงาน <b>${esc(j.id)}</b> จาก <b>${esc(j.techs[0])}</b> ให้ <b>${esc(target)}</b>?</p><p class="m">${esc(j.techs[0])} จะยังคงอยู่ในทีมช่างของงานนี้ (และสามารถกดออกจากทีมได้ภายหลัง)</p>`,'โอนช่างหลัก')))return;
   teamEdit(j,target,'lead');
+ });
+ mb.querySelectorAll('[data-remm]').forEach(b=>b.onclick=async()=>{
+  const target=b.dataset.remm;if(!target||j.techs[0]===target)return;
+  if(!(await askDialog(`<p>นำ <b>${esc(target)}</b> ออกจากทีมช่างของงาน <b>${esc(j.id)}</b>?</p>`,'นำออกจากงาน')))return;
+  teamEdit(j,target,'rem');
  });}
 function doAct(j,k,f){const u=meUser();if(!u)return;const fd=new FormData(f),ti=f.elements.t,err=f.querySelector('#actErr'),L0=j.log.length;err.textContent='';
  // time left as filled in when the window opened means "now", not the moment the window opened
@@ -1428,6 +1433,7 @@ function teamEdit(j,name,act){const u=meUser();if(!u||!isOpen(j))return;const t=
  if(act==='add'){if(!name||j.techs.includes(name))return;j.techs.push(name);j.log.push({t,x:tn+' เพิ่ม '+name+' เข้าทีม'});}
  if(act==='quit'){if(j.techs[0]===tn)return;j.techs=j.techs.filter(x=>x!==tn);j.log.push({t,x:tn+' ออกจากทีม'});}
  if(act==='lead'){if(!name||j.techs.length<2||!j.techs.includes(name)||j.techs[0]===name)return;if(j.techs[0]!==tn&&!isSup())return;const prev=j.techs[0];j.techs=[name,...j.techs.filter(x=>x!==name)];j.log.push({t,x:tn===prev?`${prev} โอนช่างหลักให้ ${name}`:`${tn} โอนช่างหลักจาก ${prev} ให้ ${name}`});toast(`โอนช่างหลักให้ ${name} แล้ว`);}
+ if(act==='rem'){if(!name||j.techs.length<2||!j.techs.includes(name)||j.techs[0]===name)return;if(j.techs[0]!==tn&&!isSup())return;j.techs=j.techs.filter(x=>x!==name);j.log.push({t,x:`${tn} นำ ${name} ออกจากทีม`});toast(`นำ ${name} ออกจากงานแล้ว`);}
  save();renderJob();refreshView();}
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-claim]');if(c){e.stopPropagation();claim(c.dataset.claim);}});
 function refreshView(){const ae=document.activeElement;if(curView==='new'||($('#main').contains(ae)&&ae.matches('input,textarea,select'))){updateBell();return;}route();}

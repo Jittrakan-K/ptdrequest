@@ -833,9 +833,11 @@ html.dark .btn.exp-doc,:root[data-theme="dark"] .btn.exp-doc{background:#131e33;
 .ttest-msg.bad{background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 32%,transparent);color:var(--bad);font-weight:500}
 .eprev{max-height:70vh;overflow:auto;padding:4px;border-radius:12px}
 .dlg .box:has(.eprev){max-width:700px}
-.team .chip.has-act{display:inline-flex;align-items:center;gap:6px;padding-right:4px}
+.team .chip.has-act{display:inline-flex;align-items:center;gap:5px;padding-right:4px}
 .tlead-btn{border:1px solid var(--accent-line);background:var(--panel);color:var(--accent);font:inherit;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;cursor:pointer;line-height:1.55;transition:background-color .15s var(--ease),color .15s var(--ease),border-color .15s var(--ease)}
 .tlead-btn:hover,.tlead-btn:focus-visible{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);outline:none}
+.trem-btn{display:inline-grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);font:600 14px/1 inherit;cursor:pointer;transition:background-color .15s var(--ease),color .15s var(--ease)}
+.trem-btn:hover,.trem-btn:focus-visible{background:var(--bad-soft);color:var(--bad);outline:none}
 @media (max-width:640px){
   .hz .qtools{flex-wrap:wrap}
   .hz .ufil{width:100%;flex-wrap:nowrap}
