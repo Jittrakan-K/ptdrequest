@@ -162,3 +162,4 @@ const FB=(()=>{
   setTimeout(ready,8000); // a slow server never blocks the page
   return {auth,db,FP,FV,EMU,emailOf,codeOf,canon,createAccount,msg,Store,photos,ready};
 })();
+window.FB=FB;

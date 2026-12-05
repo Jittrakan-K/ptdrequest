@@ -179,7 +179,8 @@ const TECHS=()=>DB.users.filter(u=>u.active&&u.roles.includes('tech')).map(tName
 const isTech=()=>has('tech')||has('admin'); // the admin can also claim, join and update jobs
 const isSup=()=>has('supervisor')||has('admin');
 const canExport=()=>isTech()||isSup();
-const CMMS_URL='https://jittrakan-k.github.io/cmms/';
+const CMMS_URL='cmms/index.html?embed=1';
+const CMMS_FULL_URL='cmms/index.html';
 const CMMS_ITEMS=[
  ['board','แดชบอร์ด','board'],
  ['plant','แผนผังโรงงาน','map'],
@@ -192,6 +193,20 @@ const CMMS_ITEMS=[
  ['report','รายงาน KPI','kpi']
 ];
 let cmmsPage='board',cmmsOpen=(()=>{try{return localStorage.getItem('md-cmms-open')==='1';}catch(e){return false;}})(),tvMode=false;
+window.__ptHost=()=>({FB,user:meUser,users:DB?DB.users:[]});
+window.addEventListener('message',e=>{
+ if(e.origin!==location.origin||!e.data||e.data.type!=='cmms-nav')return;
+ const p=e.data.page;
+ if(CMMS_ITEMS.some(x=>x[0]===p)&&p!==cmmsPage){
+  cmmsPage=p;
+  if(curView==='cmms'){
+   try{history.replaceState(null,'','#cmms/'+cmmsPage);}catch(er){}
+   syncNavActive();
+   const ext=$('#cmmsExt');if(ext)ext.href=CMMS_FULL_URL+'#'+cmmsPage;
+   document.querySelectorAll('.cmms-mobbar button[data-cmms]').forEach(b=>b.classList.toggle('on',b.dataset.cmms===cmmsPage));
+  }
+ }
+});
 const NAV=[
  {g:'ติดตามงาน'},{v:'home',ic:'overview',t:'ภาพรวม'},{v:'list',ic:'list',t:'รายการงาน',s:'รายการ'},{v:'report',ic:'pie',t:'รายงานประจำเดือน',s:'รายงาน'},{v:'tpm',ic:'tpm',t:'ทบทวน TPM',s:'TPM'},{v:'cmms',ic:'board',t:'CMMS',s:'CMMS',sub:CMMS_ITEMS},
  {g:'แจ้งซ่อม'},{v:'new',ic:'plus',t:'แจ้งซ่อมเครื่องจักร',s:'แจ้งซ่อม',pub:true},
@@ -394,7 +409,7 @@ function reqFitZoom(){if(fitRaf)cancelAnimationFrame(fitRaf);fitRaf=requestAnima
 addEventListener('resize',reqFitZoom);
 addEventListener('orientationchange',reqFitZoom);
 function route(){document.body.classList.toggle('v-home',curView==='home');document.body.classList.toggle('v-new',curView==='new');document.body.classList.toggle('v-users',curView==='users');document.body.classList.toggle('v-cmms',curView==='cmms');if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());syncNavActive();
- if(curView==='cmms'&&$('#cmmsFrame')){const url=CMMS_URL+'#'+cmmsPage,fr=$('#cmmsFrame');if(fr.src!==url)fr.src=url;const ext=$('#cmmsExt');if(ext)ext.href=url;document.querySelectorAll('.cmms-mobbar button[data-cmms]').forEach(b=>b.classList.toggle('on',b.dataset.cmms===cmmsPage));updateBell();reqFitZoom();return;}
+ if(curView==='cmms'&&$('#cmmsFrame')){const fr=$('#cmmsFrame'),fullUrl=CMMS_FULL_URL+'#'+cmmsPage;try{fr.contentWindow.postMessage({type:'cmms-go',page:cmmsPage},location.origin);}catch(e){fr.src=CMMS_URL+'#'+cmmsPage;}const ext=$('#cmmsExt');if(ext)ext.href=fullUrl;const mext=document.querySelector('.cmms-mob-ext');if(mext)mext.href=fullUrl;document.querySelectorAll('.cmms-mobbar button[data-cmms]').forEach(b=>b.classList.toggle('on',b.dataset.cmms===cmmsPage));updateBell();reqFitZoom();return;}
  if(ME&&!dataReady&&curView!=='new'&&curView!=='cmms'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';reqFitZoom();return;}
  $('#main').innerHTML=(curView==='home'||curView==='cmms'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();reqFitZoom();
  if(openAfter&&ME&&dataReady){const id=openAfter;openAfter='';if(location.hash.startsWith('#j='))try{history.replaceState(null,'','#'+curView);}catch(e){}if(DB.jobs.some(x=>x.id===id))openJob(id);else toast('ไม่พบใบแจ้งซ่อม '+id);}}
@@ -402,12 +417,12 @@ let openAfter='';
 function go(v){if(!canView(v)){if(!ME){afterLogin=v;showLogin=true;renderShell();return;}v='home';}curView=v;const hash=v==='scan'?'m='+encodeURIComponent(scanM):v==='cmms'?'cmms/'+cmmsPage:v;try{history.replaceState(null,'','#'+hash);}catch(e){}route();window.scrollTo(0,0);}
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#nav a[data-v]');if(!a)return;e.preventDefault();if(a.dataset.v==='list'){LF={q:'',st:'',z:'',c:''};page=0;}if(a.dataset.cmms){cmmsPage=a.dataset.cmms;setCmmsOpen(true);}go(a.dataset.v);});
 
-/* ================= หน้า: CMMS (ฝังจากเว็บ CMMS) ================= */
+/* ================= หน้า: CMMS (ใช้งานร่วมกับระบบหลัก ไม่ต้องล็อกอินแยก) ================= */
 function vCmms(){
- const url=CMMS_URL+'#'+cmmsPage;
+ const url=CMMS_URL+'#'+cmmsPage,fullUrl=CMMS_FULL_URL+'#'+cmmsPage;
  return `<div class="cmms-wrap">
-  <div class="cmms-mobbar" role="tablist" aria-label="เมนู CMMS">${CMMS_ITEMS.map(([k,lbl,ic])=>`<button type="button" data-cmms="${k}" class="${k===cmmsPage?'on':''}">${ico(ic)}<span>${lbl}</span></button>`).join('')}<a class="cmms-mob-ext" href="${esc(url)}" target="_blank" rel="noopener" title="เปิด CMMS ในแท็บใหม่" aria-label="เปิด CMMS ในแท็บใหม่">${ico('ext')}</a></div>
-  <a class="cmms-ext" id="cmmsExt" href="${esc(url)}" target="_blank" rel="noopener" title="เปิด CMMS ในแท็บใหม่" aria-label="เปิด CMMS ในแท็บใหม่">${ico('ext')}</a>
+  <div class="cmms-mobbar" role="tablist" aria-label="เมนู CMMS">${CMMS_ITEMS.map(([k,lbl,ic])=>`<button type="button" data-cmms="${k}" class="${k===cmmsPage?'on':''}">${ico(ic)}<span>${lbl}</span></button>`).join('')}<a class="cmms-mob-ext" href="${esc(fullUrl)}" target="_blank" rel="noopener" title="เปิด CMMS ในแท็บใหม่" aria-label="เปิด CMMS ในแท็บใหม่">${ico('ext')}</a></div>
+  <a class="cmms-ext" id="cmmsExt" href="${esc(fullUrl)}" target="_blank" rel="noopener" title="เปิด CMMS ในแท็บใหม่" aria-label="เปิด CMMS ในแท็บใหม่">${ico('ext')}</a>
   <iframe id="cmmsFrame" class="cmms-frame" src="${esc(url)}" title="CMMS" allow="fullscreen; camera"></iframe>
  </div>`;
 }
@@ -840,8 +855,11 @@ const loadScreenshotLib=()=>ssLib=ssLib||new Promise((ok,no)=>{
 async function captureCurrentPage(){
  const btn=$('#pageCap');if(btn&&btn.disabled)return;
  const modalOpen=$('#modal')&&!$('#modal').hidden&&$('#mbox');
- if(!modalOpen&&curView==='cmms'){toast('หน้า CMMS แสดงผลจากเว็บภายนอก กรุณากดเปิดแท็บใหม่หรือใช้ PrintScreen เพื่อแคปภาพ');return;}
- const target=modalOpen?$('#mbox'):$('#main');if(!target)return;
+ if(!modalOpen&&curView==='cmms'){
+  const fr=$('#cmmsFrame');
+  if(!fr||!fr.contentDocument||!fr.contentDocument.body){toast('กรุณารอหน้า CMMS โหลดเสร็จก่อนแคปภาพ');return;}
+ }
+ const target=modalOpen?$('#mbox'):(curView==='cmms'&&$('#cmmsFrame')?.contentDocument?.body?$('#cmmsFrame').contentDocument.body:$('#main'));if(!target)return;
  if(btn)btn.disabled=true;
  toast(modalOpen?'กำลังแคปภาพใบแจ้งซ่อม...':'กำลังแคปภาพหน้านี้...');
  try{
