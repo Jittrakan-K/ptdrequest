@@ -314,11 +314,40 @@ function renderShell(){
  if(!canView(curView))curView=ME?'home':'new';
  route();}
 const crumb=v=>{let g='';for(const n of NAV){if(n.g)g=n.g;else if(n.v===v)return `<p class="crumb">${g} / ${n.t}</p>`;}return '';};
-function fitZoom(){const nav=document.getElementById('nav'),nw=nav&&nav.offsetParent?nav.offsetWidth:0,z=Math.max(.62,Math.min(1.2,(innerWidth-nw)/1500,(innerHeight-64)/860));document.documentElement.style.setProperty('--fz',z.toFixed(3));}
-addEventListener('resize',fitZoom);
-function route(){document.body.classList.toggle('v-home',curView==='home');document.body.classList.toggle('v-new',curView==='new');document.body.classList.toggle('v-users',curView==='users');fitZoom();if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
- if(ME&&!dataReady&&curView!=='new'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';return;}
- $('#main').innerHTML=(curView==='home'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();
+let fitRaf=0;
+function fitZoom(){
+ const top=document.querySelector('.top'),topH=top?Math.ceil(top.getBoundingClientRect().height):64;
+ const root=document.documentElement;
+ root.style.setProperty('--top-h',topH+'px');
+ const mob=innerWidth<=880;
+ const nav=document.getElementById('nav'),nw=(!mob&&nav&&nav.offsetParent)?nav.offsetWidth:0;
+ const avW=Math.max(320,innerWidth-nw),avH=Math.max(320,innerHeight-topH);
+ if(mob){
+  root.style.setProperty('--fz','1');
+  root.style.setProperty('--nz','1');
+  root.style.setProperty('--pz','1');
+  return;
+ }
+ const fz=Math.max(.56,Math.min(1.18,avW/1480,avH/840));
+ root.style.setProperty('--fz',fz.toFixed(3));
+ const pz=Math.max(.80,Math.min(1,avW/1260));
+ root.style.setProperty('--pz',pz.toFixed(3));
+ let nz=Math.max(.64,Math.min(1,(avW-40)/1120,(avH-24)/740));
+ if(curView==='new'){
+  const wrap=document.querySelector('body.v-new .new-wrap'),cr=document.querySelector('body.v-new .crumb');
+  if(wrap){
+   const needH=(cr?cr.offsetHeight:0)+wrap.offsetHeight+36;
+   nz=Math.max(.62,Math.min(1,(avW-40)/1120,(avH-16)/Math.max(600,needH)));
+  }
+ }
+ root.style.setProperty('--nz',nz.toFixed(3));
+}
+function reqFitZoom(){if(fitRaf)cancelAnimationFrame(fitRaf);fitRaf=requestAnimationFrame(()=>{fitRaf=0;fitZoom();});}
+addEventListener('resize',reqFitZoom);
+addEventListener('orientationchange',reqFitZoom);
+function route(){document.body.classList.toggle('v-home',curView==='home');document.body.classList.toggle('v-new',curView==='new');document.body.classList.toggle('v-users',curView==='users');if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
+ if(ME&&!dataReady&&curView!=='new'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';reqFitZoom();return;}
+ $('#main').innerHTML=(curView==='home'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();reqFitZoom();
  if(openAfter&&ME&&dataReady){const id=openAfter;openAfter='';if(location.hash.startsWith('#j='))try{history.replaceState(null,'','#'+curView);}catch(e){}if(DB.jobs.some(x=>x.id===id))openJob(id);else toast('ไม่พบใบแจ้งซ่อม '+id);}}
 let openAfter='';
 function go(v){if(!canView(v)){if(!ME){afterLogin=v;showLogin=true;renderShell();return;}v='home';}curView=v;try{history.replaceState(null,'','#'+(v==='scan'?'m='+encodeURIComponent(scanM):v));}catch(e){}route();window.scrollTo(0,0);}
@@ -430,7 +459,7 @@ function bindNew(){
   hist().forEach((t,i)=>add(t,30-i));DB.jobs.forEach(j=>add(j.reqNeed,a&&j.m===a.id?20:1));
   const off=new Set(DB.cfg.hideSugg||[]); // removed by the admin, hidden on every device
   const L=Object.keys(sc).filter(t=>!off.has(t)&&t.toLowerCase()!==q&&(!q||t.toLowerCase().includes(q))).sort((x,y)=>sc[y]-sc[x]).slice(0,8),adm=has('admin');
-  $('#sugg').hidden=!L.length;$('#suggL').innerHTML=L.map(t=>adm?`<span class="sgw"><button type="button" class="sgc">${esc(t)}</button><button type="button" class="sgx" aria-label="ลบ &quot;${esc(t)}&quot; ออกจากรายการที่เคยแจ้ง" title="ลบออกจากรายการ">${ico('x')}</button></span>`:`<button type="button" class="sgc">${esc(t)}</button>`).join('');}
+  $('#sugg').hidden=!L.length;$('#suggL').innerHTML=L.map(t=>adm?`<span class="sgw"><button type="button" class="sgc">${esc(t)}</button><button type="button" class="sgx" aria-label="ลบ &quot;${esc(t)}&quot; ออกจากรายการที่เคยแจ้ง" title="ลบออกจากรายการ">${ico('x')}</button></span>`:`<button type="button" class="sgc">${esc(t)}</button>`).join('');reqFitZoom();}
  $('#suggL').onclick=e=>{const x=e.target.closest('.sgx');
   if(x&&has('admin')){const t=x.previousElementSibling.textContent;DB.cfg.hideSugg=[t,...(DB.cfg.hideSugg||[]).filter(v=>v!==t)].slice(0,300);
    try{localStorage.setItem('md-need-hist',JSON.stringify(hist().filter(v=>v!==t)));}catch(er){}save();suggest();toast('ลบ "'+t.slice(0,40)+'" ออกจากรายการแล้ว');return;}
@@ -444,6 +473,7 @@ function bindNew(){
   phCnt.hidden=!newPhotos.length;phCnt.textContent=`แนบแล้ว ${newPhotos.length} รูป`;
   phGrid.hidden=!newPhotos.length;
   phGrid.innerHTML=newPhotos.map((p,i)=>`<div class="ph-item"><button type="button" class="ph-tile" data-nlb="${i}" aria-label="ดูรูปที่ ${i+1}"><img src="${p.data}" alt="${esc(p.name)}"></button><button type="button" class="ph-del" data-ndel="${p.id}" title="ลบรูปนี้" aria-label="ลบรูปที่ ${i+1}">×</button></div>`).join('');
+  reqFitZoom();
  }
  async function queueFiles(list){
   const files=[...(list||[])];if(!files.length||phBusy)return;
@@ -1763,7 +1793,7 @@ FB.auth.onAuthStateChanged(async user=>{if(loggingIn)return;
   DB.users=[u];showLogin=false;lgStage='code';lgPin='';lgMsg='';LG=null;startSession(code);startData();curView=startView&&canView(startView)?startView:'home';renderShell();}
  catch(e){FB.ready();fbErr(e);}});
 /* left menu: hide or show, remembered on this device */
-function setNav(hide){document.documentElement.classList.toggle('nav-off',hide);const b=document.getElementById('navTg');if(b){b.innerHTML=ico('panel');const t=hide?'แสดงเมนูด้านซ้าย':'ซ่อนเมนูด้านซ้าย';b.title=t;b.setAttribute('aria-label',t);b.setAttribute('aria-expanded',String(!hide));}try{localStorage.setItem('md-nav',hide?'off':'on');}catch(e){}if(typeof fitZoom==='function')fitZoom();}
+function setNav(hide){document.documentElement.classList.toggle('nav-off',hide);const b=document.getElementById('navTg');if(b){b.innerHTML=ico('panel');const t=hide?'แสดงเมนูด้านซ้าย':'ซ่อนเมนูด้านซ้าย';b.title=t;b.setAttribute('aria-label',t);b.setAttribute('aria-expanded',String(!hide));}try{localStorage.setItem('md-nav',hide?'off':'on');}catch(e){}if(typeof reqFitZoom==='function')reqFitZoom();}
 (function(){let v=null;try{v=localStorage.getItem('md-nav');}catch(e){}setNav(v==='off');const b=document.getElementById('navTg');if(b)b.onclick=()=>setNav(!document.documentElement.classList.contains('nav-off'));})();
 function setTheme(d){document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.theme=d?'dark':'light';const b=document.getElementById('thm');if(b){b.innerHTML=ico(d?'sun':'moon');b.title=d?'เปลี่ยนเป็นโหมดกลางวัน':'เปลี่ยนเป็นโหมดกลางคืน';}try{localStorage.setItem('pt-theme',d?'dark':'light');}catch(e){}}
 (function(){let t=null;try{t=localStorage.getItem('pt-theme');}catch(e){}setTheme(t?t==='dark':!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches));const b=document.getElementById('thm');if(b)b.onclick=()=>setTheme(!document.documentElement.classList.contains('dark'));})();
