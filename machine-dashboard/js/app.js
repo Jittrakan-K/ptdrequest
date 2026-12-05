@@ -6,7 +6,18 @@ const ZONES={A:'Ferrule Production Area',B:'Optical (Fiber) Production Area',E:'
 const ZSHORT={A:'Ferrule',B:'Optical',E:'Motor'};
 const ZDEPT={A:'Ferrule Production',B:'Optical Production',E:'Motor Production'};
 const USER_DEPTS=['Production Technology','Ferrule Production','Optical Production','Motor Production','อื่นๆ'];
+const PROD_DEPTS=['Ferrule Production','Optical Production','Motor Production'];
 const deptName=d=>String(d||'').replace(/^\d+\s+/,''); // older jobs stored '01 Ferrule Production'
+const normDept=d=>deptName(d||'').trim().toLowerCase();
+const isProdDept=d=>PROD_DEPTS.some(p=>p.toLowerCase()===normDept(d));
+const isMaintUser=u=>!!u&&(!!(u.team||'').trim()||(u.roles||[]).some(r=>r==='tech'||r==='supervisor'||r==='admin'));
+const isGlobalTech=u=>isMaintUser(u)&&!isProdDept(u.dept);
+const userGetsJob=(u,j)=>{
+ if(!u||!j)return false;
+ const ud=normDept(u.dept),jd=normDept(j.dept||ZDEPT[j.z]);
+ if(ud==='production technology'||isGlobalTech(u))return true;
+ return !!(jd&&ud&&ud===jd);
+};
 /* job types as in the monthly report; 'down' marks a stopped machine (Breakdown, counts downtime and MTTR) */
 const CATS=[['M/C Repair','ซ่อมเครื่องจักร','เครื่องเสีย ผิดปกติ หรือชิ้นส่วนชำรุด ต้องซ่อม'],
             ['Setting','ปรับตั้งเครื่อง','เครื่องไม่เสีย แต่ต้องปรับตั้งค่า ตั้งเครื่อง หรือเปลี่ยนรุ่นงาน'],
@@ -30,8 +41,23 @@ const CC={'M/C Repair':'var(--cat-repair)','Setting':'var(--dot-warn)','Other':'
 let DB,storageOK=true,dataReady=false,loggingIn=false;
 const OWNER='20523'; // the only admin account; levels (G1–G7) never grant admin
 const DEF_GRADE_ROLES={G1:['supervisor'],G2:['supervisor'],G3:['supervisor'],G4:['supervisor'],G5:['supervisor'],G6:['tech'],G7:['tech']};
-const DEF_CFG={assignAfter:{S:15,Q:60,E:240,O:480},idleMin:15,maxFail:5,pinLen:'6',forceChange:true,gradeRoles:DEF_GRADE_ROLES,teamsUrl:'',mailUrl:'',teamsOn:{new:true,assign:true,close:true},teamsDepts:{new:[],close:[]},teamsSameDept:{new:false,close:true},teamsTo:[]};
-const cfgOf=c=>({...JSON.parse(JSON.stringify(DEF_CFG)),...(c||{}),pinLen:'6',assignAfter:{...DEF_CFG.assignAfter,...((c||{}).assignAfter||{})},teamsOn:{...DEF_CFG.teamsOn,...((c||{}).teamsOn||{})},teamsDepts:{...DEF_CFG.teamsDepts,...((c||{}).teamsDepts||{})},teamsSameDept:{...DEF_CFG.teamsSameDept,...((c||{}).teamsSameDept||{})}});
+const DEF_CFG={assignAfter:{S:15,Q:60,E:240,O:480},idleMin:15,maxFail:5,pinLen:'6',forceChange:true,gradeRoles:DEF_GRADE_ROLES,teamsUrl:'',mailUrl:'',teamsOn:{new:true,assign:true,close:true},teamsDepts:{new:['Production Technology'],close:[]},teamsSameDept:{new:true,close:true},teamsTech:{new:true,close:false},teamsRouteV:2,teamsTo:[]};
+function cfgOf(c){
+ const raw=c||{};
+ const base={...JSON.parse(JSON.stringify(DEF_CFG)),...raw,pinLen:'6',
+  assignAfter:{...DEF_CFG.assignAfter,...(raw.assignAfter||{})},
+  teamsOn:{...DEF_CFG.teamsOn,...(raw.teamsOn||{})},
+  teamsDepts:{...DEF_CFG.teamsDepts,...(raw.teamsDepts||{})},
+  teamsSameDept:{...DEF_CFG.teamsSameDept,...(raw.teamsSameDept||{})},
+  teamsTech:{...DEF_CFG.teamsTech,...(raw.teamsTech||{})}};
+ if(raw.teamsRouteV!==2){
+  base.teamsDepts={new:['Production Technology'],close:[]};
+  base.teamsSameDept={new:true,close:true};
+  base.teamsTech={new:true,close:false};
+  base.teamsRouteV=2;
+ }
+ return base;
+}
 /* ใบแจ้งซ่อมเก็บรวมในเอกสารย่อยตามปีและกลุ่ม (8 กลุ่ม/ปี) เพื่อให้เปิดหน้าเว็บอ่านข้อมูลไม่กี่ครั้ง */
 const hashN=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
 const STORE=FB.Store('md',{maps:{jobs:{id:j=>j.id,chunk:id=>'y'+id.slice(2,4)+'_'+hashN(id)%8}}});
@@ -68,7 +94,10 @@ function oneAdmin(){let ch=false;DB.users.forEach(u=>{const want=u.code===OWNER?
 function startData(){stopData();
  unsub.push(FB.db.collection('users').onSnapshot(s=>{const old=Object.fromEntries(DB.users.map(u=>[u.code,u]));lastUsers={};
   DB.users=s.docs.map(d=>{const n=d.data();lastUsers[n.code]=canon(userDoc(n));const o=old[n.code];if(!o)return n;Object.keys(o).forEach(k=>{if(!(k in n))delete o[k];});return Object.assign(o,n);});
-  if(!meUser()||!meUser().active){logout('บัญชีนี้ถูกปิดใช้งาน');return;}if(ME===OWNER&&has('admin')&&oneAdmin())save();onRemote();},fbErr));
+  if(!meUser()||!meUser().active){logout('บัญชีนี้ถูกปิดใช้งาน');return;}
+  const needSync=has('admin')&&((ME===OWNER&&oneAdmin())||lastCfg===''||canon(teamsBook())!==canon(DB.cfg.teamsTo||[]));
+  if(needSync)save();
+  onRemote();},fbErr));
  unsub.push(STORE.listen(d=>{STORE.apply(DB,d);dataReady=true;storageOK=true;onRemote();FB.ready();},e=>{FB.ready();fbErr(e);}));
  if(has('admin'))unsub.push(FB.db.collection('logins').onSnapshot(s=>{LOGINS={};s.forEach(d=>LOGINS[d.id]=d.data());if(curView==='users')refreshView();},fbErr));}
 const isLocked=code=>!!(LOGINS[code]||{}).locked;
@@ -320,7 +349,7 @@ function vNew(){
    ${phNote}
    <p class="m" style="margin:0 0 16px">เขียนเลขนี้ลงบนใบแจ้งซ่อมกระดาษ เพื่อใช้อ้างอิงและติดตามงาน · ระบบแจ้งเตือนช่างทุกคนแล้ว</p>
    <button class="btn pri" id="dNew" type="button">แจ้งซ่อมใบใหม่</button></div>`;}}
- return `<h1>แจ้งซ่อมเครื่องจักร</h1><p class="sub">กรอกจากใบแจ้งซ่อม · ไม่ต้องเข้าสู่ระบบ · บันทึกแล้วระบบจะรันเลขที่และแจ้งเตือนช่างทุกคน</p>
+ return `<h1>แจ้งซ่อมเครื่องจักร</h1><p class="sub">กรอกจากใบแจ้งซ่อม · ไม่ต้องเข้าสู่ระบบ · บันทึกแล้วระบบจะรันเลขที่และแจ้งเตือนแผนกที่เกี่ยวข้องและทีมช่างอัตโนมัติ</p>
  <form class="card" id="frm" novalidate style="max-width:980px">
   <div class="sec" style="margin-top:0"><h2><span class="sn">1</span>ข้อมูลผู้แจ้ง (จากใบแจ้งซ่อม)</h2><div class="g2">
    <label><span>ชื่อผู้แจ้ง <b class="req">*</b></span><input type="text" name="reqName" autocomplete="off" maxlength="80"><em class="ferr"></em></label>
@@ -672,7 +701,7 @@ function vHome(){
    <span class="qs">${stChip(j)}<span class="qtech">${j.techs.length?teamL(j.techs):'ยังไม่มีช่างรับ'}</span></span>
    <span class="qd" title="${esc(dept)}"><small>แผนก</small><b>${esc(dept.replace(/\s*Production$/i,'')||'–')}</b></span>
    <span class="qt">${tmr(sg.from)}<small>${sg.lbl}</small></span></button>`;};
- const P=pool().slice().sort((a,b)=>b.repAt.localeCompare(a.repAt));
+ const P=pool().filter(j=>userGetsJob(meUser(),j)).sort((a,b)=>b.repAt.localeCompare(a.repAt));
  const feed=j=>{const a=AMAP[j.m]||{},late=hrs(j.repAt,nw)>=1;return `<div class="fc ${late?'overdue':''} ${freshIds.has(j.id)?'flash':''}" data-fcrep="${esc(j.repAt)}"><div class="fc-hd"><span class="adot"></span><b>${esc(j.id)} ${esc(j.m)}</b><small>รอช่าง ${tmr(j.repAt)}</small></div><div class="fc-meta">${esc(a.name||'')}${j.reqNeed?' · '+esc(j.reqNeed):''}</div><div class="popa"><button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</div></div>`;};
  const cnt={};inP.forEach(j=>cnt[j.m]=(cnt[j.m]||0)+1);
  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
@@ -1357,9 +1386,9 @@ document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest
 function refreshView(){const ae=document.activeElement;if(curView==='new'||($('#main').contains(ae)&&ae.matches('input,textarea,select'))){updateBell();return;}route();}
 
 /* ================= แจ้งเตือน ================= */
-function notifs(){const u=meUser();if(!u)return [];const out=[],nw=now();
- if(isTech())pool().forEach(j=>{const a=AMAP[j.m]||{};out.push({key:'new:'+j.id,icon:ico(j.iurg==='S'?'siren':'wrench'),t:`แจ้งซ่อมใหม่ ${j.id} รอช่างรับ`,s:`${j.m} ${a.name||''} · ${j.reqNeed||''}`.slice(0,70),id:j.id,claim:true,urgent:j.iurg==='S'?2:0});});
- if(isSup()){pool().filter(canAssign).forEach(j=>out.push({key:'over:'+j.id,icon:ico('alert'),t:`ไม่มีช่างรับ ${j.id} เกินเวลาแล้ว`,s:`รอมา ${age(hrs(j.repAt,nw))} – หัวหน้ามอบหมายได้`,id:j.id,urgent:2}));
+function notifs(){const u=meUser();if(!u)return [];const out=[],nw=now(),myPool=pool().filter(j=>userGetsJob(u,j));
+ myPool.forEach(j=>{const a=AMAP[j.m]||{};out.push({key:'new:'+j.id,icon:ico(j.iurg==='S'?'siren':'wrench'),t:`แจ้งซ่อมใหม่ ${j.id} รอช่างรับ`,s:`${j.m} ${a.name||''} · ${j.reqNeed||''}`.slice(0,70),id:j.id,claim:isTech(),urgent:j.iurg==='S'?2:0});});
+ if(isSup()){myPool.filter(canAssign).forEach(j=>out.push({key:'over:'+j.id,icon:ico('alert'),t:`ไม่มีช่างรับ ${j.id} เกินเวลาแล้ว`,s:`รอมา ${age(hrs(j.repAt,nw))} – หัวหน้ามอบหมายได้`,id:j.id,urgent:2}));
   DB.jobs.filter(j=>!isOpen(j)&&!j.cancelled&&j.tpmChk&&j.tpmChk.rel==='unsure').forEach(j=>out.push({key:'tpm:'+j.id,icon:ico('tpm'),t:`รอทบทวน TPM ${j.id}`,s:'ช่างไม่แน่ใจว่าเกี่ยวกับ TPM หรือไม่',id:j.id}));}
  if(isTech())DB.jobs.filter(j=>isOpen(j)&&j.techs.includes(tName(u))&&j.techs[0]!==tName(u)).forEach(j=>{const l=[...j.log].reverse().find(x=>x.x.includes('เพิ่ม '+tName(u)+' เข้าทีม'));if(l)out.push({key:'add:'+j.id,icon:ico('hardhat'),t:`คุณถูกเพิ่มเข้าทีม ${j.id}`,s:l.x,id:j.id});});
  const seen=new Set(u.seen||[]);out.forEach(n=>n.unseen=!seen.has(n.key));return out.sort((a,b)=>(b.unseen-a.unseen)||((b.urgent||0)-(a.urgent||0)));}
@@ -1395,9 +1424,9 @@ function popJob(j){freshIds.add(j.id);setTimeout(()=>freshIds.delete(j.id),15000
 const prunePops=()=>{const P=new Set(pool().map(j=>j.id));document.querySelectorAll('.pop').forEach(el=>{if(!P.has(el.dataset.pop))el.remove();});};
 function askNotify(){if(!('Notification' in window))return toast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน (iPhone ต้องเพิ่มเว็บไปที่หน้าจอโฮมก่อน)');
  Notification.requestPermission().then(p=>{toast(p==='granted'?'เปิดการแจ้งเตือนบนเครื่องนี้แล้ว':'ยังไม่ได้อนุญาตการแจ้งเตือน เปิดได้ที่การตั้งค่าเว็บไซต์ของเบราว์เซอร์');const q=$('#npanel');if(q){q.remove();toggleNotif();}});}
-function checkNew(silent){if(!ME||!dataReady)return;const ids=pool().map(j=>j.id);if(knownPool===null||silent){knownPool=new Set(ids);updateBell();return;}
+function checkNew(silent){if(!ME||!dataReady)return;const u=meUser(),myPool=pool().filter(j=>userGetsJob(u,j)),ids=myPool.map(j=>j.id);if(knownPool===null||silent){knownPool=new Set(ids);updateBell();return;}
  const fresh=ids.filter(id=>!knownPool.has(id));knownPool=new Set(ids);
- if(fresh.length&&(isTech()||isSup())){const j=DB.jobs.find(x=>x.id===fresh[0]),a=AMAP[j.m]||{};
+ if(fresh.length){const j=DB.jobs.find(x=>x.id===fresh[0]),a=AMAP[j.m]||{};
   fresh.slice(-3).forEach(id=>popJob(DB.jobs.find(x=>x.id===id)));beep();notify('แจ้งซ่อมใหม่ '+j.id,`${j.m} ${a.name||''}\n${j.reqNeed||''}`,j.id);}
  updateBell();}
 
@@ -1573,12 +1602,15 @@ function bindSettings(){
  const readDepts=ev=>[...document.querySelectorAll(`[data-td="${ev}"]:checked`)].map(c=>c.value);
  const syncDeptSum=ev=>{
   const el=document.getElementById(ev==='new'?'tSumNew':'tSumClose');if(!el)return;
-  const list=readDepts(ev),same=!!$(ev==='new'?'#tSameNew':'#tSameClose')?.checked,R=teamsBook();
-  if(!list.length&&!same){el.textContent=`ไม่เลือกแผนก = ส่งถึงทุกคนที่มีอีเมล (${R.length} คน)`;return;}
-  const n=R.filter(x=>list.includes(x.d||'__none')).length;
-  el.textContent=`ผู้รับจากแผนกที่เลือก: ${n} คน${same?' (+ คนในแผนกของเครื่องจักรนั้นอัตโนมัติ)':''}`;
+  const list=readDepts(ev),same=!!$(ev==='new'?'#tSameNew':'#tSameClose')?.checked,tech=!!$(ev==='new'?'#tTechNew':'#tTechClose')?.checked,R=teamsBook();
+  if(!list.length&&!same&&!tech){el.textContent='ยังไม่ได้เลือกผู้รับ (จะไม่ส่งแจ้งเตือนเหตุการณ์นี้)';return;}
+  const fixed=R.filter(x=>list.includes(x.d||'__none')||(tech&&x.t));
+  const parts=[];
+  if(same)parts.push('ผู้ใช้ในแผนกของเครื่องจักรที่แจ้ง (Ferrule / Optical / Motor)');
+  if(list.length||tech)parts.push(`ผู้รับทุกงาน (แผนกที่เลือก${tech?' + ทีมช่าง':''}): ${fixed.length} คน`);
+  el.textContent=parts.join(' · ');
  };
- document.querySelectorAll('[data-td],#tSameNew,#tSameClose').forEach(el=>el.addEventListener('change',()=>{syncDeptSum('new');syncDeptSum('close');}));
+ document.querySelectorAll('[data-td],#tSameNew,#tSameClose,#tTechNew,#tTechClose').forEach(el=>el.addEventListener('change',()=>{syncDeptSum('new');syncDeptSum('close');}));
  $('#sSave').onclick=()=>{document.querySelectorAll('[data-aa]').forEach(i=>{const v=parseInt(i.value,10);if(v>0)DB.cfg.assignAfter[i.dataset.aa]=v;});
   const u=$('#tUrl').value.trim(),mu=$('#mUrl').value.trim();
   if(u&&!/^https:\/\/\S+$/.test(u)){$('#tUrl').classList.add('err');$('#tUrl').focus();return toast('ลิงก์ Webhook ของ Teams ต้องขึ้นต้นด้วย https://');}
@@ -1587,6 +1619,8 @@ function bindSettings(){
   DB.cfg.teamsOn={new:$('#tNew').checked,assign:$('#tAsg').checked,close:$('#tClose').checked};
   DB.cfg.teamsDepts={new:readDepts('new'),close:readDepts('close')};
   DB.cfg.teamsSameDept={new:$('#tSameNew').checked,close:$('#tSameClose').checked};
+  DB.cfg.teamsTech={new:$('#tTechNew').checked,close:$('#tTechClose').checked};
+  DB.cfg.teamsRouteV=2;
   save();route();toast('บันทึกการตั้งค่าแล้ว');};
  $('#sDef').onclick=()=>{DB.cfg.assignAfter={...DEF_CFG.assignAfter};save();route();toast('คืนค่าเริ่มต้นแล้ว');};
  const sampleClosedJob=()=>{
@@ -1632,19 +1666,25 @@ function bindSettings(){
  $('#tCopy').onclick=()=>{try{navigator.clipboard.writeText($('#tSchema').textContent).then(()=>toast('คัดลอก Schema แล้ว'));}catch(e){}};}
 const TEAMS_SCHEMA=JSON.stringify({type:'object',properties:{event:{type:'string'},title:{type:'string'},subject:{type:'string'},text:{type:'string'},url:{type:'string'},html:{type:'string'},emailHtml:{type:'string'},recipients:{type:'string'},emails:{type:'array',items:{type:'string'}},card:{type:'object'}}},null,2);
 function teamsSettings(){
- const c=DB.cfg,on=c.teamsOn||{},td=c.teamsDepts||{},sd=c.teamsSameDept||{},R=teamsBook();
+ const c=DB.cfg,on=c.teamsOn||{},td=c.teamsDepts||{},sd=c.teamsSameDept||{},tt=c.teamsTech||{},R=teamsBook();
  const allDepts=[...new Set([...USER_DEPTS,...R.map(x=>x.d||'').filter(Boolean)])];
  const deptCnt=d=>R.filter(x=>(x.d||'')===(d==='__none'?'':d)).length;
- const deptPicker=(ev,sel,same,sameLabel)=>{
+ const techCnt=R.filter(x=>x.t).length;
+ const deptPicker=(ev,sel,same,sameLabel,tech,techLabel)=>{
   const list=Array.isArray(sel)?sel:[];
   const opts=[...allDepts.map(d=>[d,d,deptCnt(d)]),['__none','ยังไม่ระบุแผนก',deptCnt('__none')]];
-  const fixedCnt=R.filter(x=>list.includes(x.d||'__none')).length;
+  const fixedCnt=R.filter(x=>list.includes(x.d||'__none')||(tech&&x.t)).length;
   const sumId=ev==='new'?'tSumNew':'tSumClose';
+  const sumParts=[];
+  if(same)sumParts.push('ผู้ใช้ในแผนกของเครื่องจักรที่แจ้ง (Ferrule / Optical / Motor)');
+  if(list.length||tech)sumParts.push(`ผู้รับทุกงาน (แผนกที่เลือก${tech?' + ทีมช่าง':''}): ${fixedCnt} คน`);
+  const sumTxt=sumParts.length?sumParts.join(' · '):'ยังไม่ได้เลือกผู้รับ (จะไม่ส่งแจ้งเตือนเหตุการณ์นี้)';
   return `<div class="tdept">
-   <div class="tdept-lbl">เลือกแผนกที่จะได้รับแจ้งเตือน</div>
+   <div class="tdept-lbl">แผนกที่รับแจ้งเตือนทุกงาน (ไม่จำกัดโรงงาน)</div>
    <div class="checks tdept-grid">${opts.map(([v,lbl,cnt])=>`<label class="tdept-opt"><input type="checkbox" data-td="${ev}" value="${esc(v)}" ${list.includes(v)?'checked':''}><span>${esc(lbl)}</span><em class="tdept-cnt">${cnt}</em></label>`).join('')}</div>
    <label class="tsame"><input type="checkbox" id="${ev==='new'?'tSameNew':'tSameClose'}" ${same?'checked':''}><span>${sameLabel}</span></label>
-   <p class="m tdept-sum" id="${sumId}">${!list.length&&!same?`ไม่เลือกแผนก = ส่งถึงทุกคนที่มีอีเมล (${R.length} คน)`:`ผู้รับจากแผนกที่เลือก: ${fixedCnt} คน${same?' (+ คนในแผนกของเครื่องจักรนั้นอัตโนมัติ)':''}`}</p>
+   <label class="tsame"><input type="checkbox" id="${ev==='new'?'tTechNew':'tTechClose'}" ${tech?'checked':''}><span>${techLabel} (${techCnt} คนที่มีอีเมล)</span></label>
+   <p class="m tdept-sum" id="${sumId}">${sumTxt}</p>
   </div>`;
  };
  return `<div class="card mt"><h2>แจ้งเตือนผ่าน Microsoft Teams และอีเมล</h2>
@@ -1655,15 +1695,15 @@ function teamsSettings(){
  </div>
  <div class="tsec-list mt">
   <div class="tsec-box">
-   <label class="tchk-hd"><input type="checkbox" id="tNew" ${on.new?'checked':''}><span class="tchk-txt"><b>1. มีใบแจ้งซ่อมใหม่</b><small>แจ้งเตือนทันทีเมื่อฝ่ายผลิตส่งใบแจ้งซ่อมใหม่เข้าระบบ</small></span></label>
-   ${deptPicker('new',td.new,sd.new,'ส่งถึงผู้ใช้ในแผนกเดียวกับเครื่องจักรที่แจ้งด้วยอัตโนมัติ')}
+   <label class="tchk-hd"><input type="checkbox" id="tNew" ${on.new?'checked':''}><span class="tchk-txt"><b>1. มีใบแจ้งซ่อมใหม่</b><small>แจ้งเตือนเฉพาะแผนกที่แจ้ง (Ferrule / Optical / Motor) พร้อม Production Technology และทีมช่างทุกคน</small></span></label>
+   ${deptPicker('new',td.new,sd.new!==false,'ส่งถึงผู้ใช้ในแผนกเดียวกับเครื่องจักรที่แจ้งด้วยอัตโนมัติ (Ferrule → Ferrule, Optical → Optical, Motor → Motor)',tt.new!==false,'ส่งถึงทีมช่างซ่อมบำรุงทุกคนด้วยอัตโนมัติ (ทุกแผนกเครื่องจักร)')}
   </div>
   <div class="tsec-box">
    <label class="tchk-hd"><input type="checkbox" id="tAsg" ${on.assign?'checked':''}><span class="tchk-txt"><b>2. หัวหน้ามอบหมายงาน</b><small>ส่งตรงถึงช่างที่ถูกมอบหมายงานในใบแจ้งซ่อมนั้น</small></span></label>
   </div>
   <div class="tsec-box">
-   <label class="tchk-hd"><input type="checkbox" id="tClose" ${on.close!==false?'checked':''}><span class="tchk-txt"><b>3. ช่างซ่อมเสร็จและปิดงานแล้ว (M5)</b><small>ส่งการ์ดสรุปข้อมูลใบงาน, M2 และ M5 เข้าอีเมล Outlook และแชต Teams</small></span></label>
-   ${deptPicker('close',td.close,sd.close!==false,'ส่งถึงผู้ใช้ในแผนกเดียวกับเครื่องจักรที่ปิดงานด้วยอัตโนมัติ')}
+   <label class="tchk-hd"><input type="checkbox" id="tClose" ${on.close!==false?'checked':''}><span class="tchk-txt"><b>3. ช่างซ่อมเสร็จและปิดงานแล้ว (M5)</b><small>ส่งอีเมลและแชตสรุปปิดงาน (ใบงาน, M2 และ M5) เฉพาะแผนกที่แจ้งซ่อมเข้ามา</small></span></label>
+   ${deptPicker('close',td.close,sd.close!==false,'ส่งถึงผู้ใช้ในแผนกเดียวกับเครื่องจักรที่ปิดงานด้วยอัตโนมัติ (Ferrule → Ferrule, Optical → Optical, Motor → Motor)',!!tt.close,'ส่งสำเนาถึงทีมช่างซ่อมบำรุงทุกคนด้วย')}
   </div>
  </div>
  <div class="trec-bar mt"><b>รายชื่อที่มีอีเมลในระบบ (${R.length} คน):</b> <span>${R.length?R.map(x=>esc(x.n)+(x.d?` [${esc(x.d.replace(/\s*Production$/i,''))}]`:'')).join(', '):'ยังไม่มีใครใส่อีเมลในหน้าจัดการผู้ใช้'}</span></div>
@@ -1688,7 +1728,7 @@ const hashView=()=>{let h=(location.hash||'').slice(1);try{h=decodeURIComponent(
 const startView=hashView();if(startView&&canView(startView))curView=startView;else if(!startView&&location.hash)try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
 window.addEventListener('hashchange',()=>{const v=hashView();if(openAfter){if(ME&&dataReady){if(v&&v!==curView)go(v);else{const id=openAfter;openAfter='';if(location.hash.startsWith('#j='))try{history.replaceState(null,'','#'+curView);}catch(e){}openJob(id);}}else if(ME){if(v&&v!==curView)go(v);}else{afterLogin=v||'home';showLogin=true;renderShell();}return;}if(v&&(v!==curView||v==='scan'))go(v);});
 renderShell();
-FB.db.collection('config').doc('app').onSnapshot(d=>{DB.cfg=cfgOf(d.exists?d.data():{});lastCfg=canon(DB.cfg);onRemote();},fbErr);
+FB.db.collection('config').doc('app').onSnapshot(d=>{const raw=d.exists?d.data():{};DB.cfg=cfgOf(raw);lastCfg=raw.teamsRouteV===2?canon(DB.cfg):'';onRemote();},fbErr);
 /* เปิดหน้าเว็บใหม่: ถ้ายังล็อกอินค้างอยู่ ตรวจบัญชีแล้วเข้าระบบให้ */
 FB.auth.onAuthStateChanged(async user=>{if(loggingIn)return;
  if(!user){if(ME){ME=null;stopData();DB.users=[];renderShell();}FB.ready();return;}
@@ -1714,20 +1754,22 @@ function cardify(root){root.querySelectorAll('table:not(.jtab):not(.cardt)').for
 /* ================= Microsoft Teams & Email notifications =================
    The app posts to a Teams/Power Automate "Workflows" webhook URL (and optional mailUrl set in Settings);
    the workflow sends the Teams chat message and/or Outlook email to each recipient. */
-function teamsBook(){return DB.users.filter(u=>u.active!==false&&/\S+@\S+\.\S+/.test(u.teams||'')).map(u=>({n:tName(u),e:u.teams.trim(),d:u.dept||''}));}
+function teamsBook(){return DB.users.filter(u=>u.active!==false&&/\S+@\S+\.\S+/.test(u.teams||'')).map(u=>({n:tName(u),e:u.teams.trim(),d:u.dept||'',t:isGlobalTech(u)}));}
 function teamsRecipients(ev,j){
  const c=DB.cfg,book=DB.users.length?teamsBook():(c.teamsTo||[]);
  if(ev==='assign')return book.filter(x=>(j.techs||[]).includes(x.n)).map(x=>x.e);
  const sel=(c.teamsDepts&&Array.isArray(c.teamsDepts[ev]))?c.teamsDepts[ev]:[];
  const same=!!(c.teamsSameDept&&c.teamsSameDept[ev]);
- const jDept=deptName(j&&(j.dept||ZDEPT[j.z])||'');
- if(!sel.length&&!same)return book.map(x=>x.e);
- return book.filter(x=>{
-  const ud=x.d||'';
+ const tech=!!(c.teamsTech&&c.teamsTech[ev]);
+ const jDept=normDept(j&&(j.dept||ZDEPT[j.z])||'');
+ if(!sel.length&&!same&&!tech)return [];
+ return [...new Set(book.filter(x=>{
+  const ud=x.d||'',und=normDept(ud);
   if(sel.includes(ud||'__none'))return true;
-  if(same&&jDept&&ud&&deptName(ud).toLowerCase()===jDept.toLowerCase())return true;
+  if(tech&&x.t)return true;
+  if(same&&jDept&&und&&und===jDept)return true;
   return false;
- }).map(x=>x.e);
+ }).map(x=>x.e))];
 }
 function closeJobDetails(j){
  const a=AMAP[j.m]||{},dept=deptName(j.dept||ZDEPT[j.z])||'–',urg=(IURG[j.iurg]||[])[1]||'–';

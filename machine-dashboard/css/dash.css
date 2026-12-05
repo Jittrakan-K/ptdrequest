@@ -708,6 +708,7 @@ html.dark .fc.overdue,:root[data-theme="dark"] .fc.overdue{background:#241515;bo
 .tdept-cnt{font-style:normal;font-size:11.5px;font-family:var(--mono);padding:1px 7px;border-radius:999px;background:var(--panel);border:1px solid var(--line);color:var(--muted);flex:none}
 .tdept .tdept-opt:has(input:checked) .tdept-cnt{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .tsame{display:flex;flex-direction:row;align-items:flex-start;justify-content:flex-start;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13.5px;font-weight:500;color:var(--ink2);text-align:left;cursor:pointer;line-height:1.4}
+.tsame+.tsame{margin-top:6px;padding-top:0;border-top:0}
 .tsame input{width:15px;height:15px;margin:2px 0 0;flex:none;accent-color:var(--accent)}
 .tdept-sum{margin:6px 0 0 23px;font-size:12.5px}
 .trec-bar{padding:10px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:13px;color:var(--ink2);line-height:1.55}
