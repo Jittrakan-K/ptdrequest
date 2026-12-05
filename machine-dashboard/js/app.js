@@ -1876,36 +1876,38 @@ function closeJobDetails(j){
  return {a,dept,urg,cat,infoRows,m2Rows,m5Rows,timeRows,timeCards};
 }
 function closeEmailHtml(j,det,link){
- const rowTbl=rows=>`<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-size:13.5px;line-height:1.55">${rows.map(([k,v],idx)=>{const hi=k==='สาเหตุที่พบ'||k==='วิธีแก้ไข';return `<tr><td width="146" valign="top" style="padding:7px 12px 7px 0;color:#64748b;white-space:nowrap;${idx<rows.length-1?'border-bottom:1px solid #f1f5f9;':''}">${esc(k)}</td><td valign="top" style="padding:7px 0;color:${hi?'#15264a':'#17191c'};font-weight:${hi?'600':'500'};${idx<rows.length-1?'border-bottom:1px solid #f1f5f9;':''}">${esc(v)}</td></tr>`;}).join('')}</table>`;
- const sec=(title,rows)=>rows.length?`<div style="margin-top:18px;padding-top:16px;border-top:1px solid #e9edf5"><div style="font-size:13px;font-weight:700;color:#15366f;margin:0 0 8px;padding-left:9px;border-left:3px solid #2456a4;line-height:1.3">${esc(title)}</div>${rowTbl(rows)}</div>`:'';
- const badge=(t,bg,fg,dot)=>`<span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:${bg};color:${fg};margin:0 6px 6px 0;border:1px solid rgba(21,54,111,.08)">${dot?`<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${dot};margin-right:6px;vertical-align:middle"></span>`:''}${esc(t)}</span>`;
+ const shortK={'หมวดงาน / ความเร่งด่วน':'หมวด / ระดับ','ผู้แจ้ง / แผนก':'ผู้แจ้ง','วันเวลาที่แจ้ง':'เวลาแจ้ง','สภาพและอาการที่แจ้ง':'อาการที่แจ้ง','รายละเอียดอาการ':'รายละเอียด','ผลการตรวจสอบ':'ผลตรวจ','บันทึกการตรวจสอบ':'หมายเหตุ'};
+ const rowTbl=rows=>`<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-size:13px;line-height:1.5">${rows.map(([k,v],idx)=>{const hi=k==='สาเหตุที่พบ'||k==='วิธีแก้ไข',lbl=shortK[k]||k,bd=idx<rows.length-1?'border-bottom:1px solid #f1f5f9;':'';return `<tr><td width="92" valign="top" style="padding:7px 10px 7px 0;color:#64748b;font-size:12.5px;white-space:nowrap;${bd}">${esc(lbl)}</td><td valign="top" style="padding:7px 0;color:${hi?'#15264a':'#17191c'};font-weight:${hi?'600':'500'};word-break:break-word;${bd}">${esc(v)}</td></tr>`;}).join('')}</table>`;
+ const sec=(title,rows)=>rows.length?`<div style="margin-top:16px;padding-top:14px;border-top:1px solid #edf1f7"><div style="font-size:12.5px;font-weight:700;color:#15366f;margin:0 0 6px;padding-left:8px;border-left:3px solid #2456a4;line-height:1.3">${esc(title)}</div>${rowTbl(rows)}</div>`:'';
+ const badge=(t,bg,fg,dot)=>`<span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:600;background:${bg};color:${fg};margin:0 5px 4px 0;border:1px solid rgba(21,54,111,.08);white-space:nowrap">${dot?`<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${dot};margin-right:5px;vertical-align:middle"></span>`:''}${esc(t)}</span>`;
  const isHi=j.iurg==='S'||j.iurg==='Q';
- const timeStrip=(det.timeCards&&det.timeCards.length)?`<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border-spacing:8px 0;margin:14px -8px 0"><tr>${det.timeCards.map((f,i)=>`<td width="33.33%" valign="top" style="background:#f4f6fb;border:1px solid #e6ebf4;border-radius:10px;padding:10px 12px"><div style="font-size:11.5px;color:#5f6b82;font-weight:500">${esc(f.l)}</div><div style="font-size:17px;font-weight:700;color:${i===2?'#15803d':'#15366f'};margin-top:3px">${esc(f.v)}</div>${f.sub?`<div style="font-size:11px;color:#64748b;margin-top:3px;line-height:1.35">${esc(f.sub)}</div>`:''}</td>`).join('')}</tr></table>`:'';
- return `<div style="background:#f4f6fb;padding:18px 12px;font-family:'IBM Plex Sans Thai','Segoe UI',Tahoma,sans-serif;color:#17191c">
-  <div style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden">
+ const timeLbl=l=>l==='รอช่างกดรับงาน'?'รอช่างรับงาน':l==='รอเริ่มซ่อม (หลังรับงาน)'?'รอเริ่มซ่อม':l;
+ const timeStrip=(det.timeCards&&det.timeCards.length)?`<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;background:#f6f8fc;border:1px solid #e6ebf4;border-radius:10px;border-collapse:separate">${det.timeCards.map((f,i)=>{const bd=i<det.timeCards.length-1?'border-bottom:1px solid #e9eef6;':'';return `<tr><td valign="middle" style="padding:8px 8px 8px 12px;${bd}"><div style="font-size:12.5px;font-weight:600;color:#334155;line-height:1.3">${esc(timeLbl(f.l))}</div>${f.sub?`<div style="font-size:11px;color:#64748b;margin-top:2px;line-height:1.35">${esc(f.sub)}</div>`:''}</td><td align="right" valign="middle" style="padding:8px 12px 8px 6px;white-space:nowrap;font-size:15px;font-weight:700;color:${i===2?'#15803d':'#15366f'};${bd}">${esc(f.v)}</td></tr>`;}).join('')}</table>`:'';
+ const subLine=[det.a.name,det.dept&&det.dept!=='–'?det.dept:''].filter(Boolean).join(' · ');
+ return `<div style="background:#f4f6fb;padding:10px 6px;font-family:'IBM Plex Sans Thai','Segoe UI',Tahoma,sans-serif;color:#17191c">
+  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden">
    <div style="height:4px;background:#15366f;font-size:0;line-height:0">&nbsp;</div>
-   <div style="padding:20px 22px 16px;border-bottom:1px solid #e9edf5;background:#ffffff">
-    <div style="font-size:11px;font-weight:600;letter-spacing:.4px;color:#5f6b82;text-transform:uppercase">Orbray (Thailand) · Production Technology (Machine)</div>
-    <div style="font-size:21px;font-weight:700;color:#15264a;margin-top:6px;line-height:1.3">${esc(j.id)} <span style="color:#94a3b8;font-weight:400">·</span> ${esc(j.m)}</div>
-    ${det.a.name?`<div style="font-size:13.5px;color:#475569;margin-top:2px">${esc(det.a.name)}${ZONES[j.z]?' · '+esc(ZONES[j.z]):''}</div>`:''}
-    <div style="margin-top:12px">
+   <div style="padding:16px 16px 14px;border-bottom:1px solid #edf1f7;background:#ffffff">
+    <div style="font-size:10.5px;font-weight:600;letter-spacing:.35px;color:#64748b;text-transform:uppercase">Orbray (Thailand) · Production Technology</div>
+    <div style="font-size:19px;font-weight:700;color:#15264a;margin-top:4px;line-height:1.25">${esc(j.id)} <span style="color:#94a3b8;font-weight:400">·</span> ${esc(j.m)}</div>
+    ${subLine?`<div style="font-size:12.5px;color:#475569;margin-top:3px;line-height:1.4">${esc(subLine)}</div>`:''}
+    <div style="margin-top:10px">
      ${badge('ปิดงานสำเร็จ','#e6f4ec','#15803d','#22a55a')}
      ${badge(det.urg,isHi?'#fdeeee':'#eef2f9',isHi?'#c62828':'#2456a4')}
      ${badge(det.cat,'#eef2f9','#15366f')}
-     ${det.dept&&det.dept!=='–'?badge(det.dept,'#f4f6fb','#475569'):''}
     </div>
     ${timeStrip}
    </div>
-   <div style="padding:4px 22px 22px">
+   <div style="padding:2px 16px 18px">
     ${sec('ข้อมูลใบแจ้งซ่อม',det.infoRows.slice(2))}
     ${sec('M2 ตรวจสอบหาสาเหตุ',det.m2Rows)}
     ${sec('M5 ซ่อมและปิดงาน',det.m5Rows)}
-    <div style="margin-top:20px;padding-top:16px;border-top:1px solid #e9edf5">
-     <a href="${esc(link)}" style="display:inline-block;padding:10px 20px;background:#15366f;color:#ffffff;text-decoration:none;border-radius:9px;font-size:13.5px;font-weight:600">เปิดดูใบแจ้งซ่อม ${esc(j.id)} &rarr;</a>
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid #edf1f7">
+     <a href="${esc(link)}" style="display:block;text-align:center;padding:11px 16px;background:#15366f;color:#ffffff;text-decoration:none;border-radius:9px;font-size:13.5px;font-weight:600">เปิดดูใบแจ้งซ่อม ${esc(j.id)} &rarr;</a>
     </div>
    </div>
-   <div style="background:#f8fafc;border-top:1px solid #e9edf5;padding:12px 22px;font-size:11.5px;color:#64748b;line-height:1.5">
-    แจ้งเตือนอัตโนมัติจากระบบ <b>Production Technology (Machine)</b> · Orbray (Thailand) Co., Ltd. — กรุณาอย่าตอบกลับอีเมลฉบับนี้
+   <div style="background:#f8fafc;border-top:1px solid #edf1f7;padding:11px 16px;font-size:11px;color:#64748b;line-height:1.5">
+    แจ้งเตือนอัตโนมัติจากระบบ <b>Production Technology (Machine)</b> · Orbray (Thailand) Co., Ltd.
    </div>
   </div>
  </div>`;
