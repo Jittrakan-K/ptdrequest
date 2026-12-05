@@ -50,7 +50,7 @@ const REV = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const state = {
   backend: null, user: undefined, loadError: '', lastSync: null,
   assets: [], workOrders: [], pmPlans: [], parts: [], gauges: [], checklists: [], stockMoves: [], stock: null, tpm: {}, tpmSel: {}, tpmNg: null, af: { q: '', line: '', use: '', page: 0 }, boardAll: false, costYear: new Date().getFullYear(), pmYear: new Date().getFullYear(), pmView: 'list', pmMonth: null, pmDay: null,
-  page: 'board', pg: {}, ver: 0, fitRows: {}, maps: [], mapId: loadPref('cmms.mapId'), mapEdit: false, mapAdding: false, mapNewName: '', mapFilter: '', mapSel: null, mapQ: '', mapLabels: false, mapBusy: false, tv: false, ovRange: 0, ovSel: null, filter: 'active', scope: 'all', quick: false, showDone: false, collapsed: {}, woView: 'table', woQ: '', woStatus: 'all', woPage: 0, woOpen: {}, woFilter: false, selectedWo: null, selectedAsset: null, period: 30, q: '', panel: false, create: null, qr: null, users: [], setup: null, needSetup: false, issued: null, notice: '', importPreview: null,
+  page: 'plant', pg: {}, ver: 0, fitRows: {}, maps: [], mapId: loadPref('cmms.mapId'), mapEdit: false, mapAdding: false, mapNewName: '', mapFilter: '', mapSel: null, mapQ: '', mapLabels: false, mapBusy: false, tv: false, ovRange: 0, ovSel: null, filter: 'active', scope: 'all', quick: false, showDone: false, collapsed: {}, woView: 'table', woQ: '', woStatus: 'all', woPage: 0, woOpen: {}, woFilter: false, selectedWo: null, selectedAsset: null, period: 30, q: '', panel: false, create: null, qr: null, users: [], setup: null, needSetup: false, issued: null, notice: '', importPreview: null,
   form: null, draft: {}, close: { cause: '', action: '' }, cancelWo: null, hideCancelled: loadHideCancelled(), toast: '', canSeed: false, unsubs: []
 };
 
@@ -1859,7 +1859,7 @@ function render() {
   if (state.user.mustChange) { document.body.style.overflow = ''; app.innerHTML = viewFirstPassword(); return; }
   const m = metrics();
   const counts = { work: m.open.length, assets: state.assets.length, pm: m.pmSoon.length, parts: m.low.length, gauges: m.gaugeAlert.length || '' };
-  const nav = Object.entries(PAGES).map(([k, [, label]]) => `<button type="button" data-act="nav" data-id="${k}" ${state.page === k ? 'aria-current="page"' : ''}>${icon(NAV_ICON[k])}<span>${label}</span><span class="n">${counts[k] ?? ''}</span></button>`).join('');
+  const nav = Object.entries(PAGES).filter(([k]) => k === 'plant').map(([k, [, label]]) => `<button type="button" data-act="nav" data-id="${k}" ${state.page === k ? 'aria-current="page"' : ''}>${icon(NAV_ICON[k])}<span>${label}</span><span class="n">${counts[k] ?? ''}</span></button>`).join('');
   const views = { quick: viewQuick, plant: viewPlant, board: viewBoard, work: viewWork, assets: viewAssets, pm: viewPm, parts: viewParts, gauges: viewGauges, report: viewReport, server: viewServer };
   const noRole = !state.user.role;
   const [, , full] = PAGES[state.page];
@@ -2080,7 +2080,7 @@ function listen() {
 }
 
 function go(page) {
-  state.page = PAGES[page] ? page : 'board';
+  state.page = PAGES[page] ? page : 'plant';
   state.mMore.clear();
   state.pg[state.page] = 0;
   state.form = null;
@@ -2874,10 +2874,10 @@ app.addEventListener('submit', (e) => {
 
 /* ---------- เริ่มระบบ ---------- */
 (async function start() {
-  // อ่านหน้าเป้าหมายจาก hash (เช่น #plant, #assets) ถ้าไม่มีเริ่มที่แดชบอร์ด
+  // อ่านหน้าเป้าหมายจาก hash (เช่น #plant) ถ้าไม่มีเริ่มที่แผนผังโรงงาน
   let initP = location.hash.slice(1);
-  if (initP === 'overview') initP = 'board';
-  state.page = PAGES[initP] ? initP : 'board';
+  if (initP === 'overview') initP = 'plant';
+  state.page = PAGES[initP] ? initP : 'plant';
   if (location.hash.slice(1) !== state.page) history.replaceState(null, '', `#${state.page}`);
   render();
   try {
@@ -2910,7 +2910,7 @@ app.addEventListener('submit', (e) => {
       }
       // เข้าสู่ระบบหรือเปิดเว็บใหม่เริ่มที่แดชบอร์ด ยกเว้นหลังตั้งค่าครั้งแรกซึ่งต้องนำเข้าข้อมูลก่อน
       if (state.justSetup && state.canSeed) state.page = 'server';
-      else if (state.justLoggedIn) { state.page = 'board'; history.replaceState(null, '', '#board'); }
+      else if (state.justLoggedIn) { state.page = 'plant'; history.replaceState(null, '', '#plant'); }
       state.justSetup = false; state.justLoggedIn = false;
     } else if (user && !user.mustChange) {
       state.page = 'server';

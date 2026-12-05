@@ -182,16 +182,9 @@ const canExport=()=>isTech()||isSup();
 const CMMS_URL='cmms/index.html?embed=1';
 const CMMS_FULL_URL='cmms/index.html';
 const CMMS_ITEMS=[
- ['board','แดชบอร์ด','board'],
- ['plant','แผนผังโรงงาน','map'],
- ['work','งานซ่อม','list'],
- ['assets','เครื่องจักร','asset'],
- ['pm','แผน PM','cal'],
- ['parts','อะไหล่','package'],
- ['gauges','เครื่องมือวัด','gauge'],
- ['report','รายงาน KPI','kpi']
+ ['plant','แผนผังโรงงาน','map']
 ];
-let cmmsPage='board',cmmsOpen=(()=>{try{return localStorage.getItem('md-cmms-open')==='1';}catch(e){return false;}})(),tvMode=false;
+let cmmsPage='plant',cmmsOpen=(()=>{try{return localStorage.getItem('md-cmms-open')==='1';}catch(e){return false;}})(),tvMode=false;
 window.__ptHost=()=>({FB,firebase:window.firebase,user:meUser,users:DB?DB.users:[],assets:ASSETS,zones:ZONES});
 window.addEventListener('message',e=>{
  if(e.origin!==location.origin||!e.data||e.data.type!=='cmms-nav')return;
