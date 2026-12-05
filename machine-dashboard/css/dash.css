@@ -185,22 +185,23 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
 @media (prefers-reduced-motion: reduce){.pop{animation:none}}
 @media (max-width:640px){.pops{right:12px;bottom:calc(76px + env(safe-area-inset-bottom))}}
 
-/* Overview fits the screen on any desktop or laptop (>= 960x500): auto-scaled via --fz */
+/* Overview fits the screen pixel-for-pixel on every desktop/laptop/TV monitor: virtual canvas >= 1520x860 scaled via transform */
 @media (min-width:960px) and (min-height:500px){
   body.v-home{height:100vh;height:100dvh;overflow:hidden}
   body.v-home .app{height:calc(100vh - var(--top-h,64px));height:calc(100dvh - var(--top-h,64px));min-height:0}
   body.v-home #nav{overflow:auto}
-  body.v-home main#main{height:100%;max-width:none;padding:14px 22px 18px;overflow:hidden;display:flex;flex-direction:column;zoom:var(--fz,1)}
-  .dash{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+  body.v-home main#main{position:relative;height:100%;width:100%;max-width:none;padding:0;overflow:hidden;display:block;zoom:1!important}
+  body.v-home .dash{width:var(--fw,100%);height:var(--fh,100%);transform:scale(var(--fz,1));transform-origin:top left;padding:14px 22px 18px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;overflow:hidden}
   .dash .hzhead{margin:0;align-items:center}
   .dash h1{font-size:24px}
   .dash .hzhead .sub{margin:0}
   .dash>.note{margin:0}
   .dash .kgrid{margin:0;grid-template-columns:minmax(0,3fr) minmax(0,4fr);gap:14px}
-  .dash>:not(.dgrid){flex-shrink:0} /* only the panels give up height; tiles and headings never get squeezed and clipped */
+  .dash>:not(.dgrid){flex-shrink:0}
   .dash .kgrp header{padding:9px 16px 7px}
-  .dash .kt{padding:10px 16px 12px}
-  .dash .kt .kv{font-size:24px}
+  .dash .kt{padding:10px 15px 12px}
+  .dash .kt .kv{font-size:23px}
+  .dash .kt .ks{font-size:12px}
   .dash .dgrid{flex:1;min-height:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px}
   .dash .dgrid>.card{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:16px 18px}
   body.v-home .dash .dgrid>:nth-child(1){grid-area:1/1/3/3}
@@ -217,8 +218,6 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .dash .tw td{padding:7px 6px}
   .dash .qcard>.q,.dash .qcard>.qempty{flex:1 1 0;min-height:0}
   .dash .qcard>.q{overflow:auto}
-  /* workload + machines share one short card: tighter rhythm, and the two halves split whatever height there is */
-  /* bar cards: rows share the card height evenly instead of bunching at the top */
   .dash .hrows{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly}
   .dash .hrows .hbar,.dash .hrows .hbar.drow{margin:0}
   .dash .hbar{gap:12px}
@@ -227,16 +226,11 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .dash .dcard .legend{margin:0 0 12px}
   .dash .dcard .pie-grid{flex:1;min-height:0;align-items:stretch;padding:0;gap:14px}
   .dash .dcard .pie-item{height:100%;min-height:0;justify-content:center;padding:12px 10px;gap:4px}
-  .dash .dcard .pie-svg{width:clamp(78px,min(9.6vw,12.5vh),112px);max-height:calc(100% - 44px)}
+  .dash .dcard .pie-svg{width:106px;height:106px;max-height:calc(100% - 44px)}
   .dash .duo{gap:0;flex:1;min-height:0}
   .dash .duo>div{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
   .dash .duo>div+div{margin-top:12px;padding-top:12px}
   .dash .duo .chd{margin-bottom:4px}
-}
-@media (min-width:960px) and (max-width:2099px) and (min-height:500px){
-  .dash .kt{padding:9px 14px 11px}
-  .dash .kt .kv{font-size:22px}
-  .dash .kt .ks{font-size:12px}
 }
 
 /* scan page (phone first) */
@@ -902,13 +896,36 @@ body.v-cmms main#main{height:100%;max-width:none!important;padding:0!important;m
   .cmms-mobbar button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 }
 
-/* Full-Screen Dashboard Mode (TV / Wall Display) */
+/* Full-Screen Dashboard Mode (TV / Wall Display — exact pixel Fit-Screen on ANY monitor/resolution) */
 .tools #tvBtn.on{background:var(--hz-icon)!important;color:var(--accent)!important}
+html.tv-mode,html.tv-mode body{height:100vh!important;height:100dvh!important;overflow:hidden!important}
 html.tv-mode .top,html.tv-mode #nav{display:none!important}
 html.tv-mode .app{grid-template-columns:minmax(0,1fr)!important;height:100vh!important;height:100dvh!important;min-height:0!important}
-html.tv-mode main#main{height:100vh!important;height:100dvh!important;max-width:none!important}
-html.tv-mode body.v-home main#main{padding:16px 24px 20px!important}
-html.tv-mode body.v-home .dash .hzhead{padding-right:136px}
+html.tv-mode main#main{position:relative;height:100vh!important;height:100dvh!important;width:100%!important;max-width:none!important;padding:0!important;overflow:hidden!important;zoom:1!important}
+html.tv-mode body.v-home .dash{width:var(--fw,1520px)!important;height:var(--fh,860px)!important;transform:scale(var(--fz,1))!important;transform-origin:top left!important;padding:16px 24px 20px!important;box-sizing:border-box!important;display:flex!important;flex-direction:column!important;gap:12px!important;overflow:hidden!important}
+html.tv-mode body.v-home .dash .hzhead{margin:0!important;align-items:center!important;padding-right:136px}
+html.tv-mode body.v-home .dash h1{font-size:24px!important}
+html.tv-mode body.v-home .dash .hzhead .sub{margin:0!important}
+html.tv-mode body.v-home .dash>.note{margin:0!important}
+html.tv-mode body.v-home .dash .kgrid{margin:0!important;grid-template-columns:minmax(0,3fr) minmax(0,4fr)!important;gap:14px!important}
+html.tv-mode body.v-home .dash>:not(.dgrid){flex-shrink:0!important}
+html.tv-mode body.v-home .dash .kgrp header{padding:9px 16px 7px!important}
+html.tv-mode body.v-home .dash .kt{padding:10px 15px 12px!important}
+html.tv-mode body.v-home .dash .kt .kv{font-size:23px!important}
+html.tv-mode body.v-home .dash .kt .ks{font-size:12px!important}
+html.tv-mode body.v-home .dash .dgrid{flex:1!important;min-height:0!important;margin:0!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;gap:14px!important}
+html.tv-mode body.v-home .dash .dgrid>.card{display:flex!important;flex-direction:column!important;min-height:0!important;overflow:hidden!important;padding:16px 18px!important}
+html.tv-mode body.v-home .dash .dgrid>:nth-child(1){grid-area:1/1/3/3!important;order:0!important}
+html.tv-mode body.v-home .dash .dgrid>:nth-child(2){grid-area:1/3/2/5!important;order:0!important}
+html.tv-mode body.v-home .dash .dgrid>:nth-child(3){grid-area:2/3!important;order:0!important}
+html.tv-mode body.v-home .dash .dgrid>:nth-child(4){grid-area:2/4!important;order:0!important}
+html.tv-mode body.v-home .dash .dcard .pie-grid{flex:1!important;min-height:0!important;align-items:stretch!important;padding:0!important;gap:14px!important}
+html.tv-mode body.v-home .dash .dcard .pie-item{height:100%!important;min-height:0!important;justify-content:center!important;padding:12px 10px!important;gap:4px!important}
+html.tv-mode body.v-home .dash .dcard .pie-svg{width:106px!important;height:106px!important;max-height:calc(100% - 44px)!important}
+html.tv-mode body.v-home .dash .qcard>.q,html.tv-mode body.v-home .dash .qcard>.qempty{flex:1 1 0!important;min-height:0!important}
+html.tv-mode body.v-home .dash .fcard .feed{display:flex!important;flex-direction:column!important;gap:8px!important;flex:1!important;min-height:0!important;overflow:auto!important}
+html.tv-mode body.v-home .dash .hrows{flex:1!important;min-height:0!important;display:flex!important;flex-direction:column!important;justify-content:space-evenly!important}
+html.tv-mode body.v-home .dash .hrows .hbar{margin:0!important}
 .tv-exit{position:fixed;top:12px;right:14px;z-index:180;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 86%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:var(--ink);font:500 12.5px/1 "IBM Plex Sans Thai",system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 24px -8px var(--hz-shadow);opacity:.42;transition:opacity .18s var(--ease),background-color .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease)}
 .tv-exit:hover,.tv-exit:focus-visible{opacity:1;background:var(--panel);border-color:var(--accent-line);color:var(--accent);outline:none}
 .tv-exit svg.i{width:15px;height:15px;margin:0}
