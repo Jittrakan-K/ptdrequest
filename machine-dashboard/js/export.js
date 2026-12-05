@@ -2222,6 +2222,7 @@ function triggerBlobDownload(blob, filename) {
 }
 
 async function runFormalExport(fmt, jobs, label, fileTag, periodYM) {
+  if (typeof canExport === 'function' && !canExport()) return toast('บัญชีสิทธิ์ดูอย่างเดียวไม่สามารถส่งออกรายงานได้');
   if (!jobs || !jobs.length) return toast('ไม่มีข้อมูลใบแจ้งซ่อมในช่วงที่เลือก');
   const names = { xlsx: 'Excel (.xlsx)', pptx: 'PowerPoint (.pptx)', docx: 'Word (.docx)' };
   toast(`กำลังสร้างรายงาน ${names[fmt] || fmt} (${jobs.length} งาน)...`);
@@ -2248,6 +2249,7 @@ async function runFormalExport(fmt, jobs, label, fileTag, periodYM) {
 }
 
 async function exportDialog(defaultPeriod) {
+  if (typeof canExport === 'function' && !canExport()) return toast('บัญชีสิทธิ์ดูอย่างเดียวไม่สามารถส่งออกรายงานได้');
   const months = [...new Set(DB.jobs.map(j => (j.repAt || '').slice(0, 7)).filter(Boolean))].sort().reverse();
   const cur = now().slice(0, 7);
   if (!months.includes(cur)) months.unshift(cur);

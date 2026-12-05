@@ -178,6 +178,7 @@ const tName=u=>u?(u.team||u.name):'';
 const TECHS=()=>DB.users.filter(u=>u.active&&u.roles.includes('tech')).map(tName);
 const isTech=()=>has('tech')||has('admin'); // the admin can also claim, join and update jobs
 const isSup=()=>has('supervisor')||has('admin');
+const canExport=()=>isTech()||isSup();
 const NAV=[
  {g:'ติดตามงาน'},{v:'home',ic:'overview',t:'ภาพรวม'},{v:'list',ic:'list',t:'รายการงาน',s:'รายการ'},{v:'report',ic:'pie',t:'รายงานประจำเดือน',s:'รายงาน'},{v:'tpm',ic:'tpm',t:'ทบทวน TPM',s:'TPM'},
  {g:'แจ้งซ่อม'},{v:'new',ic:'plus',t:'แจ้งซ่อมเครื่องจักร',s:'แจ้งซ่อม',pub:true},
@@ -649,7 +650,7 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
   <tr class="tot"><td>รวม</td><td class="num">${C.reduce((a,r)=>a+r.n,0)}</td>${TH_M.map((m,ci)=>`<td class="num ${ci===selM?'sel':''}">${C.reduce((a,r)=>a+r.fin[ci],0)||''}</td>`).join('')}${hasNext?`<td class="num">${C.reduce((a,r)=>a+r.next,0)||''}</td>`:''}<td class="num opn">${C.reduce((a,r)=>a+r.open,0)}</td></tr></tbody></table>`;
  const ins=C.map(r=>r.n).slice(0,Y===new Date().getFullYear()?new Date().getMonth()+1:12),outs=ins.map((_,i)=>DB.jobs.filter(j=>!isOpen(j)&&closedAt(j).startsWith(Y+'-'+pad(i+1))).length);
  return `<div class="rhead"><div><h1>รายงานประจำเดือน</h1><p class="sub">Machine and Maintenance Team ข้อมูลจากใบแจ้งซ่อมในระบบ</p></div>
-  <div class="row exp-btns"><select id="rM" aria-label="เดือนของรายงาน">${opts.map(k=>`<option value="${k}" ${k===RM?'selected':''}>${mName(k)}</option>`).join('')}</select><button type="button" class="btn exp-xl" id="rX">${ico('sheet')}Excel</button><button type="button" class="btn exp-ppt" id="rPpt">${ico('slides')}PowerPoint</button><button type="button" class="btn exp-doc" id="rDoc">${ico('doc')}Word</button></div></div>
+  <div class="row exp-btns"><select id="rM" aria-label="เดือนของรายงาน">${opts.map(k=>`<option value="${k}" ${k===RM?'selected':''}>${mName(k)}</option>`).join('')}</select>${canExport()?`<button type="button" class="btn exp-xl" id="rX">${ico('sheet')}Excel</button><button type="button" class="btn exp-ppt" id="rPpt">${ico('slides')}PowerPoint</button><button type="button" class="btn exp-doc" id="rDoc">${ico('doc')}Word</button>`:''}</div></div>
  <div class="card"><div class="chd"><div><h2>1. งานแจ้งซ่อม ${mName(RM)} แยกแผนก</h2><p class="m">งานเข้า ${S.all.n} งาน เสร็จภายในเดือน ${S.all.f} งาน (${pctT(S.all.f,S.all.n)}) เฉลี่ย ${(S.all.n/days).toFixed(1)} งานต่อวัน</p></div></div>
   <div class="tw"><table class="rtab"><thead>${head}</thead><tbody>${S.Z.map(x=>tr(esc(ZDEPT[x.z]),x)).join('')}${tr('รวม',S.all,'tot')}
   <tr class="pct"><td>สัดส่วน</td><td></td>${S.all.t.map(v=>`<td class="num">${pctT(v,S.all.n)}</td>`).join('')}<td class="num">${pctT(S.all.f,S.all.n)}</td><td class="num">${pctT(S.all.n-S.all.f,S.all.n)}</td><td></td></tr></tbody></table></div></div>
@@ -661,9 +662,9 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
  <p class="m mt">แผน TPM Maintenance (Plan / Complete / Pending) ยังไม่มีในระบบนี้ ต้องเพิ่มระบบแผน PM ก่อนจึงจะรายงานส่วนนั้นได้</p>`;}
 function bindReport(){$('#rM').onchange=e=>{RM=e.target.value;route();};
  const rJobs=()=>DB.jobs.filter(j=>(j.repAt||'').startsWith(RM)).slice().sort((a,b)=>(a.repAt||'').localeCompare(b.repAt||''));
- $('#rX').onclick=()=>runFormalExport('xlsx',rJobs(),mName(RM),RM,RM);
- $('#rPpt').onclick=()=>runFormalExport('pptx',rJobs(),mName(RM),RM,RM);
- $('#rDoc').onclick=()=>runFormalExport('docx',rJobs(),mName(RM),RM,RM);}
+ if($('#rX'))$('#rX').onclick=()=>runFormalExport('xlsx',rJobs(),mName(RM),RM,RM);
+ if($('#rPpt'))$('#rPpt').onclick=()=>runFormalExport('pptx',rJobs(),mName(RM),RM,RM);
+ if($('#rDoc'))$('#rDoc').onclick=()=>runFormalExport('docx',rJobs(),mName(RM),RM,RM);}
 
 /* ================= หน้า: ภาพรวม ================= */
 let HF={p:'month',z:'',c:'',u:''};
@@ -743,7 +744,7 @@ function vHome(){
  const cnt={};inP.forEach(j=>cnt[j.m]=(cnt[j.m]||0)+1);
  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
  return `<div class="hz dash"><div class="hzhead"><div><p class="crumb">ติดตามงาน / ภาพรวม</p><h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร – ${thDT(nw)}</p></div>
- <div class="hfil" role="group" aria-label="ตัวกรอง">${segP()}<select id="hZ" aria-label="พื้นที่"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),HF.z)}</select><select id="hC" aria-label="หมวดงาน"><option value="">ทุกหมวดงาน</option>${opt(CATK.map(c=>[c,c]),HF.c)}</select><button type="button" class="btn sm" id="hExp" title="ส่งออกรายงานทางการ Excel / PowerPoint / Word">${ico('doc')}ส่งออกรายงาน</button></div></div>
+ <div class="hfil" role="group" aria-label="ตัวกรอง">${segP()}<select id="hZ" aria-label="พื้นที่"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),HF.z)}</select><select id="hC" aria-label="หมวดงาน"><option value="">ทุกหมวดงาน</option>${opt(CATK.map(c=>[c,c]),HF.c)}</select>${canExport()?`<button type="button" class="btn sm" id="hExp" title="ส่งออกรายงานทางการ Excel / PowerPoint / Word">${ico('doc')}ส่งออกรายงาน</button>`:''}</div></div>
  ${storageOK?'':'<div class="note bad">เชื่อมต่อฐานข้อมูลไม่ได้ – ตรวจสอบอินเทอร์เน็ต แล้วรีเฟรชหน้านี้</div>'}
  <div class="kgrid mt"><section class="kgrp" aria-label="สถานะปัจจุบัน"><header><h2>สถานะปัจจุบัน</h2><span>ข้อมูลเรียลไทม์</span></header><div class="krow">
    ${T(open.length,'งาน','งานซ่อมค้างทั้งหมด','ทุกขั้นตอนที่ยังไม่ปิดงาน','var(--chart-1)',{st:'open'},0)}
@@ -898,7 +899,7 @@ function filtered(){const q=LF.q.trim().toLowerCase();return DB.jobs.filter(j=>{
  if(/^M\d$/.test(LF.st)&&k!==LF.st)return false;if(LF.z&&j.z!==LF.z)return false;if(LF.c&&catOf(j)!==LF.c)return false;
  if(q){const a=AMAP[j.m]||{};if(![j.id,j.m,a.name,j.need,j.reqNeed,j.reqName,...j.techs].join(' ').toLowerCase().includes(q))return false;}return true;}).sort((a,b)=>b.repAt.localeCompare(a.repAt));}
 function vList(){const L=filtered(),P=L.slice(page*PAGE,page*PAGE+PAGE),pages=Math.max(1,Math.ceil(L.length/PAGE));
- return `<div class="lhead"><div><h1>รายการงาน</h1><p class="sub">พบ ${L.length} งาน คลิกแถวเพื่อเปิดรายละเอียดและอัปเดตขั้นตอน</p></div><button class="btn" type="button" id="lX">${ico('doc')}ส่งออกรายงาน</button></div>
+ return `<div class="lhead"><div><h1>รายการงาน</h1><p class="sub">พบ ${L.length} งาน คลิกแถวเพื่อเปิดรายละเอียดและอัปเดตขั้นตอน</p></div>${canExport()?`<button class="btn" type="button" id="lX">${ico('doc')}ส่งออกรายงาน</button>`:''}</div>
  <div class="filters card"><label class="q"><span class="vh">ค้นหา</span>${ico('search')}<input type="search" id="lQ" value="${esc(LF.q)}" placeholder="ค้นหาเลขที่ เครื่อง อาการ ผู้แจ้ง หรือช่าง"></label>
   <label><span class="vh">สถานะ</span><select id="lSt">${opt([['','ทั้งหมด'],['open','ยังไม่ปิด'],['bd','Breakdown ที่ยังไม่ปิด'],['parts','รออนุมัติ / รออะไหล่'],...Object.keys(MSTEPS).map(k=>[k,k+' '+MSTEPS[k][1]]),['closed','ปิดงานแล้ว']],LF.st)}</select></label>
   <label><span class="vh">พื้นที่</span><select id="lZ"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),LF.z)}</select></label>
@@ -1294,7 +1295,7 @@ function actionSec(j,k){const u=meUser();
   <label class="mt"><span>รายละเอียดอาการ (แก้ไขเพิ่มเติมได้) <b class="req">*</b></span><textarea name="need" maxlength="1000">${esc(j.need)}</textarea></label>
   <label class="mt"><span>ความเร่งด่วน (Job Level) <b class="req">*</b></span><select name="iurg"><option value="">– เลือกระดับ –</option>${Object.entries(IURG).map(([k2,[t2,l2]])=>`<option value="${k2}" ${j.iurg===k2?'selected':''}>${esc(l2)}</option>`).join('')}</select></label>`;
  if(k==='M2'){body=`${cls}<label class="mt"><span>ผลการตรวจสอบ <b class="req">*</b></span></label><div class="choice"><label><input type="radio" name="route" value="fix" ${j.route!=='buy'?'checked':''}><span>แก้ไขได้ทันที<small>ไม่ต้องซื้ออะไหล่ ไปขั้นซ่อมและปิดงาน</small></span></label><label><input type="radio" name="route" value="buy" ${j.route==='buy'?'checked':''}><span>ต้องซื้ออะไหล่ / มีค่าใช้จ่าย<small>ไปขั้นใบเสนอราคาและอนุมัติ</small></span></label></div>
-  <label class="mt">บันทึกการตรวจสอบ<textarea name="note" maxlength="1000">${esc(rd&&rd.note||'')}</textarea></label><div class="g2 mt">${by}${tm}</div>`;btn='บันทึกผลตรวจสอบ';}
+  <label class="mt">บันทึกการตรวจสอบ<textarea name="note" maxlength="1000">${esc(rd&&rd.note||'')}</textarea></label><div class="g2 mt">${by}${tm}</div>`;btn='บันทึกผลและเริ่มซ่อม';}
  if(k==='M3'){const dec=rd&&rd.dec==='no'?'no':'ok';body=`<label><span>ผลการพิจารณาของผู้แจ้ง <b class="req">*</b></span></label><div class="choice"><label><input type="radio" name="dec" value="ok" ${dec!=='no'?'checked':''}><span>อนุมัติ<small>ไปขั้นสั่งซื้อ</small></span></label><label><input type="radio" name="dec" value="no" ${dec==='no'?'checked':''}><span>ไม่อนุมัติ<small>ปิดงานโดยไม่ดำเนินการ</small></span></label></div><label class="mt">หมายเหตุ / เหตุผล<textarea name="note" maxlength="1000">${esc(rd&&rd.note||'')}</textarea></label><div class="g2 mt">${by}${tm}</div>`;}
  if(k==='M4'){body=`<label>หมายเหตุ (เลข PR / ผู้ขาย)<input type="text" name="note" maxlength="200" value="${esc(rd&&rd.note||'')}"></label><div class="g2 mt">${by}${tm}</div>`;btn='ได้รับอะไหล่แล้ว';}
  if(k==='M5'){body=`<label><span>สาเหตุที่พบ <b class="req">*</b></span><textarea name="rcause" maxlength="1000">${esc(j.rcause||'')}</textarea></label><label class="mt"><span>วิธีแก้ไข <b class="req">*</b></span><textarea name="fix" maxlength="1000">${esc(j.fix&&!j.fix.startsWith('ไม่ดำเนินการ')?j.fix:'')}</textarea></label><div class="mt">${tpmForm(j,true)}</div><div class="g2 mt">${by}${tm}</div>`;btn='ซ่อมเสร็จ ปิดงาน';}
