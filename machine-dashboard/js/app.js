@@ -316,7 +316,7 @@ function renderShell(){
 const crumb=v=>{let g='';for(const n of NAV){if(n.g)g=n.g;else if(n.v===v)return `<p class="crumb">${g} / ${n.t}</p>`;}return '';};
 function fitZoom(){const nav=document.getElementById('nav'),nw=nav&&nav.offsetParent?nav.offsetWidth:0,z=Math.max(.62,Math.min(1.2,(innerWidth-nw)/1500,(innerHeight-64)/860));document.documentElement.style.setProperty('--fz',z.toFixed(3));}
 addEventListener('resize',fitZoom);
-function route(){document.body.classList.toggle('v-home',curView==='home');fitZoom();if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
+function route(){document.body.classList.toggle('v-home',curView==='home');document.body.classList.toggle('v-new',curView==='new');document.body.classList.toggle('v-users',curView==='users');fitZoom();if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
  if(ME&&!dataReady&&curView!=='new'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';return;}
  $('#main').innerHTML=(curView==='home'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();
  if(openAfter&&ME&&dataReady){const id=openAfter;openAfter='';if(location.hash.startsWith('#j='))try{history.replaceState(null,'','#'+curView);}catch(e){}if(DB.jobs.some(x=>x.id===id))openJob(id);else toast('ไม่พบใบแจ้งซ่อม '+id);}}
@@ -349,34 +349,42 @@ function vNew(){
    ${phNote}
    <p class="m" style="margin:0 0 16px">เขียนเลขนี้ลงบนใบแจ้งซ่อมกระดาษ เพื่อใช้อ้างอิงและติดตามงาน · ระบบแจ้งเตือนช่างทุกคนแล้ว</p>
    <button class="btn pri" id="dNew" type="button">แจ้งซ่อมใบใหม่</button></div>`;}}
- return `<h1>แจ้งซ่อมเครื่องจักร</h1><p class="sub">กรอกจากใบแจ้งซ่อม · ไม่ต้องเข้าสู่ระบบ · บันทึกแล้วระบบจะรันเลขที่และแจ้งเตือนแผนกที่เกี่ยวข้องและทีมช่างอัตโนมัติ</p>
- <form class="card" id="frm" novalidate style="max-width:980px">
-  <div class="sec" style="margin-top:0"><h2><span class="sn">1</span>ข้อมูลผู้แจ้ง (จากใบแจ้งซ่อม)</h2><div class="g2">
-   <label><span>ชื่อผู้แจ้ง <b class="req">*</b></span><input type="text" name="reqName" autocomplete="off" maxlength="80"><em class="ferr"></em></label>
-   <label><span>วันเวลาที่แจ้ง <b class="req">*</b></span><input type="datetime-local" name="repAt" value="${now()}"><em class="ferr"></em></label></div></div>
-  <div class="sec"><h2><span class="sn">2</span>เครื่องจักร</h2><div class="g2">
-   <label><span>พื้นที่</span><select name="zone"><option value="">ทุกพื้นที่</option>${Object.entries(ZONES).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
-   <label><span>แผนก</span><select name="dept"><option value="">เลือกแผนก</option>${[...new Set(Object.values(ZDEPT))].map(d=>`<option>${esc(d)}</option>`).join('')}</select></label>
-   <label class="full"><span>รหัส / ชื่อเครื่อง <b class="req">*</b></span><div class="cbx"><input type="text" name="mq" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mList" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" placeholder="พิมพ์รหัสหรือชื่อเครื่อง เช่น CTS-009 หรือ PAIL"><input type="hidden" name="machine"><ul id="mList" class="cblist" role="listbox" aria-label="เครื่องจักรที่ตรงกับที่พิมพ์" hidden></ul></div><em class="ferr"></em></label></div>
-   <div class="note mt" id="minfo">ยังไม่ได้เลือกเครื่อง</div></div>
-  <div class="sec"><h2><span class="sn">3</span>สภาพและอาการ</h2>
-   <label><span>รายละเอียดสภาพเครื่องและอาการที่พบ <b class="req">*</b></span><textarea name="reqNeed" maxlength="1000" placeholder="เขียนตามที่ผู้แจ้งระบุในใบแจ้งซ่อม เช่น เครื่องหยุด ขึ้น Alarm ที่หน้าจอ มีเสียงดังที่ Spindle"></textarea><em class="ferr"></em></label>
-   <div class="sugg" id="sugg" hidden><span class="m">เลือกจากที่เคยแจ้ง</span><div id="suggL"></div></div>
-   <div class="ph-block" id="phBlock">
-    <div class="ph-head"><span class="ph-label">รูปภาพหน้างาน / อาการที่พบ <span class="m">(ไม่บังคับ · แนบได้ไม่จำกัด)</span></span><span class="ph-cnt" id="phCnt" hidden></span></div>
-    <div class="ph-bar">
-     <button type="button" class="btn ph-btn" id="phCamBtn">${PH_ICO.cam}<span>ถ่ายรูปหน้างาน</span></button>
-     <button type="button" class="btn ph-btn" id="phPickBtn">${PH_ICO.img}<span>แนบรูปภาพ</span></button>
-     <input type="file" id="phPick" accept="image/*" multiple hidden>
+ return `<div class="new-wrap">
+  <div class="new-head"><h1>แจ้งซ่อมเครื่องจักร</h1><p class="sub">กรอกจากใบแจ้งซ่อม · ไม่ต้องเข้าสู่ระบบ · บันทึกแล้วระบบจะรันเลขที่และแจ้งเตือนแผนกที่เกี่ยวข้องและทีมช่างอัตโนมัติ</p></div>
+  <form class="card frm-sheet" id="frm" novalidate>
+   <div class="frm-cols">
+    <div class="frm-col">
+     <div class="sec"><h2><span class="sn">1</span>ข้อมูลผู้แจ้ง (จากใบแจ้งซ่อม)</h2><div class="g2">
+      <label><span>ชื่อผู้แจ้ง <b class="req">*</b></span><input type="text" name="reqName" autocomplete="off" maxlength="80" placeholder="เช่น สมชาย ใจดี"><em class="ferr"></em></label>
+      <label><span>วันเวลาที่แจ้ง <b class="req">*</b></span><input type="datetime-local" name="repAt" value="${now()}"><em class="ferr"></em></label></div></div>
+     <div class="sec"><h2><span class="sn">2</span>เครื่องจักร</h2><div class="g2">
+      <label><span>พื้นที่</span><select name="zone"><option value="">ทุกพื้นที่</option>${Object.entries(ZONES).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+      <label><span>แผนก</span><select name="dept"><option value="">เลือกแผนก</option>${[...new Set(Object.values(ZDEPT))].map(d=>`<option>${esc(d)}</option>`).join('')}</select></label>
+      <label class="full"><span>รหัส / ชื่อเครื่อง <b class="req">*</b></span><div class="cbx"><input type="text" name="mq" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mList" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" placeholder="พิมพ์รหัสหรือชื่อเครื่อง เช่น CTS-009 หรือ PAIL"><input type="hidden" name="machine"><ul id="mList" class="cblist" role="listbox" aria-label="เครื่องจักรที่ตรงกับที่พิมพ์" hidden></ul></div><em class="ferr"></em></label></div>
+      <div class="note minfo-bar" id="minfo">ยังไม่ได้เลือกเครื่อง</div></div>
     </div>
-    <div class="ph-prog" id="phProg" role="status" hidden><span id="phProgT"></span><div class="ph-pbar"><i id="phProgB"></i></div></div>
-    <div class="ph-grid" id="phGrid" hidden></div>
-   </div></div>
-  <div class="sec"><h2><span class="sn">4</span>ประเภทงาน</h2>
-   <div class="choice" id="typeChoice">${CATS.map(([v,t,d])=>`<label><input type="radio" name="cat" value="${esc(v)}"><span>${esc(v==='M/C Repair'?'Repair':v)}<small>${esc(t)}: ${esc(d)}</small></span></label>`).join('')}</div><em class="ferr" data-for="cat"></em>
-   <p class="m" style="margin:8px 0 0">ช่างจะยืนยันประเภทงานและประเมินความเร่งด่วนตอนตรวจสอบ</p></div>
-  <div class="actions"><button type="button" class="btn" id="frmReset">ล้างฟอร์ม</button><button type="button" class="btn pri" id="frmGo">บันทึกใบแจ้งซ่อม</button></div>
- </form>`;}
+    <div class="frm-col frm-col-r">
+     <div class="sec sec-sym"><h2><span class="sn">3</span>สภาพและอาการ</h2>
+      <label class="sym-field"><span>รายละเอียดสภาพเครื่องและอาการที่พบ <b class="req">*</b></span><textarea name="reqNeed" maxlength="1000" placeholder="เขียนตามที่ผู้แจ้งระบุในใบแจ้งซ่อม เช่น เครื่องหยุด ขึ้น Alarm ที่หน้าจอ มีเสียงดังที่ Spindle"></textarea><em class="ferr"></em></label>
+      <div class="sugg" id="sugg" hidden><span class="m">เลือกจากที่เคยแจ้ง</span><div id="suggL"></div></div>
+      <div class="ph-block" id="phBlock">
+       <div class="ph-row">
+        <div class="ph-head"><span class="ph-label">รูปภาพหน้างาน / อาการที่พบ <span class="m">(ไม่บังคับ · แนบได้ไม่จำกัด)</span></span><span class="ph-cnt" id="phCnt" hidden></span></div>
+        <div class="ph-bar">
+         <button type="button" class="btn sm ph-btn" id="phCamBtn">${PH_ICO.cam}<span>ถ่ายรูปหน้างาน</span></button>
+         <button type="button" class="btn sm ph-btn" id="phPickBtn">${PH_ICO.img}<span>แนบรูปภาพ</span></button>
+         <input type="file" id="phPick" accept="image/*" multiple hidden>
+        </div>
+       </div>
+       <div class="ph-prog" id="phProg" role="status" hidden><span id="phProgT"></span><div class="ph-pbar"><i id="phProgB"></i></div></div>
+       <div class="ph-grid" id="phGrid" hidden></div>
+      </div></div>
+    </div>
+   </div>
+   <div class="sec sec-type"><h2><span class="sn">4</span>ประเภทงาน</h2>
+    <div class="choice" id="typeChoice">${CATS.map(([v,t,d])=>`<label><input type="radio" name="cat" value="${esc(v)}"><span>${esc(v==='M/C Repair'?'Repair':v)}<small>${esc(t)}: ${esc(d)}</small></span></label>`).join('')}</div><em class="ferr" data-for="cat"></em></div>
+   <div class="frm-foot"><p class="m">ช่างจะยืนยันประเภทงานและประเมินความเร่งด่วนตอนตรวจสอบ</p><div class="actions"><button type="button" class="btn" id="frmReset">ล้างฟอร์ม</button><button type="button" class="btn pri" id="frmGo">บันทึกใบแจ้งซ่อม</button></div></div>
+  </form></div>`;}
 function bindNew(){
  if($('#dNew')){$('#dNew').onclick=()=>{lastDone=null;lastPhotoRes=null;newPhotos=[];route();setTimeout(()=>{const f=$('#frm');if(f)f.reqName.focus();},0);};
   $('#dCopy').onclick=()=>{const t=$('#dNo').textContent,ok=()=>toast('คัดลอก '+t+' แล้ว');try{navigator.clipboard.writeText(t).then(ok,()=>{});}catch(e){}};

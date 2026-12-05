@@ -591,9 +591,59 @@ html.dark .fc.overdue,:root[data-theme="dark"] .fc.overdue{background:#241515;bo
   body.v-home .dgrid>.fcard{order:-1}
 }
 
-/* new-request form: the sections are parts of one sheet, divided by rules rather than boxed again inside the card */
-#frm .sec{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none;margin:0;padding:20px 0 4px}
-#frm .sec:first-child{border-top:0;padding-top:0}
+/* new-request form: balanced 2-column desktop sheet, clean 1-column mobile stack */
+body.v-new main#main{max-width:1180px}
+.new-wrap{max-width:100%}
+.new-head{margin-bottom:14px}
+.new-head h1{margin:0 0 4px}
+.new-head .sub{margin:0}
+#frm.frm-sheet{padding:24px 26px 20px;max-width:none}
+#frm .ferr:empty{display:none}
+#frm .frm-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 28px;align-items:stretch}
+#frm .frm-col{display:flex;flex-direction:column;min-width:0}
+#frm .frm-col-r{padding-left:28px;border-left:1px solid var(--line)}
+#frm .sec{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none;margin:0;padding:18px 0 0}
+#frm .frm-col>.sec:first-child{border-top:0;padding-top:0}
+#frm .frm-col>.sec+.sec{margin-top:18px}
+#frm .sec>h2{display:flex;align-items:center;gap:9px;margin:0 0 12px;font-size:15px;font-weight:600;color:var(--ink)}
+#frm .sec .sn{margin-right:0;width:24px;height:24px;border-radius:7px;background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:12.5px;flex:none}
+#frm .g2{gap:12px 14px}
+#frm .minfo-bar{margin:10px 0 0;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.45}
+#frm .sec-sym{flex:1;display:flex;flex-direction:column}
+#frm .sym-field{flex:1;display:flex;flex-direction:column}
+#frm .sym-field textarea{flex:1;min-height:124px;resize:vertical}
+#frm .sugg{margin-top:10px}
+#frm .ph-block{margin-top:14px;padding-top:14px;border-top:1px dashed var(--line2)}
+#frm .ph-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#frm .ph-head{margin:0;min-width:0}
+#frm .ph-bar{display:flex;align-items:center;gap:8px;flex:none}
+#frm .ph-bar .ph-btn{height:34px;padding:0 12px;font-size:13px;white-space:nowrap}
+#frm .sec-type{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+#frm .choice{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#frm .choice label{padding:12px 14px;border-radius:11px;min-height:100%;align-items:flex-start;gap:10px;background:var(--panel2);transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+#frm .choice label:hover{border-color:var(--accent-line)}
+#frm .choice label:has(input:checked){background:var(--accent-soft);border-color:var(--accent-line)}
+#frm .choice label input{margin-top:3px;flex:none;accent-color:var(--accent)}
+#frm .choice label small{margin-top:3px;line-height:1.45}
+#frm .frm-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+#frm .frm-foot>p{margin:0;font-size:13px}
+#frm .frm-foot .actions{margin:0;gap:10px}
+#frm .frm-foot .actions .btn{min-width:110px;height:40px}
+@media (max-width:960px){
+  #frm.frm-sheet{padding:18px 16px}
+  #frm .frm-cols{grid-template-columns:1fr;gap:0}
+  #frm .frm-col-r{padding-left:0;border-left:0;margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
+  #frm .sym-field textarea{min-height:96px}
+  #frm .choice{grid-template-columns:1fr;gap:8px}
+}
+@media (max-width:640px){
+  #frm .ph-row{flex-direction:column;align-items:stretch;gap:8px}
+  #frm .ph-bar{width:100%}
+  #frm .ph-bar .ph-btn{flex:1 1 0;height:40px;justify-content:center}
+  #frm .frm-foot{flex-direction:column;align-items:stretch;gap:10px}
+  #frm .frm-foot .actions{width:100%}
+  #frm .frm-foot .actions .btn{flex:1 1 0}
+}
 
 /* signed out on a phone there is only the request form: no bottom menu */
 @media (max-width:880px){body.anon #nav{display:none}body.anon main{padding-bottom:calc(32px + env(safe-area-inset-bottom))}}
