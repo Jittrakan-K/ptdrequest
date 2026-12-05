@@ -607,29 +607,32 @@ function periodStart(){const d=new Date(),y=d.getFullYear(),m=d.getMonth();retur
 const inPrev=t=>{const R=prevRange();if(!R||!t)return false;const x=new Date(t);return x>=R[0]&&x<R[1];};
 const PREVL={month:'เดือนก่อน',m3:'3 เดือนก่อนหน้า',year:'ปีก่อน'};
 const delta=(now_,prev)=>{const L=PREVL[HF.p];if(!L)return '';if(!prev)return `${L}ไม่มีงานแจ้งซ่อม`;const d=Math.round((now_-prev)/prev*100);return d===0?`เท่ากับ${L}`:`${d>0?'+':'−'}${Math.abs(d)}% จาก${L}`;};
-/* jobs in the period by factory, shown as 3 Pie Charts split by job type */
+/* jobs in the period by factory, shown as 3 sleek CMMS-style Donut Charts split by job type */
 function deptPies(L){
  const zones=Object.keys(ZONES).filter(z=>!HF.z||z===HF.z);
  const rows=zones.map(z=>{const js=L.filter(j=>j.z===z),segs=[...CATK,''].map(c=>({c,n:js.filter(j=>catOf(j)===c).length}));return {z,js,segs,done:js.filter(j=>!isOpen(j)).length};});
- const C=2*Math.PI*35;
+ const R=52,C=2*Math.PI*R;
  const pie=r=>{
   const tot=r.js.length;
+  const active=r.segs.filter(s=>s.n>0);
+  const gap=active.length>1?3.2:0;
   let off=0,arcs='';
   if(tot>0){
-   r.segs.filter(s=>s.n>0).forEach(s=>{
+   active.forEach(s=>{
     const len=(s.n/tot)*C;
-    arcs+=`<circle cx="50" cy="50" r="35" fill="none" stroke="${CC[s.c]}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`;
+    const dash=Math.max(2,len-gap);
+    arcs+=`<circle cx="70" cy="70" r="${R}" fill="none" stroke="${CC[s.c]}" stroke-width="15" stroke-dasharray="${dash.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off-gap/2).toFixed(2)}"/>`;
     off+=len;
    });
   }
   const tipLines=[ZDEPT[r.z],tot?`ทั้งหมด ${tot} งาน (เสร็จ ${r.done} · ค้าง ${tot-r.done})`:'ยังไม่มีงานแจ้งซ่อมในช่วงนี้',
-   ...r.segs.filter(s=>s.n>0).map(s=>`${CSHORT[s.c]}: ${s.n} งาน (${Math.round(s.n/tot*100)}%)`)];
+   ...active.map(s=>`${CSHORT[s.c]}: ${s.n} งาน (${Math.round(s.n/tot*100)}%)`)];
   return `<button type="button" class="pie-item ${tot?'':'zero'}" data-golist='${JSON.stringify({z:r.z,st:''})}' data-tip="${esc(tipLines.join('\n'))}">
-   <svg class="pie-svg" viewBox="0 0 100 100" aria-hidden="true">
-    <circle cx="50" cy="50" r="35" fill="none" stroke="var(--hz-track)" stroke-width="18"/>
-    <g transform="rotate(-90 50 50)">${arcs}</g>
-    <text x="50" y="48" text-anchor="middle" class="pie-num">${tot}</text>
-    <text x="50" y="63" text-anchor="middle" class="pie-unit">งาน</text>
+   <svg class="pie-svg" viewBox="0 0 140 140" role="img" aria-label="${esc(ZDEPT[r.z]+' '+tot+' งาน')}">
+    ${tot?'':`<circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--hz-track)" stroke-width="15"/>`}
+    <g transform="rotate(-90 70 70)">${arcs}</g>
+    <text x="70" y="67" text-anchor="middle" class="pie-num">${tot.toLocaleString('th-TH')}</text>
+    <text x="70" y="88" text-anchor="middle" class="pie-unit">งาน</text>
    </svg>
    <b class="pie-name">${esc(ZSHORT[r.z]||ZDEPT[r.z])}</b>
    <small class="pie-sub">เสร็จ ${r.done} · ค้าง ${tot-r.done}</small>
@@ -1298,7 +1301,7 @@ function doAct(j,k,f){const u=meUser();if(!u)return;const fd=new FormData(f),ti=
  if(k==='M5'&&j.arrive&&t<j.arrive.t){err.textContent='เวลาปิดงานต้องไม่ก่อนเวลาเริ่มซ่อม ('+enDT(j.arrive.t)+')';return;}
  const prev=jRoute(j).filter(s=>j.done[s]).map(s=>j.done[s].t).sort().pop();if(prev&&t<prev){err.textContent='เวลาต้องไม่ก่อนขั้นตอนที่แล้ว ('+thDT(prev)+')';return;}
  if(k==='M1'){if(!canAssign(j)){err.textContent='ยังไม่ถึงเวลามอบหมาย ให้ช่างสมัครใจรับก่อน';return;}const v=fd.getAll('tech').filter(Boolean);if(!v.length){err.textContent='เลือกช่างอย่างน้อย 1 คน';return;}if(new Set(v).size!==v.length){err.textContent='เลือกช่างคนเดียวกันซ้ำ';return;}
-  j.techs=v;j.done.M1={t,by:v[0]};j.log.push({t,x:'ไม่มีช่างรับงานตามเวลา หัวหน้างานมอบหมาย '+v.join(', ')});teamsSend('assign',j,(DB.cfg.teamsTo||[]).filter(x=>v.includes(x.n)).map(x=>x.e));}
+  j.techs=v;j.done.M1={t,by:v[0]};j.log.push({t,x:'ไม่มีช่างรับงานตามเวลา หัวหน้างานมอบหมาย '+v.join(', ')});teamsSend('assign',j,teamsRecipients('assign',j));}
  const actBy=fd.get('by')||tName(u)||u.name||'';
  if(k==='M2'){if(!fd.get('cat')){err.textContent='กรุณาเลือกประเภทงาน';return;}if(!fd.get('iurg')){err.textContent='กรุณาเลือกความเร่งด่วน (Job Level)';return;}if(!(fd.get('need')||'').trim()){err.textContent='กรุณากรอกรายละเอียดอาการ';return;}
   if(!arrived(j)){j.arrive={t,by:actBy,via:'M2'};j.log.push({t,x:`${actBy} ตรวจสอบที่หน้าเครื่อง (นับเป็นเวลาที่ช่างถึงหน้าเครื่อง) ใช้เวลารอช่าง ${dur(safeHrs(j.repAt,t))}`});}
@@ -1486,9 +1489,10 @@ function vUsers(){
   <div class="g2">
    <label>ความยาว PIN<select id="cPinLen" disabled><option value="6" selected>6 หลัก (ตามระบบล็อกอิน Firebase)</option></select></label>
    <label>กรอก PIN ผิดกี่ครั้งจึงล็อก<select id="cFail">${[3,5,10].map(n=>`<option ${A.maxFail===n?'selected':''}>${n}</option>`).join('')}</select></label>
-   <label>ออกจากระบบอัตโนมัติเมื่อไม่ใช้งาน<select id="idle">${[1,5,15,30,60].map(n=>`<option value="${n}" ${+A.idleMin===n?'selected':''}>${n} นาที</option>`).join('')}<option value="0" ${+A.idleMin===0?'selected':''}>ไม่ออกจากระบบอัตโนมัติ</option></select></label><p class="m" style="margin:4px 0 0">ยกเว้นหน้าภาพรวมบนจอใหญ่ (จอแสดงผลในแผนก) จะไม่ออกจากระบบเอง · เลือก "ไม่ออกจากระบบอัตโนมัติ" หากต้องการให้อยู่ในระบบตลอด</p>
+   <label>ออกจากระบบอัตโนมัติเมื่อไม่ใช้งาน<select id="idle">${[1,5,15,30,60].map(n=>`<option value="${n}" ${+A.idleMin===n?'selected':''}>${n} นาที</option>`).join('')}<option value="0" ${+A.idleMin===0?'selected':''}>ไม่ออกจากระบบอัตโนมัติ</option></select></label>
    <label>ผู้ใช้ใหม่ / ถูกรีเซ็ต PIN<select id="cForce"><option value="1" ${A.forceChange!==false?'selected':''}>บังคับตั้ง PIN ใหม่ตอนเข้าครั้งแรก</option><option value="0" ${A.forceChange===false?'selected':''}>ไม่บังคับ</option></select></label>
   </div>
+  <p class="m" style="margin:6px 0 0">ยกเว้นหน้าภาพรวมบนจอใหญ่ (จอแสดงผลในแผนก) จะไม่ออกจากระบบเอง · เลือก "ไม่ออกจากระบบอัตโนมัติ" หากต้องการให้อยู่ในระบบตลอด</p>
   <h3 class="h4">สิทธิ์เริ่มต้นตามระดับ</h3>
   <div class="tw"><table class="qt"><thead><tr><th>ระดับ</th>${GROLES().map(k=>`<th style="text-align:center">${ROLES[k]}</th>`).join('')}</tr></thead><tbody>
   ${GRADES.map(g=>`<tr><td><b>${g}</b></td>${GROLES().map(k=>`<td style="text-align:center"><input type="checkbox" data-gr="${g}:${k}" aria-label="${g} ${esc(ROLES[k]||k)}" ${(GR[g]||[]).includes(k)?'checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
@@ -1566,6 +1570,14 @@ function vSettings(){const A=DB.cfg.assignAfter;
  <div class="actions"><button class="btn" id="sDef">คืนค่าเริ่มต้น</button><button class="btn pri" id="sSave">บันทึกการตั้งค่า</button></div>`;}
 function bindSettings(){
  const readDepts=ev=>[...document.querySelectorAll(`[data-td="${ev}"]:checked`)].map(c=>c.value);
+ const syncDeptSum=ev=>{
+  const el=document.getElementById(ev==='new'?'tSumNew':'tSumClose');if(!el)return;
+  const list=readDepts(ev),same=!!$(ev==='new'?'#tSameNew':'#tSameClose')?.checked,R=teamsBook();
+  if(!list.length&&!same){el.textContent=`ไม่เลือกแผนก = ส่งถึงทุกคนที่มีอีเมล (${R.length} คน)`;return;}
+  const n=R.filter(x=>list.includes(x.d||'__none')).length;
+  el.textContent=`ผู้รับจากแผนกที่เลือก: ${n} คน${same?' (+ คนในแผนกของเครื่องจักรนั้นอัตโนมัติ)':''}`;
+ };
+ document.querySelectorAll('[data-td],#tSameNew,#tSameClose').forEach(el=>el.addEventListener('change',()=>{syncDeptSum('new');syncDeptSum('close');}));
  $('#sSave').onclick=()=>{document.querySelectorAll('[data-aa]').forEach(i=>{const v=parseInt(i.value,10);if(v>0)DB.cfg.assignAfter[i.dataset.aa]=v;});
   const u=$('#tUrl').value.trim(),mu=$('#mUrl').value.trim();
   if(u&&!/^https:\/\/\S+$/.test(u)){$('#tUrl').classList.add('err');$('#tUrl').focus();return toast('ลิงก์ Webhook ของ Teams ต้องขึ้นต้นด้วย https://');}
@@ -1607,12 +1619,14 @@ function teamsSettings(){
  const deptCnt=d=>R.filter(x=>(x.d||'')===(d==='__none'?'':d)).length;
  const deptPicker=(ev,sel,same,sameLabel)=>{
   const list=Array.isArray(sel)?sel:[];
-  const opts=[...allDepts.map(d=>[d,`${d} (${deptCnt(d)} คน)`]),['__none',`ยังไม่ระบุแผนก (${deptCnt('__none')} คน)`]];
-  const recips=teamsRecipients(ev,{dept:''});
+  const opts=[...allDepts.map(d=>[d,d,deptCnt(d)]),['__none','ยังไม่ระบุแผนก',deptCnt('__none')]];
+  const fixedCnt=R.filter(x=>list.includes(x.d||'__none')).length;
+  const sumId=ev==='new'?'tSumNew':'tSumClose';
   return `<div class="tdept">
-   <div class="checks">${opts.map(([v,lbl])=>`<label><input type="checkbox" data-td="${ev}" value="${esc(v)}" ${list.includes(v)?'checked':''}>${esc(lbl)}</label>`).join('')}</div>
-   <label class="tsame"><input type="checkbox" id="${ev==='new'?'tSameNew':'tSameClose'}" ${same?'checked':''}>${sameLabel}</label>
-   <p class="m" style="margin:4px 0 0">${!list.length&&!same?`ไม่เลือกแผนก = ส่งถึงทุกคนที่มีอีเมล (${R.length} คน)`:`ผู้รับจากแผนกที่เลือก: ${recips.length} คน${same?' (+ คนในแผนกของเครื่องจักรนั้นอัตโนมัติ)':''}`}</p>
+   <div class="tdept-lbl">เลือกแผนกที่จะได้รับแจ้งเตือน</div>
+   <div class="checks tdept-grid">${opts.map(([v,lbl,cnt])=>`<label class="tdept-opt"><input type="checkbox" data-td="${ev}" value="${esc(v)}" ${list.includes(v)?'checked':''}><span>${esc(lbl)}</span><em class="tdept-cnt">${cnt}</em></label>`).join('')}</div>
+   <label class="tsame"><input type="checkbox" id="${ev==='new'?'tSameNew':'tSameClose'}" ${same?'checked':''}><span>${sameLabel}</span></label>
+   <p class="m tdept-sum" id="${sumId}">${!list.length&&!same?`ไม่เลือกแผนก = ส่งถึงทุกคนที่มีอีเมล (${R.length} คน)`:`ผู้รับจากแผนกที่เลือก: ${fixedCnt} คน${same?' (+ คนในแผนกของเครื่องจักรนั้นอัตโนมัติ)':''}`}</p>
   </div>`;
  };
  return `<div class="card mt"><h2>แจ้งเตือนผ่าน Microsoft Teams และอีเมล</h2>
@@ -1621,19 +1635,21 @@ function teamsSettings(){
   <label>ลิงก์ Webhook ของ Teams / Power Automate<input id="tUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://… (คัดลอกจาก Workflow ใน Teams)" value="${esc(c.teamsUrl||'')}"></label>
   <label>ลิงก์ Webhook สำหรับส่งอีเมลแยก (ไม่บังคับ)<input id="mUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="เว้นว่าง = ใช้ Workflow เดียวกันด้านซ้าย" value="${esc(c.mailUrl||'')}"></label>
  </div>
- <div class="tsec-box mt">
-  <label class="tchk-hd"><input type="checkbox" id="tNew" ${on.new?'checked':''}><b>1. มีใบแจ้งซ่อมใหม่</b> <span class="m">เลือกแผนกที่จะได้รับแจ้งเตือน</span></label>
-  ${deptPicker('new',td.new,sd.new,'ส่งถึงผู้ใช้ในแผนกเดียวกับเครื่องจักรที่แจ้งด้วยอัตโนมัติ')}
+ <div class="tsec-list mt">
+  <div class="tsec-box">
+   <label class="tchk-hd"><input type="checkbox" id="tNew" ${on.new?'checked':''}><span class="tchk-txt"><b>1. มีใบแจ้งซ่อมใหม่</b><small>แจ้งเตือนทันทีเมื่อฝ่ายผลิตส่งใบแจ้งซ่อมใหม่เข้าระบบ</small></span></label>
+   ${deptPicker('new',td.new,sd.new,'ส่งถึงผู้ใช้ในแผนกเดียวกับเครื่องจักรที่แจ้งด้วยอัตโนมัติ')}
+  </div>
+  <div class="tsec-box">
+   <label class="tchk-hd"><input type="checkbox" id="tAsg" ${on.assign?'checked':''}><span class="tchk-txt"><b>2. หัวหน้ามอบหมายงาน</b><small>ส่งตรงถึงช่างที่ถูกมอบหมายงานในใบแจ้งซ่อมนั้น</small></span></label>
+  </div>
+  <div class="tsec-box">
+   <label class="tchk-hd"><input type="checkbox" id="tClose" ${on.close!==false?'checked':''}><span class="tchk-txt"><b>3. ช่างซ่อมเสร็จและปิดงานแล้ว (M5)</b><small>ส่งการ์ดสรุปข้อมูลใบงาน, M2 และ M5 เข้าอีเมล Outlook และแชต Teams</small></span></label>
+   ${deptPicker('close',td.close,sd.close!==false,'ส่งถึงผู้ใช้ในแผนกเดียวกับเครื่องจักรที่ปิดงานด้วยอัตโนมัติ')}
+  </div>
  </div>
- <div class="tsec-box mt">
-  <label class="tchk-hd"><input type="checkbox" id="tAsg" ${on.assign?'checked':''}><b>2. หัวหน้ามอบหมายงาน</b> <span class="m">ส่งถึงช่างที่ถูกมอบหมายโดยตรง</span></label>
- </div>
- <div class="tsec-box mt">
-  <label class="tchk-hd"><input type="checkbox" id="tClose" ${on.close!==false?'checked':''}><b>3. ช่างซ่อมเสร็จและปิดงานแล้ว (M5)</b> <span class="m">ส่งการ์ดสรุปข้อมูลใบงาน, M2 และ M5 เข้าอีเมล/Teams</span></label>
-  ${deptPicker('close',td.close,sd.close!==false,'ส่งถึงผู้ใช้ในแผนกเดียวกับเครื่องจักรที่ปิดงานด้วยอัตโนมัติ')}
- </div>
- <p class="m mt">รายชื่อที่มีอีเมลในระบบทั้งหมด ${R.length} คน${R.length?': '+R.map(x=>esc(x.n)+(x.d?` [${esc(x.d.replace(/\s*Production$/i,''))}]`:'')).join(', '):' (ยังไม่มีใครใส่อีเมลในหน้าจัดการผู้ใช้)'}</p>
- <div class="actions" style="justify-content:flex-start;flex-wrap:wrap">
+ <div class="trec-bar mt"><b>รายชื่อที่มีอีเมลในระบบ (${R.length} คน):</b> <span>${R.length?R.map(x=>esc(x.n)+(x.d?` [${esc(x.d.replace(/\s*Production$/i,''))}]`:'')).join(', '):'ยังไม่มีใครใส่อีเมลในหน้าจัดการผู้ใช้'}</span></div>
+ <div class="actions tact">
   <button type="button" class="btn" id="tTest">${ico('bell')}ส่งข้อความทดสอบแจ้งซ่อมถึงฉัน</button>
   <button type="button" class="btn" id="tTestClose">${ico('check')}ส่งการ์ดปิดงานทดสอบถึงฉัน</button>
   <button type="button" class="btn" id="tPreviewClose">ดูตัวอย่างการ์ดปิดงาน</button>
@@ -1681,7 +1697,7 @@ function cardify(root){root.querySelectorAll('table:not(.jtab):not(.cardt)').for
    the workflow sends the Teams chat message and/or Outlook email to each recipient. */
 function teamsBook(){return DB.users.filter(u=>u.active!==false&&/\S+@\S+\.\S+/.test(u.teams||'')).map(u=>({n:tName(u),e:u.teams.trim(),d:u.dept||''}));}
 function teamsRecipients(ev,j){
- const c=DB.cfg,book=c.teamsTo||[];
+ const c=DB.cfg,book=DB.users.length?teamsBook():(c.teamsTo||[]);
  if(ev==='assign')return book.filter(x=>(j.techs||[]).includes(x.n)).map(x=>x.e);
  const sel=(c.teamsDepts&&Array.isArray(c.teamsDepts[ev]))?c.teamsDepts[ev]:[];
  const same=!!(c.teamsSameDept&&c.teamsSameDept[ev]);
