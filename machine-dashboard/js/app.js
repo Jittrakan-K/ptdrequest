@@ -101,7 +101,7 @@ const validT=s=>!!s&&Number.isFinite(new Date(s).getTime());
 const safeHrs=(a,b)=>validT(a)&&validT(b)?Math.max(0,hrs(a,b)):null;
 const dur=h=>{if(!Number.isFinite(h))return '–';const m=Math.max(0,Math.round(h*60));return m<60?m+' นาที':m<2880?Math.floor(m/60)+' ชม. '+pad(m%60)+' นาที':Math.floor(m/1440)+' วัน '+Math.floor(m%1440/60)+' ชม.';};
 const tmr=from=>validT(from)?`<b class="tmr" data-from="${esc(from)}">${dur(hrs(from,new Date()))}</b>`:'<b>–</b>';
-setInterval(()=>{const n=new Date();document.querySelectorAll('.tmr').forEach(e=>{e.textContent=dur(hrs(e.dataset.from,n));});document.querySelectorAll('.qr[data-rep]').forEach(r=>r.classList.toggle('late',hrs(r.dataset.rep,n)>=1));},20000);
+setInterval(()=>{const n=new Date();document.querySelectorAll('.tmr').forEach(e=>{e.textContent=dur(hrs(e.dataset.from,n));});document.querySelectorAll('.qr[data-rep]').forEach(r=>r.classList.toggle('late',hrs(r.dataset.rep,n)>=1));document.querySelectorAll('.fc[data-fcrep]').forEach(el=>el.classList.toggle('overdue',hrs(el.dataset.fcrep,n)>=1));},20000);
 const arrived=j=>!!(j.arrive&&j.arrive.t);
 function qStage(j){
  if(arrived(j))return {cls:'on',st:'on',from:j.arrive.t,lbl:'กำลังซ่อม'};
@@ -662,9 +662,10 @@ function vHome(){
  // KPI cell: value in large type, its unit set small beside it; caption turns the alert colour when al>0
  const U=v=>String(v).replace(/(\d+)\s*([^\d\s]+)/g,'$1<small>$2</small>');
  const T=(v,u,l,s,c,go,al)=>`<button class="kt ${al?'al':''} ${v===0||v==='–'?'zero':''}" style="--c:${c}" title="${esc(l+' – '+s)}" ${go?`data-golist='${JSON.stringify(go)}'`:''}><span class="kl">${l}</span><span class="kv">${u?`${v}<small>${u}</small>`:U(v)}</span><span class="ks">${s}</span></button>`;
- // live queue: optional urgency filter, longest running current-stage timer first
- const qT=j=>qStage(j).from,QA=open.filter(j=>!HF.u||j.iurg===HF.u),Q=QA.slice().sort((a,b)=>qT(a).localeCompare(qT(b))),QN=8;
- // row colour: light orange waiting for claim (<1h), light yellow waiting to start (<1h), red waiting >=1h, light blue repairing
+ // live queue: only jobs already claimed/assigned (unclaimed M1 jobs stay in "การแจ้งเตือน"), longest running timer first
+ const claimedOpen=open.filter(j=>curStep(j)!=='M1');
+ const qT=j=>qStage(j).from,QA=claimedOpen.filter(j=>!HF.u||j.iurg===HF.u),Q=QA.slice().sort((a,b)=>qT(a).localeCompare(qT(b))),QN=8;
+ // row colour: light yellow waiting to start (<1h), red waiting >=1h, light blue repairing
  const qRow=j=>{const a=AMAP[j.m]||{},sg=qStage(j),dept=deptName(j.dept||ZDEPT[j.z]);return `<button class="qr ${sg.cls} ${j.iurg==='S'?'urg':''}" data-open="${esc(j.id)}"${sg.st==='on'?'':` data-rep="${esc(sg.from)}"`}>
    <span class="qid"><b>${esc(j.id)}</b><small>${shortDT(j.repAt)}</small>${j.iurg==='S'?`<em>${ico('siren')}Super High</em>`:''}</span>
    <span class="qm"><b title="${esc(j.m)}">${esc(j.m)}</b><small title="${esc(a.name||'')}">${esc(a.name||'')}</small></span>
@@ -672,7 +673,7 @@ function vHome(){
    <span class="qd" title="${esc(dept)}"><small>แผนก</small><b>${esc(dept.replace(/\s*Production$/i,'')||'–')}</b></span>
    <span class="qt">${tmr(sg.from)}<small>${sg.lbl}</small></span></button>`;};
  const P=pool().slice().sort((a,b)=>b.repAt.localeCompare(a.repAt));
- const feed=j=>{const a=AMAP[j.m]||{};return `<div class="fc ${freshIds.has(j.id)?'flash':''}"><div class="fc-hd"><span class="adot"></span><b>${esc(j.id)} ${esc(j.m)}</b><small>รอช่าง ${tmr(j.repAt)}</small></div><div class="fc-meta">${esc(a.name||'')}${j.reqNeed?' · '+esc(j.reqNeed):''}</div><div class="popa"><button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</div></div>`;};
+ const feed=j=>{const a=AMAP[j.m]||{},late=hrs(j.repAt,nw)>=1;return `<div class="fc ${late?'overdue':''} ${freshIds.has(j.id)?'flash':''}" data-fcrep="${esc(j.repAt)}"><div class="fc-hd"><span class="adot"></span><b>${esc(j.id)} ${esc(j.m)}</b><small>รอช่าง ${tmr(j.repAt)}</small></div><div class="fc-meta">${esc(a.name||'')}${j.reqNeed?' · '+esc(j.reqNeed):''}</div><div class="popa"><button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</div></div>`;};
  const cnt={};inP.forEach(j=>cnt[j.m]=(cnt[j.m]||0)+1);
  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
  return `<div class="hz dash"><div class="hzhead"><div><p class="crumb">ติดตามงาน / ภาพรวม</p><h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร – ${thDT(nw)}</p></div>
@@ -689,8 +690,8 @@ function vHome(){
    ${T(fixC.length?dur(fixT):'–','','เวลาซ่อมรวม',fixC.length?`จาก ${fixC.length} งานที่ปิดแล้ว`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0)}</div></section></div>
  <div class="cols2 mt dgrid">
   <div class="card qcard"><div class="chd"><div><h2>งานที่ยังเปิด (${QA.length})</h2><p class="m">เรียงจากเวลานานที่สุด นับเวลาสดทุก 20 วินาที</p></div><div class="row qtools"><button type="button" class="btn sm qcap" id="qCap" title="แคปภาพเฉพาะส่วนงานที่ยังเปิด (PNG)">${PH_ICO.cam}<span>แคปภาพ</span></button><select id="hU" aria-label="ระดับความเร่งด่วน"><option value="">ทุกระดับ</option>${opt(Object.entries(IURG).map(([k,v])=>[k,v[1]]),HF.u)}</select>${QA.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div></div>
-   <div class="legend qleg"><span><b style="background:var(--q-claim-dot)"></b>รอรับงาน &lt; 1 ชม.</span><span><b style="background:var(--q-wait-dot)"></b>รอเริ่มซ่อม &lt; 1 ชม.</span><span><b style="background:var(--q-late-dot)"></b>รอนาน ≥ 1 ชม.</span><span><b style="background:var(--q-on-dot)"></b>กำลังซ่อม</span></div>
-   ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${QA.length>QN?`<p class="m qmore">และอีก ${QA.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>${HF.u?'ไม่มีงานค้างในระดับนี้':'ไม่มีงานค้าง'}</b><span>${HF.u?`ไม่มีงานระดับ ${IURG[HF.u][1]} ที่เปิดอยู่`:'เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่'}</span></div>`}</div>
+   <div class="legend qleg"><span><b style="background:var(--q-wait-dot)"></b>รอเริ่มซ่อม &lt; 1 ชม.</span><span><b style="background:var(--q-late-dot)"></b>รอนาน ≥ 1 ชม.</span><span><b style="background:var(--q-on-dot)"></b>กำลังซ่อม</span></div>
+   ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${QA.length>QN?`<p class="m qmore">และอีก ${QA.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>${HF.u?'ไม่มีงานค้างในระดับนี้':wait.length?'ยังไม่มีงานที่ช่างรับแล้ว':'ไม่มีงานค้าง'}</b><span>${HF.u?`ไม่มีงานระดับ ${IURG[HF.u][1]} ที่เปิดอยู่`:wait.length?`มีงานใหม่รอช่างกดรับอยู่ ${wait.length} งาน ในช่อง "การแจ้งเตือน"`:'เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่'}</span></div>`}</div>
   <div class="card dcard"><div class="chd"><div><h2>ประเภทงาน</h2><p class="m">${pLabel()} แยกตามโรงงาน</p></div></div>${deptPies(inP)}</div>
   <div class="card fcard ${P.length?'on':''}" aria-live="polite"><div class="chd"><div><h2>${P.length?'<span class="adot"></span>':''}การแจ้งเตือน (${P.length})</h2><p class="m">งานที่ยังไม่มีช่างรับ ใหม่สุดขึ้นก่อน</p></div></div>
    ${P.length?`<div class="feed">${P.slice(0,4).map(feed).join('')}</div>${P.length>4?`<p class="m qmore">และอีก ${P.length-4} งาน ดูได้ในงานที่ยังเปิด</p>`:''}`:`<div class="qempty sm">${ico('done')}<b>ไม่มีงานรอช่างรับ</b></div>`}</div>
@@ -702,7 +703,7 @@ function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onc
  document.querySelectorAll('[data-golist]').forEach(el=>el.onclick=()=>{const g=JSON.parse(el.dataset.golist);LF={q:g.q||'',st:g.st===undefined?'open':g.st,z:g.z||HF.z,c:HF.c};go('list');});}
 function captureOpenJobs(){
  const base=DB.jobs.filter(j=>(!HF.z||j.z===HF.z)&&(!HF.c||catOf(j)===HF.c));
- const open=base.filter(isOpen),qT=j=>qStage(j).from;
+ const open=base.filter(j=>isOpen(j)&&curStep(j)!=='M1'),qT=j=>qStage(j).from;
  const QA=open.filter(j=>!HF.u||j.iurg===HF.u),Q=QA.slice().sort((a,b)=>qT(a).localeCompare(qT(b)));
  const cs=getComputedStyle(document.documentElement),cv=(k,fb)=>cs.getPropertyValue(k).trim()||fb;
  const bg=cv('--panel','#ffffff'),line=cv('--line2','#d8dde6'),ink=cv('--ink','#171a21'),muted=cv('--muted','#647084'),
@@ -740,7 +741,7 @@ function captureOpenJobs(){
  ctx.textAlign='left';
  // 4-dot legend
  const legY=padTop+52;
- const legs=[[cv('--q-claim-dot','#ea580c'),'รอรับงาน < 1 ชม.'],[cv('--q-wait-dot','#d97706'),'รอเริ่มซ่อม < 1 ชม.'],[cv('--q-late-dot','#dc2626'),'รอนาน ≥ 1 ชม.'],[cv('--q-on-dot','#2563eb'),'กำลังซ่อม']];
+ const legs=[[cv('--q-wait-dot','#d97706'),'รอเริ่มซ่อม < 1 ชม.'],[cv('--q-late-dot','#dc2626'),'รอนาน ≥ 1 ชม.'],[cv('--q-on-dot','#2563eb'),'กำลังซ่อม']];
  let lx=padX;ctx.font=`400 12px ${font}`;
  legs.forEach(([col,lbl])=>{
   ctx.fillStyle=col;ctx.beginPath();ctx.arc(lx+4.5,legY+7.5,4.5,0,Math.PI*2);ctx.fill();
@@ -1598,19 +1599,36 @@ function bindSettings(){
    tpmChk:{rel:'item',part:'Machine body , บริเวณโดยรอบ',chk:'มีสิ่งสกปรก, คราบเปื้อน, สนิม',who:0,cur:1,review:true},
    done:{M1:{t:t1,by:'Nanthapong S.'},M2:{t:t2,by:'Nanthapong S.',note:''},M5:{t:t5,by:'Nanthapong S.'}}};
  };
- $('#tTest').onclick=()=>{const u=$('#tUrl').value.trim(),me=meUser()||{};if(!/^https:\/\/\S+$/.test(u))return toast('ใส่ลิงก์ Webhook ของ Teams ก่อน');
-  if(!me.teams)return toast('ใส่อีเมลของคุณในหน้า "จัดการผู้ใช้" ก่อน');
-  const keep=DB.cfg.teamsUrl;DB.cfg.teamsUrl=u;const a=ASSETS[0];
-  const p=teamsSend('test',{id:'TEST',m:a.id,z:a.z,dept:ZDEPT[a.z],reqNeed:'ข้อความทดสอบ ไม่ใช่งานจริง',iurg:'O',reqName:me.name,repAt:now(),techs:[]},[me.teams]);DB.cfg.teamsUrl=keep;
-  toast('กำลังส่งข้อความทดสอบ...');Promise.resolve(p).then(ok=>toast(ok?'ส่งข้อความทดสอบไปที่ '+me.teams+' แล้ว':'ส่งไม่สำเร็จ ตรวจลิงก์ Webhook ว่าคัดลอกครบ และโฟลว์เปิดใช้งานอยู่'));};
- $('#tTestClose').onclick=()=>{const u=$('#tUrl').value.trim(),mu=$('#mUrl').value.trim(),me=meUser()||{};
-  if(!/^https:\/\/\S+$/.test(u)&&!/^https:\/\/\S+$/.test(mu))return toast('ใส่ลิงก์ Webhook (Teams หรือ อีเมล) อย่างน้อย 1 ช่องก่อน');
-  if(!me.teams)return toast('ใส่อีเมลของคุณในหน้า "จัดการผู้ใช้" ก่อน');
-  const kU=DB.cfg.teamsUrl,kM=DB.cfg.mailUrl;DB.cfg.teamsUrl=u;DB.cfg.mailUrl=mu;
-  const p=teamsSend('testClose',sampleClosedJob(),[me.teams]);DB.cfg.teamsUrl=kU;DB.cfg.mailUrl=kM;
-  toast('กำลังส่งการ์ดปิดงานทดสอบ...');Promise.resolve(p).then(ok=>toast(ok?'ส่งการ์ดสรุปปิดงานไปที่ '+me.teams+' แล้ว':'ส่งไม่สำเร็จ ตรวจลิงก์ Webhook และเปิดใช้งานโฟลว์อยู่'));};
- $('#tPreviewClose').onclick=()=>{const {emailHtml}=teamsCard('close',sampleClosedJob());
-  askDialog(`<h2 style="margin:0 0 10px">ตัวอย่างการ์ดแจ้งเตือนปิดงาน (ส่งเข้าอีเมล / Teams)</h2><div class="eprev">${emailHtml}</div>`,'ปิด');};
+ const setTestMsg=(cls,txt)=>{const el=$('#tTestMsg');if(!el)return;el.className='ttest-msg '+(cls||'');el.textContent=txt;el.hidden=!txt;};
+ $('#tTest').onclick=async()=>{const btn=$('#tTest'),u=$('#tUrl').value.trim(),me=meUser()||{};
+  if(!/^https:\/\/\S+$/.test(u)){setTestMsg('bad','กรุณาใส่ลิงก์ Webhook ของ Teams ที่ขึ้นต้นด้วย https:// ก่อน');return toast('ใส่ลิงก์ Webhook ของ Teams ก่อน');}
+  if(!me.teams){setTestMsg('bad','ยังไม่ได้ใส่อีเมลของคุณในหน้า "จัดการผู้ใช้"');return toast('ใส่อีเมลของคุณในหน้า "จัดการผู้ใช้" ก่อน');}
+  btn.disabled=true;setTestMsg('','กำลังส่งข้อความทดสอบไปที่ '+me.teams+' ...');toast('กำลังส่งข้อความทดสอบ...');
+  try{
+   const keep=DB.cfg.teamsUrl;DB.cfg.teamsUrl=u;const a=ASSETS[0];
+   const ok=await Promise.resolve(teamsSend('test',{id:'TEST',m:a.id,z:a.z,dept:ZDEPT[a.z],reqNeed:'ข้อความทดสอบ ไม่ใช่งานจริง',iurg:'O',reqName:me.name,repAt:now(),techs:[]},[me.teams]));
+   DB.cfg.teamsUrl=keep;
+   const msg=ok?'ส่งข้อความทดสอบไปที่ '+me.teams+' แล้ว (ตรวจสอบในแชต Microsoft Teams)':'ส่งไม่สำเร็จ — ตรวจสอบลิงก์ Webhook ว่าคัดลอกครบ และโฟลว์ใน Power Automate เปิดใช้งาน (On) อยู่';
+   setTestMsg(ok?'ok':'bad',msg);toast(msg);
+  }catch(err){setTestMsg('bad','เกิดข้อผิดพลาด: '+(err&&err.message||err));toast('เกิดข้อผิดพลาดในการส่งข้อความทดสอบ');}
+  finally{btn.disabled=false;}};
+ $('#tTestClose').onclick=async()=>{const btn=$('#tTestClose'),u=$('#tUrl').value.trim(),mu=$('#mUrl').value.trim(),me=meUser()||{};
+  if(!/^https:\/\/\S+$/.test(u)&&!/^https:\/\/\S+$/.test(mu)){setTestMsg('bad','กรุณาใส่ลิงก์ Webhook (Teams หรือ อีเมล) อย่างน้อย 1 ช่องก่อน');return toast('ใส่ลิงก์ Webhook (Teams หรือ อีเมล) อย่างน้อย 1 ช่องก่อน');}
+  if(!me.teams){setTestMsg('bad','ยังไม่ได้ใส่อีเมลของคุณในหน้า "จัดการผู้ใช้"');return toast('ใส่อีเมลของคุณในหน้า "จัดการผู้ใช้" ก่อน');}
+  btn.disabled=true;setTestMsg('','กำลังส่งการ์ดปิดงานทดสอบไปที่ '+me.teams+' ...');toast('กำลังส่งการ์ดปิดงานทดสอบ...');
+  try{
+   const kU=DB.cfg.teamsUrl,kM=DB.cfg.mailUrl;DB.cfg.teamsUrl=u;DB.cfg.mailUrl=mu;
+   const ok=await Promise.resolve(teamsSend('testClose',sampleClosedJob(),[me.teams]));
+   DB.cfg.teamsUrl=kU;DB.cfg.mailUrl=kM;
+   const msg=ok?'ส่งการ์ดสรุปปิดงานไปที่ '+me.teams+' แล้ว (ตรวจสอบในแชต Teams และอีเมล Outlook)':'ส่งไม่สำเร็จ — ตรวจสอบลิงก์ Webhook และโฟลว์ใน Power Automate เปิดใช้งาน (On) อยู่';
+   setTestMsg(ok?'ok':'bad',msg);toast(msg);
+  }catch(err){setTestMsg('bad','เกิดข้อผิดพลาด: '+(err&&err.message||err));toast('เกิดข้อผิดพลาดในการส่งการ์ดทดสอบ');}
+  finally{btn.disabled=false;}};
+ $('#tPreviewClose').onclick=()=>{try{const {emailHtml}=teamsCard('close',sampleClosedJob());
+  const d=document.createElement('div');d.className='dlg';
+  d.innerHTML=`<div class="box"><h2 style="margin:0 0 10px">ตัวอย่างการ์ดแจ้งเตือนปิดงาน (ส่งเข้าอีเมล / Teams)</h2><div class="eprev">${emailHtml}</div><div class="actions"><button type="button" class="btn pri" data-a="1">ปิด</button></div></div>`;
+  d.onclick=e=>{if(e.target===d||e.target.dataset.a!==undefined)d.remove();};
+  document.body.appendChild(d);}catch(err){setTestMsg('bad','เปิดตัวอย่างไม่สำเร็จ: '+(err&&err.message||err));toast('เปิดตัวอย่างการ์ดไม่สำเร็จ');}};
  $('#tCopy').onclick=()=>{try{navigator.clipboard.writeText($('#tSchema').textContent).then(()=>toast('คัดลอก Schema แล้ว'));}catch(e){}};}
 const TEAMS_SCHEMA=JSON.stringify({type:'object',properties:{event:{type:'string'},title:{type:'string'},subject:{type:'string'},text:{type:'string'},url:{type:'string'},html:{type:'string'},emailHtml:{type:'string'},recipients:{type:'string'},emails:{type:'array',items:{type:'string'}},card:{type:'object'}}},null,2);
 function teamsSettings(){
@@ -1654,6 +1672,7 @@ function teamsSettings(){
   <button type="button" class="btn" id="tTestClose">${ico('check')}ส่งการ์ดปิดงานทดสอบถึงฉัน</button>
   <button type="button" class="btn" id="tPreviewClose">ดูตัวอย่างการ์ดปิดงาน</button>
  </div>
+ <div id="tTestMsg" class="ttest-msg" role="status" aria-live="polite" hidden></div>
  <details class="tguide mt"><summary>วิธีตั้งค่า Power Automate ส่งเข้า Teams และ/หรือ อีเมล Outlook (ทำครั้งเดียว)</summary><ol>
   <li>ใน Teams / Power Automate สร้างโฟลว์ด้วยทริกเกอร์ <b>When a Teams webhook request is received</b> (หรือ <b>When a HTTP request is received</b>) ตั้ง "Who can trigger" เป็น <b>Anyone</b></li>
   <li>เพิ่มขั้น <b>Parse JSON</b> ช่อง Content ใส่ <code>triggerBody()</code> ช่อง Schema วางข้อความด้านล่าง</li>
@@ -1748,9 +1767,9 @@ function closeJobDetails(j){
   ['วิธีแก้ไข',j.fix||'–'],
   ...tpmPlain
  ]:[];
- const ts=jobTimes(j);
+ const ts=jobTimes(j),figs=Array.isArray(ts)?ts:(ts&&ts.figs)||[];
  const strip=s=>String(s||'').replace(/<[^>]+>/g,'').trim();
- const timeRows=ts.figs.map(f=>[f.l,strip(f.v)+(f.sub?' ('+strip(f.sub)+')':'')]);
+ const timeRows=figs.map(f=>[f.l,strip(f.v)+(f.sub?' ('+strip(f.sub)+')':'')]);
  return {a,dept,urg,cat,infoRows,m2Rows,m5Rows,timeRows};
 }
 function closeEmailHtml(j,det,link){
