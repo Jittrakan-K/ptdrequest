@@ -35,21 +35,21 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 .cs-dot.bad{background:#dc2626}
 .cs-leg-r{margin-left:auto}
 
-/* Paper Sheet Wrapper (always crisp white formal document like official QR-PT-046-D) */
+/* Paper Sheet Wrapper (exact QR-PT-046-D Excel typography: Calibri + Windows Thai fallback, #D9D9D9 fills, crisp borders) */
 .cs-stage{width:100%;overflow-x:auto;padding-bottom:6px}
-.cs-paper{min-width:1180px;background:#ffffff;color:#111827;border:1px solid #cbd5e1;border-radius:12px;padding:18px 20px 16px;box-shadow:0 14px 36px -16px rgba(15,23,42,.18);font-family:"IBM Plex Sans Thai","Tahoma",Arial,sans-serif;line-height:1.35}
-.cs-docno{text-align:right;font-size:11px;font-weight:600;color:#334155;letter-spacing:.3px;margin-bottom:2px}
-.cs-title{text-align:center;font-size:21px;font-weight:700;color:#0f172a;letter-spacing:.3px;margin:0 0 12px}
+.cs-paper{min-width:1180px;background:#ffffff;color:#000000;border:1px solid #cbd5e1;border-radius:12px;padding:18px 20px 16px;box-shadow:0 14px 36px -16px rgba(15,23,42,.18);font-family:"Calibri","Carlito","Leelawadee UI","Cordia New","Tahoma",Arial,sans-serif;line-height:1.3;-webkit-font-smoothing:antialiased}
+.cs-docno{text-align:right;font-size:12px;font-weight:400;color:#000000;letter-spacing:0;margin-bottom:2px}
+.cs-title{text-align:center;font-size:26px;font-weight:700;color:#000000;letter-spacing:.2px;margin:0 0 12px}
 
 /* Header Metadata Grid (Left fixed info + Right editable 5-col box from Image 4) */
 .cs-hdr-grid{display:grid;grid-template-columns:minmax(360px,1.15fr) minmax(420px,1.35fr);gap:18px;align-items:stretch;margin-bottom:12px}
 .cs-meta-l,.cs-meta-r{width:100%;border-collapse:collapse;table-layout:fixed}
-.cs-meta-l th,.cs-meta-l td,.cs-meta-r th,.cs-meta-r td{border:1px solid #334155;padding:4px 8px;font-size:11.5px;color:#0f172a}
-.cs-meta-l th{width:38%;background:#d9dde4;font-weight:700;text-align:left;white-space:nowrap}
-.cs-meta-l td{background:#f8fafc;font-weight:600}
-.cs-meta-r th{background:#d9dde4;font-weight:700;text-align:center;padding:5px 4px;font-size:11px}
-.cs-meta-r td{background:#ffffff;padding:2px;height:40px}
-.cs-meta-in{width:100%;height:100%;border:0!important;border-radius:0!important;background:transparent!important;color:#0f172a!important;text-align:center;font:600 12.5px/1.2 "IBM Plex Sans Thai","Tahoma",sans-serif;padding:4px!important;outline:none}
+.cs-meta-l th,.cs-meta-l td,.cs-meta-r th,.cs-meta-r td{border:1px solid #000000;padding:4px 8px;font-size:13px;color:#000000;font-weight:400}
+.cs-meta-l th{width:38%;background:#d9d9d9;text-align:left;white-space:nowrap}
+.cs-meta-l td{background:#d9d9d9;font-weight:400}
+.cs-meta-r th{background:#d9d9d9;font-weight:400;text-align:center;padding:5px 4px;font-size:12.5px}
+.cs-meta-r td{background:#ffffff;padding:2px;height:42px}
+.cs-meta-in{width:100%;height:100%;border:0!important;border-radius:0!important;background:transparent!important;color:#000000!important;text-align:center;font:400 13.5px/1.2 "Calibri","Carlito","Leelawadee UI","Cordia New","Tahoma",Arial,sans-serif;padding:4px!important;outline:none}
 .cs-meta-in:hover{background:#eff6ff!important}
 .cs-meta-in:focus{background:#dbeafe!important;box-shadow:inset 0 0 0 1.5px #1d4ed8!important}
 
@@ -57,29 +57,29 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 .cs-grid{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:12px}
 .cs-grid col.col-no{width:28px}
 .cs-grid col.col-item{width:118px}
-.cs-grid col.col-std{width:236px}
-.cs-grid col.col-per{width:54px}
+.cs-grid col.col-std{width:244px}
+.cs-grid col.col-per{width:56px}
 .cs-grid col.col-m{width:22px}
-.cs-grid th,.cs-grid td{border:1px solid #334155;padding:3px 4px;color:#0f172a;vertical-align:middle}
-.cs-mhead th{background:#d9dde4;font-size:11px;font-weight:700;text-align:center;padding:5px 2px}
-.cs-mhead th small{font-weight:600;font-size:10px;color:#334155}
-.cs-mhead th.cs-mon{font-size:11px;padding:4px 1px}
+.cs-grid th,.cs-grid td{border:1px solid #000000;padding:3px 4px;color:#000000;vertical-align:middle}
+.cs-mhead th{background:#d9d9d9;font-size:13px;font-weight:700;text-align:center;padding:5px 2px}
+.cs-mhead th small{font-weight:700;font-size:12px;color:#000000}
+.cs-mhead th.cs-mon{font-size:12.5px;font-weight:700;padding:4px 1px}
 .cs-mhead th.curm,.cs-shead th.curm{background:#dbeafe;color:#15366f}
-.cs-shead th.cs-sub{background:#e5e7eb;font-size:7.5px;font-weight:700;text-align:center;padding:3px 1px;line-height:1.1;letter-spacing:-.2px}
-.cs-shead th.cs-sub-n{font-size:6.8px}
+.cs-shead th.cs-sub{background:#d9d9d9;font-size:8.5px;font-weight:700;text-align:center;padding:3px 1px;line-height:1.08;letter-spacing:-.2px}
+.cs-shead th.cs-sub-n{font-size:7.5px}
 
 /* Section Divider Rows (<<จุดตรวจเช็ค >> etc.) */
-.cs-secrow td{background:#d9dde4;font-size:11.5px;font-weight:700;text-align:left;padding:4px 8px;color:#0f172a}
+.cs-secrow td{background:#d9d9d9;font-size:13px;font-weight:700;text-align:left;padding:4px 8px;color:#000000}
 
 /* Checklist Item Rows */
-.cs-irow td{background:#ffffff;font-size:11px}
-.cs-irow .cs-no{text-align:center;font-weight:600}
-.cs-irow .cs-item{font-weight:500;padding:4px 6px;overflow-wrap:anywhere}
-.cs-irow .cs-std{padding:4px 6px;line-height:1.35;overflow-wrap:anywhere}
-.cs-irow .cs-per{text-align:center;font-size:10.5px;white-space:nowrap}
+.cs-irow td{background:#ffffff;font-size:13px;font-weight:400;color:#000000}
+.cs-irow .cs-no{text-align:center;font-weight:400}
+.cs-irow .cs-item{font-weight:400;padding:4px 6px;overflow-wrap:anywhere}
+.cs-irow .cs-std{padding:4px 6px;line-height:1.3;overflow-wrap:anywhere}
+.cs-irow .cs-per{text-align:center;font-size:12.5px;white-space:nowrap}
 
 /* Interactive Tick Cells (PASS / FAIL / Not Operate) */
-.cs-chk{text-align:center;padding:0!important;height:28px;font-size:15px;font-weight:700;cursor:pointer;user-select:none;transition:background-color .12s}
+.cs-chk{text-align:center;padding:0!important;height:28px;font-size:16px;font-weight:700;cursor:pointer;user-select:none;transition:background-color .12s}
 .cs-chk.ro{cursor:default}
 .cs-chk:not(.ro):hover{background:#eff6ff}
 .cs-chk.p.on{background:#dcfce7;color:#15803d}
@@ -88,35 +88,35 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 .cs-chk:focus-visible{outline:2px solid #1d4ed8;outline-offset:-2px}
 
 /* Digital Signature Block (Image 5 — Exact 2-line format: Name + DD-MMM-YY) */
-.cs-pm-lbl{background:#ffffff;text-align:center;font-size:12px;font-weight:600;color:#0f172a;border-top:1.5px solid #0f172a!important}
-.cs-sig-sep td{border-top:1.5px solid #0f172a!important}
-.cs-sig-hdr{background:#f1f5f9;text-align:center;font-size:10.5px;font-weight:700;padding:3px 2px!important}
+.cs-pm-lbl{background:#ffffff;text-align:center;font-size:13px;font-weight:400;color:#000000;border-top:1.5px solid #000000!important}
+.cs-sig-sep td{border-top:1.5px solid #000000!important}
+.cs-sig-hdr{background:#ffffff;text-align:center;font-size:12.5px;font-weight:700;padding:3px 2px!important}
 .cs-sig-hdr.curm{background:#dbeafe;color:#15366f}
-.cs-sig-foot{background:#f1f5f9;text-align:center;font-size:9px;font-weight:700;padding:3px 1px!important;letter-spacing:-.2px;white-space:nowrap}
-.cs-sigcell{background:#ffffff;padding:2px 2px!important;height:40px;text-align:center;vertical-align:middle;user-select:none}
+.cs-sig-foot{background:#ffffff;text-align:center;font-size:10.5px;font-weight:700;padding:3px 1px!important;letter-spacing:-.2px;white-space:nowrap}
+.cs-sigcell{background:#ffffff;padding:2px 2px!important;height:42px;text-align:center;vertical-align:middle;user-select:none}
 .cs-sigcell.can{cursor:pointer;transition:background-color .14s}
 .cs-sigcell.can:hover{background:#eff6ff}
 .cs-sigcell.signed{background:#f8fbff}
-.cs-sig-inner{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:34px;line-height:1.15}
-.cs-sig-name{font-size:9.5px;font-weight:700;color:#15366f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:64px}
-.cs-sig-date{font-size:8.5px;font-weight:500;color:#334155;font-family:"IBM Plex Mono",monospace;white-space:nowrap}
-.cs-sig-ph{font-size:9px;color:#cbd5e1;opacity:0;transition:opacity .14s}
+.cs-sig-inner{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:36px;line-height:1.15}
+.cs-sig-name{font-size:11px;font-weight:700;color:#15366f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:66px}
+.cs-sig-date{font-size:10px;font-weight:400;color:#111827;white-space:nowrap}
+.cs-sig-ph{font-size:10px;color:#cbd5e1;opacity:0;transition:opacity .14s}
 .cs-sigcell.can:hover .cs-sig-ph{opacity:1;color:#2563eb}
 
 /* Footer: Abnormal Detail Table (Image 6) + Official Remark Legend */
 .cs-foot-grid{display:grid;grid-template-columns:minmax(560px,1.55fr) minmax(300px,1fr);gap:16px;align-items:start}
 .cs-ab-tbl{width:100%;border-collapse:collapse;table-layout:fixed}
-.cs-ab-tbl th,.cs-ab-tbl td{border:1px solid #334155;color:#0f172a}
-.cs-ab-tbl th{background:#d9dde4;font-size:11px;font-weight:700;text-align:center;padding:5px 6px}
+.cs-ab-tbl th,.cs-ab-tbl td{border:1px solid #000000;color:#000000}
+.cs-ab-tbl th{background:#d9d9d9;font-size:12.5px;font-weight:400;text-align:center;padding:5px 6px}
 .cs-ab-tbl td{background:#ffffff;padding:1px;height:26px}
-.cs-in{width:100%;height:100%;border:0!important;border-radius:0!important;background:transparent!important;color:#0f172a!important;font:400 11.5px/1.3 "IBM Plex Sans Thai","Tahoma",sans-serif;padding:3px 6px!important;outline:none}
+.cs-in{width:100%;height:100%;border:0!important;border-radius:0!important;background:transparent!important;color:#000000!important;font:400 13px/1.25 "Calibri","Carlito","Leelawadee UI","Cordia New","Tahoma",Arial,sans-serif;padding:3px 6px!important;outline:none}
 .cs-in-c{text-align:center}
 .cs-in:hover{background:#f8fafc!important}
 .cs-in:focus{background:#eff6ff!important;box-shadow:inset 0 0 0 1.5px #1d4ed8!important}
 .cs-ab-tools{margin-top:6px}
 
-.cs-remark{font-size:11.5px;line-height:1.7;color:#0f172a;padding:4px 6px}
-.cs-remark>b{display:inline-block;margin-bottom:2px;font-size:12px}
+.cs-remark{font-size:13px;line-height:1.65;color:#000000;padding:4px 6px}
+.cs-remark>b{display:inline-block;margin-bottom:2px;font-size:13px}
 .cs-rk-ok{font-weight:700;color:#15803d}
 .cs-rk-bad{font-weight:700;color:#b91c1c}
 .cs-rk-no{font-weight:700;color:#334155}
