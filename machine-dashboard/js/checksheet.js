@@ -198,10 +198,10 @@ function renderSheetHtml(sh,rec){
  const chkFoot=CS_MONTHS.map(()=>`<td colspan="3" class="cs-sig-foot">G6 AND UP</td>`).join('');
 
  const abRows=rec.abnormals.map((ab,i)=>`<tr>
-  <td><input type="text" class="cs-in cs-in-c" data-ab="${i}" data-k="date" value="${esc(ab.date||'')}" placeholder="DD-MMM-YY" ${ro?'readonly':''}></td>
-  <td><input type="text" class="cs-in" data-ab="${i}" data-k="detail" value="${esc(ab.detail||'')}" placeholder="รายละเอียดอาการผิดปกติ (FAIL)" ${ro?'readonly':''}></td>
-  <td><input type="text" class="cs-in" data-ab="${i}" data-k="action" value="${esc(ab.action||'')}" placeholder="การดำเนินการแก้ไข" ${ro?'readonly':''}></td>
-  <td><input type="text" class="cs-in cs-in-c" data-ab="${i}" data-k="by" value="${esc(ab.by||'')}" placeholder="ผู้บันทึก" ${ro?'readonly':''}></td>
+  <td><input type="text" class="cs-in cs-in-c" data-ab="${i}" data-k="date" value="${esc(ab.date||'')}" ${ro?'readonly':''}></td>
+  <td><input type="text" class="cs-in" data-ab="${i}" data-k="detail" value="${esc(ab.detail||'')}" ${ro?'readonly':''}></td>
+  <td><input type="text" class="cs-in" data-ab="${i}" data-k="action" value="${esc(ab.action||'')}" ${ro?'readonly':''}></td>
+  <td><input type="text" class="cs-in cs-in-c" data-ab="${i}" data-k="by" value="${esc(ab.by||'')}" ${ro?'readonly':''}></td>
  </tr>`).join('');
 
  return `<div class="cs-paper" id="csPaper">
@@ -219,7 +219,7 @@ function renderSheetHtml(sh,rec){
      <td><input type="text" class="cs-meta-in" data-meta="code" value="${esc(m.code||'')}" ${ro?'readonly':''}></td>
      <td><input type="text" class="cs-meta-in" data-meta="rev" value="${esc(m.rev||'')}" ${ro?'readonly':''}></td>
      <td><input type="text" class="cs-meta-in" data-meta="date" value="${esc(m.date||'')}" ${ro?'readonly':''}></td>
-     <td><input type="text" class="cs-meta-in" data-meta="factory" value="${esc(m.factory||'')}" placeholder="เช่น Fac A" ${ro?'readonly':''}></td>
+     <td><input type="text" class="cs-meta-in" data-meta="factory" value="${esc(m.factory||'')}" ${ro?'readonly':''}></td>
      <td><input type="text" class="cs-meta-in" data-meta="year" value="${esc(m.year||csYear)}" ${ro?'readonly':''}></td>
     </tr></tbody>
    </table>
@@ -333,19 +333,6 @@ function bindCSSheetEvents(){
     td.setAttribute('aria-pressed',String(on));
     td.textContent=on?'✓':'';
    });
-  }
-  if(csRec.checks[key]==='F'){
-   // Helpful convenience: focus first empty Abnormal row and pre-fill Date & By
-   const emptyIdx=csRec.abnormals.findIndex(x=>!x.detail&&!x.action);
-   if(emptyIdx>=0&&!csRec.abnormals[emptyIdx].date){
-    const u=meUser();
-    csRec.abnormals[emptyIdx].date=sigDateNow();
-    csRec.abnormals[emptyIdx].by=u?tName(u):'';
-    const dIn=paper.querySelector(`[data-ab="${emptyIdx}"][data-k="date"]`);
-    const bIn=paper.querySelector(`[data-ab="${emptyIdx}"][data-k="by"]`);
-    if(dIn)dIn.value=csRec.abnormals[emptyIdx].date;
-    if(bIn)bIn.value=csRec.abnormals[emptyIdx].by;
-   }
   }
   saveCSNow();
  };
