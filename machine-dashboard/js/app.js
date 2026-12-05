@@ -179,8 +179,21 @@ const TECHS=()=>DB.users.filter(u=>u.active&&u.roles.includes('tech')).map(tName
 const isTech=()=>has('tech')||has('admin'); // the admin can also claim, join and update jobs
 const isSup=()=>has('supervisor')||has('admin');
 const canExport=()=>isTech()||isSup();
+const CMMS_URL='https://jittrakan-k.github.io/cmms/';
+const CMMS_ITEMS=[
+ ['board','แดชบอร์ด','board'],
+ ['plant','แผนผังโรงงาน','map'],
+ ['quick','แจ้งซ่อมด่วน','zap'],
+ ['work','งานซ่อม','list'],
+ ['assets','เครื่องจักร','asset'],
+ ['pm','แผน PM','cal'],
+ ['parts','อะไหล่','package'],
+ ['gauges','เครื่องมือวัด','gauge'],
+ ['report','รายงาน KPI','kpi']
+];
+let cmmsPage='board',cmmsOpen=(()=>{try{return localStorage.getItem('md-cmms-open')==='1';}catch(e){return false;}})(),tvMode=false;
 const NAV=[
- {g:'ติดตามงาน'},{v:'home',ic:'overview',t:'ภาพรวม'},{v:'list',ic:'list',t:'รายการงาน',s:'รายการ'},{v:'report',ic:'pie',t:'รายงานประจำเดือน',s:'รายงาน'},{v:'tpm',ic:'tpm',t:'ทบทวน TPM',s:'TPM'},
+ {g:'ติดตามงาน'},{v:'home',ic:'overview',t:'ภาพรวม'},{v:'list',ic:'list',t:'รายการงาน',s:'รายการ'},{v:'report',ic:'pie',t:'รายงานประจำเดือน',s:'รายงาน'},{v:'tpm',ic:'tpm',t:'ทบทวน TPM',s:'TPM'},{v:'cmms',ic:'board',t:'CMMS',s:'CMMS',sub:CMMS_ITEMS},
  {g:'แจ้งซ่อม'},{v:'new',ic:'plus',t:'แจ้งซ่อมเครื่องจักร',s:'แจ้งซ่อม',pub:true},
  {g:'ช่างซ่อมบำรุง'},{v:'mine',ic:'mine',t:'งานของฉัน',roles:['tech','supervisor','admin'],badge:true},
  {g:'ข้อมูล'},{v:'data',ic:'data',t:'นำเข้า / นำออก',s:'ข้อมูล',roles:['supervisor','admin']},{v:'users',ic:'users',t:'จัดการผู้ใช้',s:'ผู้ใช้',roles:['admin']},{v:'settings',ic:'settings',t:'ตั้งค่า',roles:['admin']}];
@@ -188,10 +201,10 @@ const HIDDEN={scan:{v:'scan',pub:true},qr:{v:'qr',roles:['supervisor','admin']}}
 const canView=v=>{const n=NAV.find(x=>x.v===v)||HIDDEN[v];if(!n)return false;if(n.pub)return true;if(!ME)return false;return !n.roles||n.roles.some(has);};
 function logLogin(code,ok,why){const l={at:new Date().toISOString(),code:String(code||'').slice(0,12),ok:!!ok,why:why||''};DB.loginLog.unshift(l);DB.loginLog=DB.loginLog.slice(0,300);FB.db.collection('loginLog').add(l).catch(()=>{});}
 function startSession(code){ME=code;lastAct=Date.now();}
-function logout(msg){ME=null;stopData();DB.users=[];FB.auth.signOut().catch(()=>{});closeCameraModal();closeLightbox();$('#modal').hidden=true;curJob=null;showLogin=false;openAfter='';afterLogin=null;curView='new';renderShell();if(msg)toast(msg);}
+function logout(msg){if(tvMode)setTvMode(false);ME=null;stopData();DB.users=[];FB.auth.signOut().catch(()=>{});closeCameraModal();closeLightbox();$('#modal').hidden=true;curJob=null;showLogin=false;openAfter='';afterLogin=null;curView='new';renderShell();if(msg)toast(msg);}
 ['mousemove','keydown','click','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now();},{passive:true}));
-// the Overview on a large screen is a wall display: it stays signed in
-const wallMode=()=>curView==='home'&&matchMedia('(min-width:1100px) and (min-height:650px)').matches;
+// the Overview on a large screen (or Full-Screen TV mode) is a wall display: it stays signed in
+const wallMode=()=>tvMode||(curView==='home'&&matchMedia('(min-width:1100px) and (min-height:650px)').matches);
 setInterval(()=>{const lim=DB.cfg.idleMin===undefined||DB.cfg.idleMin===null?15:+DB.cfg.idleMin;if(ME&&lim>0&&!wallMode()&&Date.now()-lastAct>lim*60000)logout(`ออกจากระบบอัตโนมัติ (ไม่ได้ใช้งาน ${lim} นาที)`);},15000);
 
 /* ----- login screen ----- */
@@ -282,8 +295,8 @@ function pinDialog(){const u=meUser();const d=document.createElement('div');d.cl
 
 /* ================= shell / router ================= */
 let curView='new';
-const VIEWS={report:vReport,scan:vScan,qr:vQr,new:vNew,mine:vMine,home:vHome,list:vList,tpm:vTpm,data:vData,users:vUsers,settings:vSettings};
-const AFTER={report:bindReport,scan:bindScan,qr:bindQr,new:bindNew,home:bindHome,list:bindList,tpm:bindTpm,data:bindData,users:bindUsers,settings:bindSettings};
+const VIEWS={report:vReport,scan:vScan,qr:vQr,new:vNew,mine:vMine,home:vHome,list:vList,tpm:vTpm,cmms:vCmms,data:vData,users:vUsers,settings:vSettings};
+const AFTER={report:bindReport,scan:bindScan,qr:bindQr,new:bindNew,home:bindHome,list:bindList,tpm:bindTpm,cmms:bindCmms,data:bindData,users:bindUsers,settings:bindSettings};
 /* phones: the bottom bar keeps 4 main pages; the rest open from 'เพิ่มเติม' */
 const MAIN_TABS=['home','list','new','mine'];
 function moreSheet(){let m=$('#moreSheet');const b=$('#navMore');if(m){m.remove();b.setAttribute('aria-expanded','false');return;}
@@ -292,6 +305,33 @@ function moreSheet(){let m=$('#moreSheet');const b=$('#navMore');if(m){m.remove(
  document.body.appendChild(m);b.setAttribute('aria-expanded','true');
  m.onclick=e=>{const x=e.target.closest('[data-go]');if(x){m.remove();b.setAttribute('aria-expanded','false');go(x.dataset.go);}};}
 document.addEventListener('click',e=>{const m=$('#moreSheet');if(m&&!m.contains(e.target)&&!(e.target.closest&&e.target.closest('#navMore'))){m.remove();const b=$('#navMore');if(b)b.setAttribute('aria-expanded','false');}});
+function setCmmsOpen(on){cmmsOpen=!!on;try{localStorage.setItem('md-cmms-open',cmmsOpen?'1':'0');}catch(e){}const tg=$('#cmmsTg'),sub=$('#cmmsSub');if(tg)tg.setAttribute('aria-expanded',String(cmmsOpen));if(sub)sub.hidden=!cmmsOpen;}
+function syncNavActive(){
+ document.querySelectorAll('#nav a[data-v]').forEach(a=>{
+  if(a.dataset.cmms)a.classList.toggle('on',curView==='cmms'&&a.dataset.cmms===cmmsPage);
+  else a.classList.toggle('on',a.dataset.v===curView);
+ });
+ const tg=$('#cmmsTg');if(tg)tg.classList.toggle('on',curView==='cmms');
+}
+function setTvMode(on){
+ tvMode=!!on;
+ document.documentElement.classList.toggle('tv-mode',tvMode);
+ const btn=$('#tvBtn');
+ if(btn){btn.classList.toggle('on',tvMode);btn.title=tvMode?'ออกจากโหมดหน้าจอเต็ม':'โหมดแสดงผล Dashboard เต็มหน้าจอ';}
+ let ex=$('#tvExit');
+ if(tvMode){
+  if(ME&&curView!=='home'&&curView!=='cmms')go('home');
+  if(!ex){ex=document.createElement('button');ex.type='button';ex.id='tvExit';ex.className='tv-exit';ex.title='ออกจากโหมดหน้าจอเต็ม (Esc)';ex.setAttribute('aria-label','ออกจากโหมดหน้าจอเต็ม');ex.innerHTML=`${ico('exitfs')}<span>ออกจากเต็มจอ</span>`;ex.onclick=()=>setTvMode(false);document.body.appendChild(ex);}
+  const el=document.documentElement;
+  if(!document.fullscreenElement&&el.requestFullscreen){el.requestFullscreen().catch(()=>{});}
+ }else{
+  if(ex)ex.remove();
+  if(document.fullscreenElement&&document.exitFullscreen){document.exitFullscreen().catch(()=>{});}
+ }
+ reqFitZoom();
+}
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&tvMode)setTvMode(false);reqFitZoom();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&tvMode){const m=$('#modal');if(m&&!m.hidden)return;setTvMode(false);}});
 function renderShell(){
  const app=document.querySelector('.app'),top=document.querySelector('.top');
  if(showLogin&&!ME){app.hidden=true;top.hidden=true;$('#loginBox').hidden=false;if(needSetup()){$('#loginBox').innerHTML=setupView();bindSetup();}else{$('#loginBox').innerHTML=loginView();bindLogin();}return;}
@@ -299,30 +339,35 @@ function renderShell(){
  const u=meUser();
  // signed out: only the pages an operator can use (padlocked items were noise); a group with nothing left is dropped
  const shown=NAV.filter(n=>n.g||canView(n.v)).filter((n,i,L)=>!n.g||(L[i+1]&&!L[i+1].g));
- $('#nav').innerHTML=shown.map(n=>{if(n.g)return `<div class="grp">${n.g}</div>`;const lock=false;
-  return `<a href="#${n.v}" data-v="${n.v}" class="${lock?'lock':''}"><span class="ic">${ico(n.ic)}</span><span class="tl">${n.t}</span><span class="ts">${n.s||n.t}</span>${n.badge?'<span class="badge" id="poolBadge" hidden>0</span>':''}</a>`;}).join('')+(ME?`<button type="button" class="nmore" id="navMore" aria-haspopup="menu" aria-expanded="false"><span class="ic">${ico('menu')}</span><span class="ts">เพิ่มเติม</span></button>`:'<button type="button" class="btn pri nlogin" id="navLogin">เข้าสู่ระบบ (ทีมซ่อมบำรุง)</button>');
- document.querySelectorAll('#nav .grp').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('grp')){if(n.tagName==='A')any=true;n=n.nextElementSibling;}g.hidden=!any;});
+ $('#nav').innerHTML=shown.map(n=>{if(n.g)return `<div class="grp">${n.g}</div>`;
+  if(n.sub){
+   return `<div class="nav-grp-sub"><button type="button" class="nav-parent" id="cmmsTg" data-v="${n.v}" aria-expanded="${cmmsOpen?'true':'false'}" aria-controls="cmmsSub"><span class="ic">${ico(n.ic)}</span><span class="tl">${n.t}</span><span class="ts">${n.s||n.t}</span><span class="chev">${ico('chev')}</span></button><div class="nav-sub" id="cmmsSub" ${cmmsOpen?'':'hidden'}>${n.sub.map(([k,lbl,ic])=>`<a href="#cmms/${k}" data-v="cmms" data-cmms="${k}"><span class="ic">${ico(ic)}</span><span class="tl">${lbl}</span></a>`).join('')}</div></div>`;
+  }
+  return `<a href="#${n.v}" data-v="${n.v}"><span class="ic">${ico(n.ic)}</span><span class="tl">${n.t}</span><span class="ts">${n.s||n.t}</span>${n.badge?'<span class="badge" id="poolBadge" hidden>0</span>':''}</a>`;}).join('')+(ME?`<button type="button" class="nmore" id="navMore" aria-haspopup="menu" aria-expanded="false"><span class="ic">${ico('menu')}</span><span class="ts">เพิ่มเติม</span></button>`:'<button type="button" class="btn pri nlogin" id="navLogin">เข้าสู่ระบบ (ทีมซ่อมบำรุง)</button>');
+ document.querySelectorAll('#nav .grp').forEach(g=>{let n=g.nextElementSibling,any=false;while(n&&!n.classList.contains('grp')){if(n.tagName==='A'||n.classList.contains('nav-grp-sub'))any=true;n=n.nextElementSibling;}g.hidden=!any;});
+ if($('#cmmsTg'))$('#cmmsTg').onclick=()=>{if(innerWidth<=880){go('cmms');}else{setCmmsOpen(!cmmsOpen);}};
  if($('#navLogin'))$('#navLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
  if($('#navMore'))$('#navMore').onclick=e=>{e.stopPropagation();moreSheet();};
- // links out: the start page, Workspace, and quick page screenshot (icon-only), shown signed in or not
- const out=`<a class="ib" href="../index.html" title="หน้าแรก" aria-label="กลับหน้าแรก">${ico('home')}</a><a class="ib" href="../pt-workspace/index.html" title="สลับไป Design" aria-label="สลับไป Design">${ico('design')}</a><button type="button" class="ib" id="pageCap" title="แคปภาพหน้านี้เป็น PNG" aria-label="แคปภาพหน้านี้เป็น PNG">${PH_ICO.cam}</button>`;
- $('#who').innerHTML=out+(u?`<button class="ib" id="qrScan" title="สแกน QR เครื่องจักร" aria-label="สแกน QR เครื่องจักร">${ico('scan')}</button>${has('admin')?Chrome.previewBtn():''}<button class="bell ib" id="bell" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">${ico('bell')}<span id="bellN" hidden></span></button>
+ // links out: the start page and quick page screenshot (icon-only), shown signed in or not
+ const out=`<a class="ib" href="../index.html" title="หน้าแรก" aria-label="กลับหน้าแรก">${ico('home')}</a><button type="button" class="ib" id="pageCap" title="แคปภาพหน้านี้เป็น PNG" aria-label="แคปภาพหน้านี้เป็น PNG">${PH_ICO.cam}</button>`;
+ $('#who').innerHTML=out+(u?`<button type="button" class="ib${tvMode?' on':''}" id="tvBtn" title="โหมดแสดงผล Dashboard เต็มหน้าจอ" aria-label="โหมดแสดงผล Dashboard เต็มหน้าจอ">${ico('fullscreen')}</button>${has('admin')?Chrome.previewBtn():''}<button class="bell ib" id="bell" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">${ico('bell')}<span id="bellN" hidden></span></button>
   ${Chrome.userMenu(u,[{id:'myPin',ic:'key',t:'เปลี่ยน PIN'},{id:'lgOut',ic:'logout',t:'ออกจากระบบ',cls:'danger'}])}`
   :`<button class="btn sm pri" id="topLogin">เข้าสู่ระบบ</button>`);
  if($('#pageCap'))$('#pageCap').onclick=captureCurrentPage;
  if(u){Chrome.bindMenu();$('#lgOut').onclick=()=>logout('ออกจากระบบแล้ว');$('#myPin').onclick=pinDialog;$('#bell').onclick=e=>{e.stopPropagation();toggleNotif();};
-  if($('#mobPrev'))$('#mobPrev').onclick=Chrome.mobilePreview;$('#qrScan').onclick=openScanner;}
+  if($('#tvBtn'))$('#tvBtn').onclick=()=>setTvMode(!tvMode);
+  if($('#mobPrev'))$('#mobPrev').onclick=Chrome.mobilePreview;}
  else $('#topLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
  if(!canView(curView))curView=ME?'home':'new';
  route();}
 const crumb=v=>{let g='';for(const n of NAV){if(n.g)g=n.g;else if(n.v===v)return `<p class="crumb">${g} / ${n.t}</p>`;}return '';};
 let fitRaf=0;
 function fitZoom(){
- const top=document.querySelector('.top'),topH=top?Math.ceil(top.getBoundingClientRect().height):64;
- const root=document.documentElement;
+ const root=document.documentElement,isTv=root.classList.contains('tv-mode');
+ const top=document.querySelector('.top'),topH=isTv?0:(top?Math.ceil(top.getBoundingClientRect().height):64);
  root.style.setProperty('--top-h',topH+'px');
- const mob=innerWidth<=880;
- const nav=document.getElementById('nav'),nw=(!mob&&nav&&nav.offsetParent)?nav.offsetWidth:0;
+ const mob=innerWidth<=880&&!isTv;
+ const nav=document.getElementById('nav'),nw=(!mob&&!isTv&&nav&&nav.offsetParent)?nav.offsetWidth:0;
  const avW=Math.max(320,innerWidth-nw),avH=Math.max(320,innerHeight-topH);
  if(mob){
   root.style.setProperty('--fz','1');
@@ -330,7 +375,8 @@ function fitZoom(){
   root.style.setProperty('--pz','1');
   return;
  }
- const fz=Math.max(.56,Math.min(1.18,avW/1480,avH/840));
+ const fzMax=isTv?1.35:1.18;
+ const fz=Math.max(.56,Math.min(fzMax,avW/1480,avH/840));
  root.style.setProperty('--fz',fz.toFixed(3));
  const pz=Math.max(.80,Math.min(1,avW/1260));
  root.style.setProperty('--pz',pz.toFixed(3));
@@ -347,13 +393,27 @@ function fitZoom(){
 function reqFitZoom(){if(fitRaf)cancelAnimationFrame(fitRaf);fitRaf=requestAnimationFrame(()=>{fitRaf=0;fitZoom();});}
 addEventListener('resize',reqFitZoom);
 addEventListener('orientationchange',reqFitZoom);
-function route(){document.body.classList.toggle('v-home',curView==='home');document.body.classList.toggle('v-new',curView==='new');document.body.classList.toggle('v-users',curView==='users');if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===curView));
- if(ME&&!dataReady&&curView!=='new'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';reqFitZoom();return;}
- $('#main').innerHTML=(curView==='home'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();reqFitZoom();
+function route(){document.body.classList.toggle('v-home',curView==='home');document.body.classList.toggle('v-new',curView==='new');document.body.classList.toggle('v-users',curView==='users');document.body.classList.toggle('v-cmms',curView==='cmms');if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());syncNavActive();
+ if(curView==='cmms'&&$('#cmmsFrame')){const url=CMMS_URL+'#'+cmmsPage,fr=$('#cmmsFrame');if(fr.src!==url)fr.src=url;const ext=$('#cmmsExt');if(ext)ext.href=url;document.querySelectorAll('.cmms-mobbar button[data-cmms]').forEach(b=>b.classList.toggle('on',b.dataset.cmms===cmmsPage));updateBell();reqFitZoom();return;}
+ if(ME&&!dataReady&&curView!=='new'&&curView!=='cmms'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';reqFitZoom();return;}
+ $('#main').innerHTML=(curView==='home'||curView==='cmms'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();reqFitZoom();
  if(openAfter&&ME&&dataReady){const id=openAfter;openAfter='';if(location.hash.startsWith('#j='))try{history.replaceState(null,'','#'+curView);}catch(e){}if(DB.jobs.some(x=>x.id===id))openJob(id);else toast('ไม่พบใบแจ้งซ่อม '+id);}}
 let openAfter='';
-function go(v){if(!canView(v)){if(!ME){afterLogin=v;showLogin=true;renderShell();return;}v='home';}curView=v;try{history.replaceState(null,'','#'+(v==='scan'?'m='+encodeURIComponent(scanM):v));}catch(e){}route();window.scrollTo(0,0);}
-document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#nav a[data-v]');if(!a)return;e.preventDefault();if(a.dataset.v==='list'){LF={q:'',st:'',z:'',c:''};page=0;}go(a.dataset.v);});
+function go(v){if(!canView(v)){if(!ME){afterLogin=v;showLogin=true;renderShell();return;}v='home';}curView=v;const hash=v==='scan'?'m='+encodeURIComponent(scanM):v==='cmms'?'cmms/'+cmmsPage:v;try{history.replaceState(null,'','#'+hash);}catch(e){}route();window.scrollTo(0,0);}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#nav a[data-v]');if(!a)return;e.preventDefault();if(a.dataset.v==='list'){LF={q:'',st:'',z:'',c:''};page=0;}if(a.dataset.cmms){cmmsPage=a.dataset.cmms;setCmmsOpen(true);}go(a.dataset.v);});
+
+/* ================= หน้า: CMMS (ฝังจากเว็บ CMMS) ================= */
+function vCmms(){
+ const url=CMMS_URL+'#'+cmmsPage;
+ return `<div class="cmms-wrap">
+  <div class="cmms-mobbar" role="tablist" aria-label="เมนู CMMS">${CMMS_ITEMS.map(([k,lbl,ic])=>`<button type="button" data-cmms="${k}" class="${k===cmmsPage?'on':''}">${ico(ic)}<span>${lbl}</span></button>`).join('')}<a class="cmms-mob-ext" href="${esc(url)}" target="_blank" rel="noopener" title="เปิด CMMS ในแท็บใหม่" aria-label="เปิด CMMS ในแท็บใหม่">${ico('ext')}</a></div>
+  <a class="cmms-ext" id="cmmsExt" href="${esc(url)}" target="_blank" rel="noopener" title="เปิด CMMS ในแท็บใหม่" aria-label="เปิด CMMS ในแท็บใหม่">${ico('ext')}</a>
+  <iframe id="cmmsFrame" class="cmms-frame" src="${esc(url)}" title="CMMS" allow="fullscreen; camera"></iframe>
+ </div>`;
+}
+function bindCmms(){
+ document.querySelectorAll('.cmms-mobbar button[data-cmms]').forEach(b=>b.onclick=()=>{cmmsPage=b.dataset.cmms;go('cmms');});
+}
 
 /* ================= tooltip ================= */
 const tip=$('#gTip');tip.className='tip';
@@ -780,6 +840,7 @@ const loadScreenshotLib=()=>ssLib=ssLib||new Promise((ok,no)=>{
 async function captureCurrentPage(){
  const btn=$('#pageCap');if(btn&&btn.disabled)return;
  const modalOpen=$('#modal')&&!$('#modal').hidden&&$('#mbox');
+ if(!modalOpen&&curView==='cmms'){toast('หน้า CMMS แสดงผลจากเว็บภายนอก กรุณากดเปิดแท็บใหม่หรือใช้ PrintScreen เพื่อแคปภาพ');return;}
  const target=modalOpen?$('#mbox'):$('#main');if(!target)return;
  if(btn)btn.disabled=true;
  toast(modalOpen?'กำลังแคปภาพใบแจ้งซ่อม...':'กำลังแคปภาพหน้านี้...');
@@ -1468,7 +1529,7 @@ function teamEdit(j,name,act){const u=meUser();if(!u||!isOpen(j))return;const t=
  if(act==='rem'){if(!name||j.techs.length<2||!j.techs.includes(name)||j.techs[0]===name)return;if(j.techs[0]!==tn&&!isSup())return;j.techs=j.techs.filter(x=>x!==name);j.log.push({t,x:`${tn} นำ ${name} ออกจากทีม`});toast(`นำ ${name} ออกจากงานแล้ว`);}
  save();renderJob();refreshView();}
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-claim]');if(c){e.stopPropagation();claim(c.dataset.claim);}});
-function refreshView(){const ae=document.activeElement;if(curView==='new'||($('#main').contains(ae)&&ae.matches('input,textarea,select'))){updateBell();return;}route();}
+function refreshView(){const ae=document.activeElement;if(curView==='new'||curView==='cmms'||($('#main').contains(ae)&&ae.matches('input,textarea,select'))){updateBell();return;}route();}
 
 /* ================= แจ้งเตือน ================= */
 function notifs(){const u=meUser();if(!u)return [];const out=[],nw=now(),myPool=pool().filter(j=>userGetsJob(u,j));
@@ -1816,9 +1877,9 @@ function teamsSettings(){
 
 /* ================= start ================= */
 load();
-const hashView=()=>{let h=(location.hash||'').slice(1);try{h=decodeURIComponent(h);}catch(e){}if(h.startsWith('m=')){scanM=findM(h.slice(2))||h.slice(2);return 'scan';}if(h.startsWith('j=')){openAfter=h.slice(2);if(!ME){afterLogin='home';showLogin=true;}return 'home';}return VIEWS[h]?h:'';};
+const hashView=()=>{let h=(location.hash||'').slice(1);try{h=decodeURIComponent(h);}catch(e){}if(h.startsWith('m=')){scanM=findM(h.slice(2))||h.slice(2);return 'scan';}if(h.startsWith('j=')){openAfter=h.slice(2);if(!ME){afterLogin='home';showLogin=true;}return 'home';}if(h==='cmms'||h.startsWith('cmms/')){const sub=h.slice(5);if(sub&&CMMS_ITEMS.some(x=>x[0]===sub))cmmsPage=sub;return 'cmms';}return VIEWS[h]?h:'';};
 const startView=hashView();if(startView&&canView(startView))curView=startView;else if(!startView&&location.hash)try{history.replaceState(null,'',location.pathname+location.search);}catch(e){}
-window.addEventListener('hashchange',()=>{const v=hashView();if(openAfter){if(ME&&dataReady){if(v&&v!==curView)go(v);else{const id=openAfter;openAfter='';if(location.hash.startsWith('#j='))try{history.replaceState(null,'','#'+curView);}catch(e){}openJob(id);}}else if(ME){if(v&&v!==curView)go(v);}else{afterLogin=v||'home';showLogin=true;renderShell();}return;}if(v&&(v!==curView||v==='scan'))go(v);});
+window.addEventListener('hashchange',()=>{const v=hashView();if(openAfter){if(ME&&dataReady){if(v&&v!==curView)go(v);else{const id=openAfter;openAfter='';if(location.hash.startsWith('#j='))try{history.replaceState(null,'','#'+curView);}catch(e){}openJob(id);}}else if(ME){if(v&&v!==curView)go(v);}else{afterLogin=v||'home';showLogin=true;renderShell();}return;}if(v&&(v!==curView||v==='scan'||v==='cmms'))go(v);});
 renderShell();
 FB.db.collection('config').doc('app').onSnapshot(d=>{const raw=d.exists?d.data():{};DB.cfg=cfgOf(raw);lastCfg=raw.teamsRouteV===2?canon(DB.cfg):'';onRemote();},fbErr);
 /* เปิดหน้าเว็บใหม่: ถ้ายังล็อกอินค้างอยู่ ตรวจบัญชีแล้วเข้าระบบให้ */

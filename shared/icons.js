@@ -54,6 +54,13 @@ const ICONS={
 "menu": "<line x1=\"4\" x2=\"20\" y1=\"12\" y2=\"12\"/> <line x1=\"4\" x2=\"20\" y1=\"6\" y2=\"6\"/> <line x1=\"4\" x2=\"20\" y1=\"18\" y2=\"18\"/>",
 "phone": "<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/> <path d=\"M12 18h.01\"/>",
 "logout": "<path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/> <polyline points=\"16 17 21 12 16 7\"/> <line x1=\"21\" x2=\"9\" y1=\"12\" y2=\"12\"/>",
-"key": "<path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 0 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 0 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\"/> <circle cx=\"16.5\" cy=\"7.5\" r=\".5\"/>"
+"key": "<path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 0 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 0 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\"/> <circle cx=\"16.5\" cy=\"7.5\" r=\".5\"/>",
+"board": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"13\" rx=\"1.5\"/> <path d=\"M8 21h8\"/> <path d=\"M12 17v4\"/> <path d=\"M7 13V9\"/> <path d=\"M11 13V7\"/> <path d=\"M15 13v-3\"/>",
+"gauge": "<path d=\"M4 15a8 8 0 1 1 16 0\"/> <path d=\"m12 15 4-5\"/> <path d=\"M4 19h16\"/>",
+"kpi": "<path d=\"M4 20V10\"/> <path d=\"M10 20V4\"/> <path d=\"M16 20v-7\"/> <path d=\"M22 20H2\"/>",
+"fullscreen": "<path d=\"M4 9V5h4\"/> <path d=\"M20 9V5h-4\"/> <path d=\"M4 15v4h4\"/> <path d=\"M20 15v4h-4\"/>",
+"exitfs": "<path d=\"M8 3v3a2 2 0 0 1-2 2H3\"/> <path d=\"M21 8h-3a2 2 0 0 1-2-2V3\"/> <path d=\"M16 21v-3a2 2 0 0 1 2-2h3\"/> <path d=\"M3 16h3a2 2 0 0 1 2 2v3\"/>",
+"chev": "<path d=\"m6 9 6 6 6-6\"/>",
+"ext": "<path d=\"M15 3h6v6\"/> <path d=\"M10 14 21 3\"/> <path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"/>"
 };
 const ico=(n,cls='')=>`<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||''}</svg>`;
