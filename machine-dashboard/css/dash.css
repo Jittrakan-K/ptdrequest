@@ -92,6 +92,9 @@ span.ust{cursor:default}
 .hz .hfil .seg button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 14px;border-radius:999px;line-height:1.2;white-space:nowrap}
 .hz .hfil .seg button.on{background:var(--accent)!important;color:var(--accent-ink)!important;box-shadow:none}
 .hz .hfil select{min-width:150px;border:0;border-radius:999px;background-color:var(--hz-bg);color:var(--hz-ink);padding:7px 30px 7px 14px;font-size:14px}
+.hz .btn svg.i{margin:0;vertical-align:0;flex:none}
+.hz .hfil #hExp{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;min-height:36px;padding:0 14px 0 12px;border-radius:999px;font-size:13.5px;font-weight:500;line-height:1;white-space:nowrap}
+.hz .hfil #hExp svg.i{width:16px;height:16px;margin:0;flex:none}
 
 .hz .card,.hz .kgrp{background:var(--hz-card)!important;border:0!important;border-radius:20px;box-shadow:0 18px 40px -16px var(--hz-shadow)!important}
 .hz .card{padding:24px}
