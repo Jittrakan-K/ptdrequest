@@ -1825,25 +1825,42 @@ function closeJobDetails(j){
  ]:[];
  const ts=jobTimes(j),figs=Array.isArray(ts)?ts:(ts&&ts.figs)||[];
  const strip=s=>String(s||'').replace(/<[^>]+>/g,'').trim();
- const timeRows=figs.map(f=>[f.l,strip(f.v)+(f.sub?' ('+strip(f.sub)+')':'')]);
- return {a,dept,urg,cat,infoRows,m2Rows,m5Rows,timeRows};
+ const timeCards=figs.map(f=>({l:f.l,v:strip(f.v)||'–',sub:strip(f.sub)||''}));
+ const timeRows=timeCards.map(f=>[f.l,f.v+(f.sub?' ('+f.sub+')':'')]);
+ return {a,dept,urg,cat,infoRows,m2Rows,m5Rows,timeRows,timeCards};
 }
 function closeEmailHtml(j,det,link){
- const rowTbl=rows=>`<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-size:13.5px;line-height:1.55">${rows.map(([k,v])=>`<tr><td width="155" valign="top" style="padding:5px 10px 5px 0;color:#64748b;white-space:nowrap">${esc(k)}</td><td valign="top" style="padding:5px 0;color:#0f172a;font-weight:500">${esc(v)}</td></tr>`).join('')}</table>`;
- const sec=(title,rows)=>rows.length?`<div style="margin-top:14px;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px"><div style="font-size:13.5px;font-weight:700;color:#0f172a;margin:0 0 6px">${esc(title)}</div>${rowTbl(rows)}</div>`:'';
- const badge=(t,bg,fg)=>`<span style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:${bg};color:${fg};margin-right:6px">${esc(t)}</span>`;
- return `<div style="max-width:640px;margin:0 auto;font-family:'IBM Plex Sans Thai','Segoe UI',Tahoma,sans-serif;background:#ffffff;border:1px solid #d8dde6;border-radius:14px;overflow:hidden;color:#0f172a">
-  <div style="background:#0f766e;color:#ffffff;padding:16px 20px">
-   <div style="font-size:12px;letter-spacing:.3px;opacity:.9">Production Technology (Machine) · แจ้งเตือนปิดงานซ่อมสำเร็จ</div>
-   <div style="font-size:20px;font-weight:700;margin-top:4px">${esc(j.id)} — ${esc(j.m)} ${esc(det.a.name||'')}</div>
-   <div style="margin-top:8px">${badge('ปิดงานสำเร็จ','#dcfce7','#166534')}${badge(det.urg,j.iurg==='S'||j.iurg==='Q'?'#fee2e2':'#e0f2fe',j.iurg==='S'||j.iurg==='Q'?'#991b1b':'#075985')}${badge(det.cat,'rgba(255,255,255,.18)','#ffffff')}</div>
-  </div>
-  <div style="padding:16px 20px">
-   ${sec('ข้อมูลใบแจ้งซ่อม',det.infoRows.slice(2))}
-   ${sec('สรุปเวลาดำเนินการ',det.timeRows)}
-   ${sec('M2 ตรวจสอบหาสาเหตุ',det.m2Rows)}
-   ${sec('M5 ซ่อมและปิดงาน',det.m5Rows)}
-   <div style="margin-top:18px;text-align:left"><a href="${esc(link)}" style="display:inline-block;padding:10px 18px;background:#15366f;color:#ffffff;text-decoration:none;border-radius:8px;font-size:14px;font-weight:600">เปิดดูใบแจ้งซ่อม ${esc(j.id)}</a></div>
+ const rowTbl=rows=>`<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-size:13.5px;line-height:1.55">${rows.map(([k,v],idx)=>{const hi=k==='สาเหตุที่พบ'||k==='วิธีแก้ไข';return `<tr><td width="146" valign="top" style="padding:7px 12px 7px 0;color:#64748b;white-space:nowrap;${idx<rows.length-1?'border-bottom:1px solid #f1f5f9;':''}">${esc(k)}</td><td valign="top" style="padding:7px 0;color:${hi?'#15264a':'#17191c'};font-weight:${hi?'600':'500'};${idx<rows.length-1?'border-bottom:1px solid #f1f5f9;':''}">${esc(v)}</td></tr>`;}).join('')}</table>`;
+ const sec=(title,rows)=>rows.length?`<div style="margin-top:18px;padding-top:16px;border-top:1px solid #e9edf5"><div style="font-size:13px;font-weight:700;color:#15366f;margin:0 0 8px;padding-left:9px;border-left:3px solid #2456a4;line-height:1.3">${esc(title)}</div>${rowTbl(rows)}</div>`:'';
+ const badge=(t,bg,fg,dot)=>`<span style="display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:${bg};color:${fg};margin:0 6px 6px 0;border:1px solid rgba(21,54,111,.08)">${dot?`<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${dot};margin-right:6px;vertical-align:middle"></span>`:''}${esc(t)}</span>`;
+ const isHi=j.iurg==='S'||j.iurg==='Q';
+ const timeStrip=(det.timeCards&&det.timeCards.length)?`<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border-spacing:8px 0;margin:14px -8px 0"><tr>${det.timeCards.map((f,i)=>`<td width="33.33%" valign="top" style="background:#f4f6fb;border:1px solid #e6ebf4;border-radius:10px;padding:10px 12px"><div style="font-size:11.5px;color:#5f6b82;font-weight:500">${esc(f.l)}</div><div style="font-size:17px;font-weight:700;color:${i===2?'#15803d':'#15366f'};margin-top:3px">${esc(f.v)}</div>${f.sub?`<div style="font-size:11px;color:#64748b;margin-top:3px;line-height:1.35">${esc(f.sub)}</div>`:''}</td>`).join('')}</tr></table>`:'';
+ return `<div style="background:#f4f6fb;padding:18px 12px;font-family:'IBM Plex Sans Thai','Segoe UI',Tahoma,sans-serif;color:#17191c">
+  <div style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden">
+   <div style="height:4px;background:#15366f;font-size:0;line-height:0">&nbsp;</div>
+   <div style="padding:20px 22px 16px;border-bottom:1px solid #e9edf5;background:#ffffff">
+    <div style="font-size:11px;font-weight:600;letter-spacing:.4px;color:#5f6b82;text-transform:uppercase">Orbray (Thailand) · Production Technology (Machine)</div>
+    <div style="font-size:21px;font-weight:700;color:#15264a;margin-top:6px;line-height:1.3">${esc(j.id)} <span style="color:#94a3b8;font-weight:400">·</span> ${esc(j.m)}</div>
+    ${det.a.name?`<div style="font-size:13.5px;color:#475569;margin-top:2px">${esc(det.a.name)}${ZONES[j.z]?' · '+esc(ZONES[j.z]):''}</div>`:''}
+    <div style="margin-top:12px">
+     ${badge('ปิดงานสำเร็จ','#e6f4ec','#15803d','#22a55a')}
+     ${badge(det.urg,isHi?'#fdeeee':'#eef2f9',isHi?'#c62828':'#2456a4')}
+     ${badge(det.cat,'#eef2f9','#15366f')}
+     ${det.dept&&det.dept!=='–'?badge(det.dept,'#f4f6fb','#475569'):''}
+    </div>
+    ${timeStrip}
+   </div>
+   <div style="padding:4px 22px 22px">
+    ${sec('ข้อมูลใบแจ้งซ่อม',det.infoRows.slice(2))}
+    ${sec('M2 ตรวจสอบหาสาเหตุ',det.m2Rows)}
+    ${sec('M5 ซ่อมและปิดงาน',det.m5Rows)}
+    <div style="margin-top:20px;padding-top:16px;border-top:1px solid #e9edf5">
+     <a href="${esc(link)}" style="display:inline-block;padding:10px 20px;background:#15366f;color:#ffffff;text-decoration:none;border-radius:9px;font-size:13.5px;font-weight:600">เปิดดูใบแจ้งซ่อม ${esc(j.id)} &rarr;</a>
+    </div>
+   </div>
+   <div style="background:#f8fafc;border-top:1px solid #e9edf5;padding:12px 22px;font-size:11.5px;color:#64748b;line-height:1.5">
+    แจ้งเตือนอัตโนมัติจากระบบ <b>Production Technology (Machine)</b> · Orbray (Thailand) Co., Ltd. — กรุณาอย่าตอบกลับอีเมลฉบับนี้
+   </div>
   </div>
  </div>`;
 }
