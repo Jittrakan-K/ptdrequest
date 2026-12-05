@@ -627,12 +627,12 @@ function monthStats(k){const L=DB.jobs.filter(j=>j.repAt.startsWith(k)),end=endO
  return {L,Z:Object.keys(ZONES).map(z=>({z,...row(L.filter(j=>j.z===z))})),all:row(L)};}
 function cohort(Y){const ms=[...Array(12).keys()].map(i=>Y+'-'+pad(i+1)),yS=String(Y);
  return ms.map(k=>{const L=DB.jobs.filter(j=>j.repAt.startsWith(k));return {k,n:L.length,fin:ms.map(f=>L.filter(j=>!isOpen(j)&&closedAt(j).startsWith(f)).length),next:L.filter(j=>!isOpen(j)&&closedAt(j).slice(0,4)>yS).length,open:L.filter(isOpen).length};});}
-/* report section 6: every technician, open jobs now (bar) plus jobs taken and closed in the chosen month */
+/* report section 6: every technician ranked by most jobs closed in the chosen month */
 function techLoad(k){const open=DB.jobs.filter(isOpen),TE=[...new Set([...TECHS(),...DB.jobs.flatMap(j=>j.techs)])];
  if(!TE.length)return '<p class="empty">ยังไม่มีช่างในระบบ</p>';
  const R=TE.map(t=>({t,o:open.filter(j=>j.techs.includes(t)).length,r:DB.jobs.filter(j=>j.techs.includes(t)&&j.done.M1&&j.done.M1.t.startsWith(k)).length,
-  c:DB.jobs.filter(j=>j.techs.includes(t)&&!isOpen(j)&&closedAt(j).startsWith(k)).length})).sort((a,b)=>b.o-a.o||b.c-a.c||a.t.localeCompare(b.t)),M=Math.max(1,...R.map(x=>x.o));
- return `<div class="tw"><table class="rtab tload"><thead><tr><th>ช่าง</th><th>งานที่ยังเปิด</th><th class="num">ยังเปิด</th><th class="num">รับงานในเดือน</th><th class="num">ปิดงานในเดือน</th></tr></thead><tbody>${R.map(x=>`<tr><td>${esc(x.t)}</td><td><span class="lbar"><i style="width:${x.o/M*100}%"></i></span></td><td class="num">${x.o}</td><td class="num">${x.r}</td><td class="num">${x.c}</td></tr>`).join('')}</tbody></table></div>`;}
+  c:DB.jobs.filter(j=>j.techs.includes(t)&&!isOpen(j)&&closedAt(j).startsWith(k)).length})).sort((a,b)=>b.c-a.c||b.r-a.r||b.o-a.o||a.t.localeCompare(b.t)),M=Math.max(1,...R.map(x=>x.c));
+ return `<div class="tw"><table class="rtab tload"><thead><tr><th>ช่าง</th><th>ปิดงานในเดือน</th><th class="num">ปิดงานในเดือน</th><th class="num">รับงานในเดือน</th><th class="num">ยังเปิด</th></tr></thead><tbody>${R.map(x=>`<tr><td>${esc(x.t)}</td><td><span class="lbar"><i style="width:${x.c/M*100}%"></i></span></td><td class="num">${x.c}</td><td class="num">${x.r}</td><td class="num">${x.o}</td></tr>`).join('')}</tbody></table></div>`;}
 function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
  const opts=[...Array(13).keys()].map(i=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);return ymOf(d);});
  const S=monthStats(RM),P=monthStats(prevYM(RM)),Y=+RM.slice(0,4),C=cohort(Y),selM=+RM.slice(5)-1;
@@ -659,7 +659,7 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
   <div class="card"><div class="chd"><div><h2>3. เทียบกับเดือนก่อน แยกแผนก</h2></div></div><div class="tw">${cmpT(cmpZ,'แผนก')}</div><div class="pairs mt">${pairs}</div></div></div>
  <div class="card mt"><div class="chd"><div><h2>4. งานเข้าและงานที่เสร็จ ปี ${Y+543}</h2><p class="m">แถวคือเดือนที่แจ้ง คอลัมน์คือเดือนที่ทำเสร็จ ช่องค้างคืองานที่ยังไม่ปิด ณ วันนี้</p></div></div><div class="tw">${coh}</div></div>
  <div class="card mt"><div class="chd"><div><h2>5. งานเข้าและปิดงาน รายเดือน ปี ${Y+543}</h2></div></div>${ins.some(Boolean)||outs.some(Boolean)?(innerWidth<641?monthChart(ins,outs,360,220,Y):monthChart(ins,outs,1100,250,Y)):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
- <div class="card mt"><div class="chd"><div><h2>6. ภาระงานช่าง</h2><p class="m">ช่างทุกคน · งานที่ยังเปิดคือข้อมูล ณ ตอนนี้ · รับงานและปิดงานนับใน ${mName(RM)}</p></div></div>${techLoad(RM)}</div>
+ <div class="card mt"><div class="chd"><div><h2>6. ภาระงานช่าง</h2><p class="m">เรียงจากช่างที่ปิดงานมากที่สุดใน ${mName(RM)} · รับงานและปิดงานนับในเดือนที่เลือก · ยังเปิดคือข้อมูล ณ ตอนนี้</p></div></div>${techLoad(RM)}</div>
  <p class="m mt">แผน TPM Maintenance (Plan / Complete / Pending) ยังไม่มีในระบบนี้ ต้องเพิ่มระบบแผน PM ก่อนจึงจะรายงานส่วนนั้นได้</p>`;}
 function bindReport(){$('#rM').onchange=e=>{RM=e.target.value;route();};
  const rJobs=()=>DB.jobs.filter(j=>(j.repAt||'').startsWith(RM)).slice().sort((a,b)=>(a.repAt||'').localeCompare(b.repAt||''));
