@@ -1,928 +1,2296 @@
-/* Formal Executive Report Exporter: Excel (.xlsx), PowerPoint (.pptx), and Word (.docx)
-   On-demand CDN loaders (ExcelJS 4.4.0, PptxGenJS 3.12.0, docx 8.5.0) + shared analytics & high-DPI charts. */
-let excelLib=null,pptxLib=null,docxLib=null;
-function loadScriptSeq(urls,check){
- if(check())return Promise.resolve();
- return new Promise((ok,no)=>{
-  const tryAt=i=>{
-   if(i>=urls.length)return no(new Error('โหลดไลบรารีไม่สำเร็จ'));
-   const sc=document.createElement('script');
-   sc.src=urls[i];
-   sc.onload=()=>check()?ok():tryAt(i+1);
-   sc.onerror=()=>{sc.remove();tryAt(i+1);};
-   document.head.appendChild(sc);
+/* Orbray (Thailand) Production Technology — Maintenance Engineering Report Exporter
+   - PowerPoint (.pptx): Faithful Orbray Monthly Report Template (16:9 10x5.625", official ribbon/logo, PDCA, Job Request, MoM, Task of Finished cohort, Bad Actors, Others)
+   - Excel (.xlsx): Maintenance Engineering Workbook with live Excel formulas, cohort matrix, Pareto analysis, full 23-col Master Log, Open Backlog & TPM tracker
+   - Word (.docx): Formal A4 Maintenance Engineering Monthly Report with Document Control, PDCA, KPIs, MoM, Cohort, Bad-Actor Root Cause, Bottlenecks & Sign-off */
+
+let excelLib = null, pptxLib = null, docxLib = null, brandCache = null;
+
+function loadScriptSeq(urls, check) {
+  if (check()) return Promise.resolve();
+  return new Promise((ok, no) => {
+    const tryAt = i => {
+      if (i >= urls.length) return no(new Error('โหลดไลบรารีไม่สำเร็จ'));
+      const sc = document.createElement('script');
+      sc.src = urls[i];
+      sc.onload = () => check() ? ok() : tryAt(i + 1);
+      sc.onerror = () => { sc.remove(); tryAt(i + 1); };
+      document.head.appendChild(sc);
+    };
+    tryAt(0);
+  });
+}
+
+const loadExcelJS = () => excelLib = excelLib || loadScriptSeq(
+  ['https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js', 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'],
+  () => !!window.ExcelJS
+).catch(e => { excelLib = null; throw e; });
+
+const loadPptxGenJS = () => pptxLib = pptxLib || loadScriptSeq(
+  ['https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js', 'https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'],
+  () => !!window.PptxGenJS
+).catch(e => { pptxLib = null; throw e; });
+
+const loadDocx = () => docxLib = docxLib || loadScriptSeq(
+  ['https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js', 'https://unpkg.com/docx@8.5.0/dist/index.umd.js'],
+  () => !!window.docx
+).catch(e => { docxLib = null; throw e; });
+
+async function fetchAsDataUrl(url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise(ok => {
+      const r = new FileReader();
+      r.onload = () => ok(r.result);
+      r.onerror = () => ok(null);
+      r.readAsDataURL(blob);
+    });
+  } catch { return null; }
+}
+
+async function loadBrandAssets() {
+  if (brandCache) return brandCache;
+  const [ribbon, logo] = await Promise.all([
+    fetchAsDataUrl('assets/orbray-ppt-ribbon.png'),
+    fetchAsDataUrl('assets/orbray-ppt-logo.png')
+  ]);
+  brandCache = { ribbon, logo };
+  return brandCache;
+}
+
+/* ================= Corporate Constants & Helpers ================= */
+const TH_M_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+const EN_M_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+// Official Orbray Monthly Report Dept Mapping (matches company PPTX template)
+const CORP_DEPTS = [
+  { z: 'E', key: 'Motor Production', corp: 'MOTOR PRODUCTION DEPT.', short: 'Motor', color: '0070C0', slice: '#4472C4' },
+  { z: 'A', key: 'Ferrule Production', corp: 'FERRULE PRODUCTION DEPT.', short: 'Ferrule', color: '70AD47', slice: '#ED7D31' },
+  { z: 'B', key: 'Optical Production', corp: 'FIBER ASSY PRODUCTION DEPT.', short: 'Fiber/OPT', color: '7030A0', slice: '#A5A5A5' }
+];
+const MOM_DEPT_ORDER = ['A', 'B', 'E']; // Ferrule -> Fiber Assy -> Motor (matches Slide 14 comparison table)
+
+const XL = {
+  navy: 'FF1F3864', blue: 'FF0070C0', pdca: 'FF5B9BD5', totalBg: 'FFD9E1F2', pctBg: 'FFFFF2CC', dailyBg: 'FF00B0F0',
+  cohGrey: 'FFBFBFBF', cohGreen: 'FFA9F5BC', cohYellow: 'FFFFE699', cohRedTot: 'FFF4B084',
+  ink: 'FF111827', muted: 'FF595959', border: 'FF8EA9DB', black: 'FF000000', line: 'FFD9D9D9', zebra: 'FFF9FAFB',
+  ok: 'FF008000', okSoft: 'FFE2EFDA', warn: 'FF9C6500', warnSoft: 'FFFFEB9C', bad: 'FF9C0006', badSoft: 'FFFFC7CE',
+  font: 'Tahoma'
+};
+
+const xDate = s => {
+  if (!s) return null;
+  const [d, t = '00:00'] = s.split('T');
+  const [y, m, dd] = d.split('-').map(Number);
+  const [h, mi] = t.split(':').map(Number);
+  return new Date(Date.UTC(y, m - 1, dd, h || 0, mi || 0));
+};
+const xH = (a, b) => { const h = safeHrs(a, b); return h != null ? Math.round(h * 100) / 100 : null; };
+const xM = (a, b) => { const h = safeHrs(a, b); return h != null ? Math.round(h * 60) : null; };
+const xStatus = j => { const k = curStep(j); return j.cancelled ? 'ปิดงาน (ไม่ดำเนินการ)' : k ? `${k} ${MSTEPS[k][1]}` : 'ปิดงาน'; };
+const xDept = j => deptName(j.dept || ZDEPT[j.z]) || ZONES[j.z] || 'ไม่ระบุ';
+const corpDeptOf = j => {
+  const found = CORP_DEPTS.find(d => d.z === j.z || xDept(j) === d.key);
+  if (found) return found.corp;
+  const raw = xDept(j);
+  return raw ? raw.toUpperCase() : 'OTHER DEPT.';
+};
+const shortDeptOf = j => {
+  const found = CORP_DEPTS.find(d => d.z === j.z || xDept(j) === d.key);
+  return found ? found.short : xDept(j).replace(/\s*Production$/i, '');
+};
+const dataUrlToU8 = du => {
+  const b64 = (du || '').split(',')[1] || '';
+  const bin = atob(b64), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return u8;
+};
+const fmtF = (v, d = 1) => v == null || isNaN(v) ? '–' : Number(v).toFixed(d);
+const fmtPct = (a, b, d = 1) => b ? (a / b * 100).toFixed(d) + '%' : '0.0%';
+const fmtPctInt = (a, b) => b ? Math.round(a / b * 100) + '%' : '0%';
+const ageDaysOf = repAt => {
+  if (!repAt) return 0;
+  const ms = Date.now() - new Date(repAt).getTime();
+  return Math.max(0, Math.round(ms / 86400000 * 10) / 10);
+};
+const topFrequent = arr => {
+  const clean = arr.map(s => String(s || '').trim()).filter(Boolean);
+  if (!clean.length) return '–';
+  const freq = {};
+  clean.forEach(s => { freq[s] = (freq[s] || 0) + 1; });
+  return Object.entries(freq).sort((a, b) => b[1] - a[1])[0][0];
+};
+const clip = (s, n) => { const t = String(s || '').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+
+/* ================= Shared Maintenance Engineering Analytics Engine ================= */
+function computeAnalytics(jobs, label, periodYM) {
+  const me = meUser();
+  const all = (DB.jobs || []).slice();
+  const isMonthly = !!(periodYM && /^\d{4}-\d{2}$/.test(periodYM));
+  const nowYM = ymOf(new Date());
+  const anchorYM = isMonthly ? periodYM : nowYM;
+  const prevYMKey = prevYM(anchorYM);
+
+  const Y = +anchorYM.slice(0, 4), M0 = +anchorYM.slice(5) - 1;
+  const pY = +prevYMKey.slice(0, 4), pM0 = +prevYMKey.slice(5) - 1;
+  const daysInMonth = new Date(Y, M0 + 1, 0).getDate();
+  const elapsedDays = anchorYM === nowYM ? Math.max(1, new Date().getDate()) : daysInMonth;
+
+  const enMonYr = `${EN_M[M0]}-${Y}`;
+  const enMonSpace = `${EN_M[M0]} ${Y}`;
+  const enMonFullYr = `${EN_M_FULL[M0]} ${Y}`;
+  const prevEnFullYr = `${EN_M_FULL[pM0]} ${pY}`;
+  const curShortTag = `${EN_M[M0]}-${String(Y).slice(-2)}`;
+  const prevShortTag = `${EN_M[pM0]}-${String(pY).slice(-2)}`;
+  const thMonthFull = `${TH_M_FULL[M0]} ${Y + 543}`;
+  const prevThMonthFull = `${TH_M_FULL[pM0]} ${pY + 543}`;
+  const periodStr = isMonthly ? `01 ~ ${pad(daysInMonth)} ${EN_M[M0]} ${Y}` : label;
+
+  // Core counts on exported dataset
+  const closed = jobs.filter(j => !isOpen(j));
+  const open = jobs.filter(isOpen);
+  const done = closed.filter(j => !j.cancelled);
+  const cancelled = closed.filter(j => j.cancelled);
+  const bd = jobs.filter(isDown);
+  const arr = jobs.filter(arrived);
+  const m1s = jobs.filter(j => j.done && j.done.M1 && validT(j.done.M1.t));
+  const fixd = done.filter(j => arrived(j) && j.done && j.done.M5);
+  const bdFixd = fixd.filter(isDown);
+
+  const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+  const claimMins = m1s.map(j => safeHrs(j.repAt, j.done.M1.t)).filter(v => v != null).map(h => h * 60);
+  const waitMins = arr.map(j => safeHrs(j.repAt, j.arrive.t)).filter(v => v != null).map(h => h * 60);
+  const fixHrs = fixd.map(j => safeHrs(j.arrive.t, j.done.M5.t)).filter(v => v != null);
+  const bdFixHrs = bdFixd.map(j => safeHrs(j.arrive.t, j.done.M5.t)).filter(v => v != null);
+  const totHrs = done.map(j => safeHrs(j.repAt, closedAt(j))).filter(v => v != null);
+
+  const avgClaimM = avg(claimMins);
+  const slaClaim1h = claimMins.length ? Math.round(claimMins.filter(m => m <= 60).length / claimMins.length * 100) : null;
+  const avgWaitM = avg(waitMins);
+  const avgFixH = avg(fixHrs);
+  const totalFixH = Math.round(fixHrs.reduce((s, x) => s + x, 0) * 10) / 10;
+  const bdMttrH = avg(bdFixHrs);
+  const avgTotH = avg(totHrs);
+  const closeRate = jobs.length ? Math.round(closed.length / jobs.length * 1000) / 10 : 0;
+  const openRate = jobs.length ? Math.round(open.length / jobs.length * 1000) / 10 : 0;
+  const bdRate = jobs.length ? Math.round(bd.length / jobs.length * 1000) / 10 : 0;
+
+  // Daily average calculation
+  let spanDays = elapsedDays;
+  if (!isMonthly && jobs.length > 1) {
+    const dates = jobs.map(j => j.repAt ? new Date(j.repAt).getTime() : 0).filter(Boolean).sort((a, b) => a - b);
+    if (dates.length > 1) spanDays = Math.max(1, Math.round((dates[dates.length - 1] - dates[0]) / 86400000) + 1);
+  }
+  const dailyAvg = Math.round((jobs.length / Math.max(1, spanDays)) * 10) / 10;
+
+  // Department table rows matching company Job Request template
+  const extraCorpDepts = [...new Set(jobs.map(corpDeptOf))].filter(c => !CORP_DEPTS.some(d => d.corp === c));
+  const deptOrder = [
+    ...CORP_DEPTS.map(d => ({ ...d, isStd: true })),
+    ...extraCorpDepts.map((c, idx) => ({ z: 'X' + idx, key: c, corp: c, short: c, color: '595959', slice: '#FFC000', isStd: false }))
+  ];
+  const deptRows = deptOrder.map(d => {
+    const js = jobs.filter(j => corpDeptOf(j) === d.corp);
+    const rep = js.filter(j => catOf(j) === 'M/C Repair').length;
+    const set = js.filter(j => catOf(j) === 'Setting').length;
+    const oth = js.filter(j => catOf(j) === 'Other').length;
+    const uns = js.filter(j => catOf(j) === '').length;
+    const fin = js.filter(j => !isOpen(j)).length;
+    const inp = js.length - fin;
+    const fx = js.filter(j => !isOpen(j) && !j.cancelled && arrived(j) && j.done && j.done.M5);
+    const mttr = avg(fx.map(j => safeHrs(j.arrive.t, j.done.M5.t)).filter(v => v != null));
+    const wt = avg(js.filter(arrived).map(j => safeHrs(j.repAt, j.arrive.t)).filter(v => v != null).map(h => h * 60));
+    return {
+      ...d, input: js.length, repair: rep, setting: set, other: oth, unspec: uns,
+      finish: fin, inProg: inp, bd: js.filter(isDown).length,
+      sharePct: jobs.length ? js.length / jobs.length : 0,
+      closePct: js.length ? fin / js.length : 0,
+      mttrH: mttr, avgWaitM: wt
+    };
+  });
+
+  const totals = {
+    input: jobs.length,
+    repair: jobs.filter(j => catOf(j) === 'M/C Repair').length,
+    setting: jobs.filter(j => catOf(j) === 'Setting').length,
+    other: jobs.filter(j => catOf(j) === 'Other').length,
+    unspec: jobs.filter(j => catOf(j) === '').length,
+    finish: closed.length,
+    inProg: open.length,
+    bd: bd.length
   };
-  tryAt(0);
- });
-}
-const loadExcelJS=()=>excelLib=excelLib||loadScriptSeq(
- ['https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js','https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'],
- ()=>!!window.ExcelJS).catch(e=>{excelLib=null;throw e;});
-const loadPptxGenJS=()=>pptxLib=pptxLib||loadScriptSeq(
- ['https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js','https://unpkg.com/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'],
- ()=>!!window.PptxGenJS).catch(e=>{pptxLib=null;throw e;});
-const loadDocx=()=>docxLib=docxLib||loadScriptSeq(
- ['https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js','https://unpkg.com/docx@8.5.0/dist/index.umd.js'],
- ()=>!!window.docx).catch(e=>{docxLib=null;throw e;});
+  const hasUnspec = totals.unspec > 0;
 
-const XL={navy:'FF15366F',blue:'FF2456A4',navySoft:'FFE8EDF6',ink:'FF1C2333',muted:'FF61666F',line:'FFD9DEE7',zebra:'FFF6F8FB',
- ok:'FF1E7D45',okSoft:'FFE6F4EC',warn:'FF9A6200',warnSoft:'FFFFF4DB',bad:'FFC0352B',badSoft:'FFFCE8E6',font:'Tahoma'};
-const RPT_CAT_HEX={'M/C Repair':'#2456A4','Setting':'#E89B1C','Other':'#0D9488','':'#94A3B8'};
-const xDate=s=>{if(!s)return null;const [d,t='00:00']=s.split('T'),[y,m,dd]=d.split('-').map(Number),[h,mi]=t.split(':').map(Number);return new Date(Date.UTC(y,m-1,dd,h,mi));};
-const xH=(a,b)=>{const h=safeHrs(a,b);return h!=null?Math.round(h*100)/100:null;};
-const xM=(a,b)=>{const h=safeHrs(a,b);return h!=null?Math.round(h*60):null;};
-const xStatus=j=>{const k=curStep(j);return j.cancelled?'ปิดงาน (ไม่ดำเนินการ)':k?`${k} ${MSTEPS[k][1]}`:'ปิดงาน';};
-const xDept=j=>deptName(j.dept||ZDEPT[j.z])||ZONES[j.z]||'ไม่ระบุ';
-const fmtNum=(v,dec=0)=>v==null||isNaN(v)?'–':Number(v).toLocaleString('en-US',{minimumFractionDigits:dec,maximumFractionDigits:dec});
-const dataUrlToU8=du=>{const b64=du.split(',')[1]||'',bin=atob(b64),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return u8;};
-
-/* ================= Shared Analytics Engine ================= */
-function computeAnalytics(jobs,label,periodYM){
- const me=meUser(),all=DB.jobs||[];
- const closed=jobs.filter(j=>!isOpen(j)),open=jobs.filter(isOpen),done=closed.filter(j=>!j.cancelled);
- const bd=jobs.filter(isDown),arr=jobs.filter(arrived),fixd=done.filter(j=>arrived(j)&&j.done&&j.done.M5);
- const m1s=jobs.filter(j=>j.done&&j.done.M1&&validT(j.done.M1.t));
- const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
- const avgClaimM=avg(m1s.map(j=>safeHrs(j.repAt,j.done.M1.t)).filter(v=>v!=null).map(h=>h*60));
- const avgWaitM=avg(arr.map(j=>safeHrs(j.repAt,j.arrive.t)).filter(v=>v!=null).map(h=>h*60));
- const avgFixH=avg(fixd.map(j=>safeHrs(j.arrive.t,j.done.M5.t)).filter(v=>v!=null));
- const avgTotH=avg(done.map(j=>safeHrs(j.repAt,closedAt(j))).filter(v=>v!=null));
- const closeRate=jobs.length?Math.round(closed.length/jobs.length*100):0;
-
- const cats=[...CATK,''];
- const catRows=cats.map(c=>{const n=jobs.filter(j=>catOf(j)===c).length;return {k:c,name:CSHORT[c],color:RPT_CAT_HEX[c]||'#64748B',n,pct:jobs.length?Math.round(n/jobs.length*100):0};});
-
- const knownDepts=Object.values(ZDEPT);
- const extraDepts=[...new Set(jobs.map(xDept))].filter(d=>!knownDepts.includes(d)).sort();
- const deptNames=[...knownDepts,...extraDepts];
- const deptRows=deptNames.map(d=>{
-  const js=jobs.filter(j=>xDept(j)===d),cl=js.filter(j=>!isOpen(j)).length;
-  return {
-   dept:d,short:d.replace(/\s*Production$/i,''),
-   byCat:cats.map(c=>js.filter(j=>catOf(j)===c).length),
-   total:js.length,closed:cl,open:js.length-cl,bd:js.filter(isDown).length,
-   rate:js.length?Math.round(cl/js.length*100):0
+  // Month-over-Month (always uses anchorYM vs prevYMKey from DB.jobs for accurate MoM comparison)
+  const curMonthJobs = isMonthly ? jobs : all.filter(j => (j.repAt || '').startsWith(anchorYM));
+  const prevMonthJobs = all.filter(j => (j.repAt || '').startsWith(prevYMKey));
+  const catList = ['M/C Repair', 'Setting', 'Other'];
+  if (curMonthJobs.some(j => !catOf(j)) || prevMonthJobs.some(j => !catOf(j))) catList.push('');
+  const momCat = catList.map(c => {
+    const p = prevMonthJobs.filter(j => catOf(j) === c).length;
+    const cu = curMonthJobs.filter(j => catOf(j) === c).length;
+    const diff = cu - p;
+    const pct = p ? Math.round((diff / p) * 1000) / 10 : null;
+    return { k: c, name: c || 'รอช่างระบุ', prev: p, cur: cu, diff, pct };
+  });
+  const momDept = MOM_DEPT_ORDER.map(z => {
+    const meta = CORP_DEPTS.find(d => d.z === z);
+    const p = prevMonthJobs.filter(j => corpDeptOf(j) === meta.corp).length;
+    const cu = curMonthJobs.filter(j => corpDeptOf(j) === meta.corp).length;
+    const diff = cu - p;
+    const pct = p ? Math.round((diff / p) * 1000) / 10 : null;
+    return { ...meta, prev: p, cur: cu, diff, pct };
+  });
+  const momTotal = {
+    prev: prevMonthJobs.length,
+    cur: curMonthJobs.length,
+    diff: curMonthJobs.length - prevMonthJobs.length,
+    pct: prevMonthJobs.length ? Math.round(((curMonthJobs.length - prevMonthJobs.length) / prevMonthJobs.length) * 1000) / 10 : null
   };
- }).filter(r=>r.total>0||knownDepts.includes(r.dept));
 
- const urgRows=[...Object.entries(IURG).map(([k,[,l]])=>[k,l]),['','ยังไม่ประเมิน']].map(([k,l])=>{
-  const js=jobs.filter(j=>(j.iurg||'')===k);
-  return {k,label:l,total:js.length,closed:js.filter(j=>!isOpen(j)).length,open:js.filter(isOpen).length};
- }).filter(r=>r.total>0||r.k);
+  // 12-Month Cohort Matrix (Task of Finished) for year Y
+  const cohRows = cohort(Y);
+  const cohColTotals = EN_M.map((_, ci) => cohRows.reduce((s, r) => s + r.fin[ci], 0));
+  const cohGrandInput = cohRows.reduce((s, r) => s + r.n, 0);
+  const cohGrandOpen = cohRows.reduce((s, r) => s + r.open, 0);
+  const cohYtdInput = cohRows.slice(0, M0 + 1).reduce((s, r) => s + r.n, 0);
+  const cohCurInput = cohRows[M0] ? cohRows[M0].n : 0;
+  const cohCurSameClosed = cohRows[M0] ? cohRows[M0].fin[M0] : 0;
+  const cohCurAllClosed = cohColTotals[M0] || 0;
+  const cohCurPrevClosed = Math.max(0, cohCurAllClosed - cohCurSameClosed);
 
- // 6-month trend anchored at selected periodYM or current month
- const anchor=periodYM&&/^\d{4}-\d{2}$/.test(periodYM)?new Date(+periodYM.slice(0,4),+periodYM.slice(5)-1,1):new Date();
- const trendRows=[];
- for(let i=5;i>=0;i--){
-  const d=new Date(anchor.getFullYear(),anchor.getMonth()-i,1);
-  const ym=d.getFullYear()+'-'+pad(d.getMonth()+1);
-  const ins=all.filter(j=>(j.repAt||'').startsWith(ym)).length;
-  const outs=all.filter(j=>!isOpen(j)&&closedAt(j).startsWith(ym)).length;
-  trendRows.push({ym,lbl:`${TH_M[d.getMonth()]} ${String(d.getFullYear()+543).slice(-2)}`,ins,outs});
- }
-
- const topMachines=Object.entries(jobs.reduce((o,j)=>(o[j.m]=(o[j.m]||[]).concat(j),o),{}))
-  .map(([m,js])=>({
-   m,name:(AMAP[m]||{}).name||'',dept:xDept(js[0]).replace(/\s*Production$/i,''),
-   count:js.length,bd:js.filter(isDown).length,
-   fixH:Math.round(js.filter(j=>arrived(j)&&j.done&&j.done.M5&&!j.cancelled).reduce((s,j)=>s+(safeHrs(j.arrive.t,j.done.M5.t)||0),0)*10)/10
-  }))
-  .sort((a,b)=>b.count-a.count||b.bd-a.bd||a.m.localeCompare(b.m)).slice(0,10);
-
- const techRows=[...new Set(jobs.flatMap(j=>j.techs||[]))].map(t=>{
-  const js=jobs.filter(j=>(j.techs||[]).includes(t));
-  const fx=js.filter(j=>arrived(j)&&j.done&&j.done.M5&&!j.cancelled);
-  const fh=fx.reduce((s,j)=>s+(safeHrs(j.arrive.t,j.done.M5.t)||0),0);
-  return {name:t,total:js.length,closed:js.filter(j=>!isOpen(j)).length,open:js.filter(isOpen).length,fixH:Math.round(fh*10)/10,avgH:fx.length?Math.round(fh/fx.length*10)/10:null};
- }).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
-
- const openJobs=open.slice().sort((a,b)=>(a.repAt||'').localeCompare(b.repAt||''));
- const tpmRows=jobs.filter(j=>j.tpmChk&&j.tpmChk.rel&&j.tpmChk.rel!=='no').map(j=>{
-  const tp=j.tpmChk,a=AMAP[j.m]||{};
-  const action=tp.rel==='unsure'?'ไม่แน่ใจ – รอหัวหน้าทบทวน':tp.rel==='item'?(tp.review?'ควรทบทวนรอบตรวจ TPM':'มีจุดตรวจ TPM อยู่แล้ว'):'เสนอเพิ่มจุดตรวจ TPM ใหม่';
-  const detail=tp.rel==='item'?`${tp.part||''} – ${tp.chk||''} (ทุก ${tp.cur||'–'} วัน)`:tp.rel==='new'?`${tp.part||''} (เสนอทุก ${tp.freq||'–'} วัน)`:'รอตรวจสอบความเชื่อมโยงกับใบตรวจ';
-  return {id:j.id,m:j.m,mName:a.name||'',dept:xDept(j).replace(/\s*Production$/i,''),sheet:tp.sheet||a.tpm||'–',action,detail,rcause:j.rcause||'–'};
- });
-
- // Formal Thai executive insights
- const insights=[];
- insights.push(`ภาพรวมช่วง${label}: มีใบแจ้งซ่อมทั้งหมด ${jobs.length} งาน ปิดงานสำเร็จแล้ว ${closed.length} งาน (${closeRate}%) และคงค้างอยู่ระหว่างดำเนินการ ${open.length} งาน`);
- const topDept=deptRows.slice().sort((a,b)=>b.total-a.total)[0];
- if(topDept&&topDept.total>0)insights.push(`แผนกที่มีการแจ้งซ่อมสูงสุดคือ ${topDept.dept} จำนวน ${topDept.total} งาน (คิดเป็น ${Math.round(topDept.total/Math.max(1,jobs.length)*100)}% ของทั้งหมด)`);
- if(bd.length>0)insights.push(`พบกรณีเครื่องจักรหยุด (Breakdown) จำนวน ${bd.length} งาน (${Math.round(bd.length/Math.max(1,jobs.length)*100)}%) ควรติดตามมาตรการป้องกันซ้ำอย่างใกล้ชิด`);
- else insights.push(`ไม่พบเหตุการณ์เครื่องจักรหยุดฉุกเฉิน (Breakdown = 0 งาน) ในช่วงข้อมูลนี้`);
- if(avgWaitM!=null||avgFixH!=null)insights.push(`ประสิทธิภาพการตอบสนอง: เวลารอช่างเข้าหน้าเครื่องเฉลี่ย ${avgWaitM!=null?Math.round(avgWaitM)+' นาที':'–'} · เวลาซ่อมเฉลี่ย ${avgFixH!=null?avgFixH.toFixed(1)+' ชั่วโมง':'–'} · เวลารวมแจ้งจนปิดงานเฉลี่ย ${avgTotH!=null?avgTotH.toFixed(1)+' ชั่วโมง':'–'}`);
- if(topMachines.length&&topMachines[0].count>=2)insights.push(`เครื่องจักรที่แจ้งซ่อมซ้ำบ่อยที่สุด: ${topMachines[0].m} (${topMachines[0].name||'–'}) แผนก ${topMachines[0].dept} จำนวน ${topMachines[0].count} ครั้ง`);
- if(tpmRows.length)insights.push(`มีรายการที่เกี่ยวข้องกับ TPM และข้อเสนอทบทวนจุดตรวจจำนวน ${tpmRows.length} รายการ`);
-
- return {
-  label,issuedAt:enDT(now()),issuedBy:me?me.name:'Production Technology',jobs,closed,open,done,bd,
-  closeRate,avgClaimM,avgWaitM,avgFixH,avgTotH,
-  cats,catRows,deptRows,urgRows,trendRows,topMachines,techRows,openJobs,tpmRows,insights
- };
-}
-
-/* ================= High-DPI Executive Chart Renderer (2x Canvas PNG) ================= */
-function makeCanvas(w,h){
- const dpr=2,c=document.createElement('canvas');
- c.width=w*dpr;c.height=h*dpr;
- const ctx=c.getContext('2d');ctx.scale(dpr,dpr);
- ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,w,h);
- return {c,ctx,w,h};
-}
-function drawCardFrame(ctx,w,h,title,sub){
- const font='"IBM Plex Sans Thai","Tahoma","Segoe UI",sans-serif';
- ctx.strokeStyle='#E2E8F0';ctx.lineWidth=1;
- ctx.strokeRect(0.5,0.5,w-1,h-1);
- ctx.fillStyle='#15366F';ctx.fillRect(0,0,w,4);
- ctx.textAlign='left';ctx.textBaseline='top';
- ctx.fillStyle='#0F172A';ctx.font=`700 15px ${font}`;ctx.fillText(title,18,16);
- if(sub){ctx.fillStyle='#64748B';ctx.font=`400 11.5px ${font}`;ctx.fillText(sub,18,37);}
-}
-function renderReportCharts(A){
- const font='"IBM Plex Sans Thai","Tahoma","Segoe UI",sans-serif';
-
- // 1. Factory Bar Chart (Total vs Closed vs Breakdown)
- const deptChart=(()=>{
-  const {c,ctx,w,h}=makeCanvas(560,310);
-  drawCardFrame(ctx,w,h,'ปริมาณใบแจ้งซ่อมแยกตามโรงงาน / แผนก',`ช่วงข้อมูล: ${A.label}`);
-  // Legend
-  const legs=[['#2456A4','งานเข้าทั้งหมด'],['#15803D','ปิดงานแล้ว'],['#DC2626','Breakdown']];
-  let lx=18;ctx.font=`500 11px ${font}`;
-  legs.forEach(([col,lbl])=>{ctx.fillStyle=col;ctx.fillRect(lx,58,10,10);ctx.fillStyle='#334155';ctx.fillText(lbl,lx+15,57);lx+=ctx.measureText(lbl).width+30;});
-  const rows=A.deptRows.slice(0,5);
-  const maxV=Math.max(2,...rows.map(r=>r.total));
-  const step=maxV<=5?1:maxV<=12?2:maxV<=25?5:Math.ceil(maxV/5);
-  const topV=Math.ceil(maxV/step)*step;
-  const x0=44,y0=84,x1=w-20,y1=h-38,cw=(x1-x0)/Math.max(1,rows.length);
-  for(let v=0;v<=topV;v+=step){
-   const yy=y1-(y1-y0)*(v/topV);
-   ctx.strokeStyle='#E2E8F0';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x0,yy);ctx.lineTo(x1,yy);ctx.stroke();
-   ctx.fillStyle='#64748B';ctx.font=`400 10.5px ${font}`;ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(String(v),x0-8,yy);
+  // Monthly In-Progress Rate (%) across Jan..M0 (or all months with data up to M0)
+  const monthlyTrend = [];
+  let cumIn = 0, cumOut = 0;
+  const maxTrendM = Y === new Date().getFullYear() ? Math.max(M0, new Date().getMonth()) : Math.max(M0, 11);
+  for (let m = 0; m <= Math.min(11, maxTrendM); m++) {
+    const ym = `${Y}-${pad(m + 1)}`;
+    const ins = cohRows[m].n;
+    const outs = all.filter(j => !isOpen(j) && (closedAt(j) || '').startsWith(ym)).length;
+    cumIn += ins;
+    cumOut += cohColTotals[m]; // closures of Y-cohort jobs in month m
+    const backlog = Math.max(0, cumIn - cumOut);
+    const rate = cumIn ? Math.round((backlog / cumIn) * 1000) / 10 : 0;
+    monthlyTrend.push({ m, lbl: EN_M[m], thLbl: TH_M[m], ins, outs, backlog, rate });
   }
-  const bw=Math.min(24,Math.max(12,(cw-26)/3));
-  rows.forEach((r,i)=>{
-   const cx=x0+cw*i+cw/2;
-   const vals=[[r.total,'#2456A4'],[r.closed,'#15803D'],[r.bd,'#DC2626']];
-   const startX=cx-(bw*3+6)/2;
-   vals.forEach(([v,col],k)=>{
-    const bh=(y1-y0)*(v/topV),bx=startX+k*(bw+3),by=y1-bh;
-    ctx.fillStyle=col;ctx.fillRect(bx,by,bw,Math.max(v?2:0,bh));
-    if(v>0){ctx.fillStyle='#0F172A';ctx.font=`600 10.5px ${font}`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(String(v),bx+bw/2,by-3);}
-   });
-   ctx.fillStyle='#1E293B';ctx.font=`600 11.5px ${font}`;ctx.textAlign='center';ctx.textBaseline='top';
-   ctx.fillText(r.short.slice(0,14),cx,y1+10);
+
+  // Backlog Bottleneck Breakdown (M1-M5) & Aging
+  const stageCounts = { M1: 0, M2: 0, M3: 0, M4: 0, M5: 0 };
+  const agingBuckets = { lt3: 0, d3to7: 0, d7to30: 0, gt30: 0 };
+  const openJobs = open.map(j => {
+    const st = curStep(j) || 'M1';
+    if (stageCounts[st] != null) stageCounts[st]++;
+    const days = ageDaysOf(j.repAt);
+    if (days < 3) agingBuckets.lt3++;
+    else if (days <= 7) agingBuckets.d3to7++;
+    else if (days <= 30) agingBuckets.d7to30++;
+    else agingBuckets.gt30++;
+    return {
+      ...j,
+      stage: st,
+      stageLabel: MSTEPS[st] ? `${st} ${MSTEPS[st][1]}` : st,
+      ageDays: days,
+      deptShort: shortDeptOf(j),
+      mName: (AMAP[j.m] || {}).name || ''
+    };
+  }).sort((a, b) => b.ageDays - a.ageDays);
+
+  // Urgency Breakdown
+  const urgRows = [...Object.entries(IURG).map(([k, [, l]]) => [k, l]), ['', 'ยังไม่ประเมิน']].map(([k, l]) => {
+    const js = jobs.filter(j => (j.iurg || '') === k);
+    return { k, label: l, total: js.length, closed: js.filter(j => !isOpen(j)).length, open: js.filter(isOpen).length };
+  }).filter(r => r.total > 0 || r.k);
+
+  // Bad-Actor Machine Pareto Analysis
+  const groupedM = jobs.reduce((o, j) => { (o[j.m] = o[j.m] || []).push(j); return o; }, {});
+  let runningCount = 0;
+  const badActors = Object.entries(groupedM).map(([m, js]) => {
+    const a = AMAP[m] || {};
+    const fx = js.filter(j => !isOpen(j) && !j.cancelled && arrived(j) && j.done && j.done.M5);
+    const fhArr = fx.map(j => safeHrs(j.arrive.t, j.done.M5.t)).filter(v => v != null);
+    const fixH = Math.round(fhArr.reduce((s, x) => s + x, 0) * 10) / 10;
+    const mttrH = fhArr.length ? Math.round((fixH / fhArr.length) * 10) / 10 : null;
+    return {
+      m, name: a.name || '', model: a.model || '', tpmSheet: a.tpm || '–',
+      dept: shortDeptOf(js[0]), corpDept: corpDeptOf(js[0]),
+      count: js.length, bd: js.filter(isDown).length, open: js.filter(isOpen).length,
+      fixH, mttrH,
+      sharePct: jobs.length ? Math.round(js.length / jobs.length * 1000) / 10 : 0,
+      topSymptom: topFrequent(js.map(j => j.reqNeed)),
+      topCause: topFrequent(js.map(j => j.rcause)),
+      topFix: topFrequent(js.map(j => j.cancelled ? '' : j.fix))
+    };
+  }).sort((a, b) => b.count - a.count || b.bd - a.bd || b.fixH - a.fixH || a.m.localeCompare(b.m))
+    .map(row => {
+      runningCount += row.count;
+      return { ...row, cumPct: jobs.length ? Math.round(runningCount / jobs.length * 1000) / 10 : 0 };
+    });
+
+  // Technician Workload & Reliability Performance
+  const techNames = [...new Set(jobs.flatMap(j => j.techs || []))];
+  const techRows = techNames.map(t => {
+    const js = jobs.filter(j => (j.techs || []).includes(t));
+    const cl = js.filter(j => !isOpen(j)).length;
+    const op = js.length - cl;
+    const fx = js.filter(j => !isOpen(j) && !j.cancelled && arrived(j) && j.done && j.done.M5);
+    const fhArr = fx.map(j => safeHrs(j.arrive.t, j.done.M5.t)).filter(v => v != null);
+    const fh = Math.round(fhArr.reduce((s, x) => s + x, 0) * 10) / 10;
+    const clm = js.filter(j => j.done && j.done.M1 && validT(j.done.M1.t)).map(j => safeHrs(j.repAt, j.done.M1.t)).filter(v => v != null).map(h => h * 60);
+    return {
+      name: t, total: js.length, closed: cl, open: op,
+      bd: js.filter(isDown).length,
+      closeRate: js.length ? Math.round(cl / js.length * 100) : 0,
+      avgClaimM: clm.length ? Math.round(avg(clm)) : null,
+      fixH: fh, mttrH: fhArr.length ? Math.round(fh / fhArr.length * 10) / 10 : null
+    };
+  }).sort((a, b) => b.total - a.total || b.closed - a.closed || a.name.localeCompare(b.name));
+
+  // TPM Review Recommendations
+  const tpmRows = jobs.filter(j => j.tpmChk && j.tpmChk.rel && j.tpmChk.rel !== 'no').map(j => {
+    const tp = j.tpmChk, a = AMAP[j.m] || {};
+    const action = tp.rel === 'unsure' ? 'รอหัวหน้าตรวจสอบความเชื่อมโยง' : tp.rel === 'item' ? (tp.review ? 'เสนอทบทวนรอบตรวจ TPM' : 'มีจุดตรวจใน TPM แล้ว') : 'เสนอเพิ่มจุดตรวจ TPM ใหม่';
+    const detail = tp.rel === 'item' ? `${tp.part || ''} – ${tp.chk || ''} (ทุก ${tp.cur || '–'} วัน)` : tp.rel === 'new' ? `${tp.part || ''} (เสนอทุก ${tp.freq || '–'} วัน)` : 'ตรวจสอบความสอดคล้องกับ WI-TPM';
+    return { id: j.id, m: j.m, mName: a.name || '', dept: shortDeptOf(j), sheet: tp.sheet || a.tpm || '–', action, detail, rcause: j.rcause || '–' };
   });
-  return c.toDataURL('image/png');
- })();
 
- // 2. Category Donut Chart (CMMS sleek ring style + legend)
- const catChart=(()=>{
-  const {c,ctx,w,h}=makeCanvas(560,310);
-  drawCardFrame(ctx,w,h,'สัดส่วนใบแจ้งซ่อมตามประเภทงาน',`รวมทั้งหมด ${A.jobs.length} งาน`);
-  const cx=155,cy=182,R=74,sw=22;
-  const active=A.catRows.filter(x=>x.n>0);
-  if(!A.jobs.length){
-   ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.strokeStyle='#E2E8F0';ctx.lineWidth=sw;ctx.stroke();
-  }else{
-   let ang=-Math.PI/2;
-   const gap=active.length>1?0.045:0;
-   active.forEach(s=>{
-    const sweep=(s.n/A.jobs.length)*Math.PI*2;
-    ctx.beginPath();ctx.arc(cx,cy,R,ang+gap/2,ang+Math.max(0.03,sweep-gap/2));
-    ctx.strokeStyle=s.color;ctx.lineWidth=sw;ctx.lineCap='butt';ctx.stroke();
-    ang+=sweep;
-   });
-  }
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillStyle='#0F172A';ctx.font=`700 32px ${font}`;ctx.fillText(String(A.jobs.length),cx,cy-8);
-  ctx.fillStyle='#64748B';ctx.font=`400 13px ${font}`;ctx.fillText('งานทั้งหมด',cx,cy+18);
-  // Right Legend Table
-  let ly=112;
-  A.catRows.forEach(s=>{
-   ctx.fillStyle=s.color;ctx.beginPath();ctx.arc(290,ly+7,6,0,Math.PI*2);ctx.fill();
-   ctx.textAlign='left';ctx.textBaseline='top';ctx.fillStyle='#1E293B';ctx.font=`600 13px ${font}`;ctx.fillText(s.name,306,ly);
-   ctx.textAlign='right';ctx.fillStyle='#0F172A';ctx.font=`700 13px ${font}`;ctx.fillText(`${s.n} งาน`,480,ly);
-   ctx.fillStyle='#64748B';ctx.font=`500 12px ${font}`;ctx.fillText(`(${s.pct}%)`,535,ly+1);
-   ctx.strokeStyle='#F1F5F9';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(284,ly+26);ctx.lineTo(536,ly+26);ctx.stroke();
-   ly+=36;
-  });
-  return c.toDataURL('image/png');
- })();
-
- // 3. Monthly Trend Dual-Bar Chart (6 Months)
- const trendChart=(()=>{
-  const {c,ctx,w,h}=makeCanvas(560,310);
-  drawCardFrame(ctx,w,h,'แนวโน้มงานเข้าและปิดงานรายเดือน (6 เดือนล่าสุด)','เปรียบเทียบปริมาณใบแจ้งซ่อมเข้า vs ปิดงานสำเร็จ');
-  let lx=18;ctx.font=`500 11px ${font}`;
-  [['#94A3B8','งานแจ้งซ่อมเข้า'],['#15366F','ปิดงานสำเร็จ']].forEach(([col,lbl])=>{ctx.fillStyle=col;ctx.fillRect(lx,58,10,10);ctx.fillStyle='#334155';ctx.fillText(lbl,lx+15,57);lx+=ctx.measureText(lbl).width+30;});
-  const rows=A.trendRows;
-  const maxV=Math.max(2,...rows.flatMap(r=>[r.ins,r.outs]));
-  const step=maxV<=5?1:maxV<=12?2:maxV<=25?5:Math.ceil(maxV/5);
-  const topV=Math.ceil(maxV/step)*step;
-  const x0=44,y0=84,x1=w-20,y1=h-38,cw=(x1-x0)/rows.length;
-  for(let v=0;v<=topV;v+=step){
-   const yy=y1-(y1-y0)*(v/topV);
-   ctx.strokeStyle='#E2E8F0';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x0,yy);ctx.lineTo(x1,yy);ctx.stroke();
-   ctx.fillStyle='#64748B';ctx.font=`400 10.5px ${font}`;ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(String(v),x0-8,yy);
-  }
-  const bw=Math.min(22,(cw-20)/2);
-  rows.forEach((r,i)=>{
-   const cx=x0+cw*i+cw/2;
-   [[r.ins,'#94A3B8',cx-bw-2],[r.outs,'#15366F',cx+2]].forEach(([v,col,bx])=>{
-    const bh=(y1-y0)*(v/topV),by=y1-bh;
-    ctx.fillStyle=col;ctx.fillRect(bx,by,bw,Math.max(v?2:0,bh));
-    if(v>0){ctx.fillStyle='#0F172A';ctx.font=`600 10.5px ${font}`;ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(String(v),bx+bw/2,by-3);}
-   });
-   ctx.fillStyle='#334155';ctx.font=`500 11px ${font}`;ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(r.lbl,cx,y1+10);
-  });
-  return c.toDataURL('image/png');
- })();
-
- // 4. Technician Workload Horizontal Stacked Bar Chart
- const techChart=(()=>{
-  const {c,ctx,w,h}=makeCanvas(560,310);
-  drawCardFrame(ctx,w,h,'ภาระงานทีมช่างซ่อมบำรุง (รับงาน / ปิดงาน / คงค้าง)',`ช่วงข้อมูล: ${A.label}`);
-  let lx=18;ctx.font=`500 11px ${font}`;
-  [['#15366F','ปิดงานแล้ว'],['#F0A020','ยังเปิดอยู่']].forEach(([col,lbl])=>{ctx.fillStyle=col;ctx.fillRect(lx,58,10,10);ctx.fillStyle='#334155';ctx.fillText(lbl,lx+15,57);lx+=ctx.measureText(lbl).width+30;});
-  const rows=A.techRows.slice(0,7);
-  if(!rows.length){
-   ctx.fillStyle='#64748B';ctx.font=`400 13px ${font}`;ctx.textAlign='center';ctx.textBaseline='middle';
-   ctx.fillText('ยังไม่มีข้อมูลการรับงานของช่างในช่วงนี้',w/2,h/2+16);
-   return c.toDataURL('image/png');
-  }
-  const maxV=Math.max(1,...rows.map(r=>r.total));
-  const x0=132,x1=w-64,y0=86,rh=Math.min(28,(h-y0-20)/rows.length);
-  rows.forEach((r,i)=>{
-   const y=y0+i*rh+4,bh=Math.max(14,rh-10);
-   ctx.fillStyle='#1E293B';ctx.font=`500 11.5px ${font}`;ctx.textAlign='right';ctx.textBaseline='middle';
-   ctx.fillText(r.name.slice(0,18),x0-10,y+bh/2);
-   ctx.fillStyle='#F1F5F9';ctx.fillRect(x0,y,x1-x0,bh);
-   const wClosed=(x1-x0)*(r.closed/maxV),wOpen=(x1-x0)*(r.open/maxV);
-   if(wClosed>0){ctx.fillStyle='#15366F';ctx.fillRect(x0,y,wClosed,bh);}
-   if(wOpen>0){ctx.fillStyle='#F0A020';ctx.fillRect(x0+wClosed,y,wOpen,bh);}
-   ctx.fillStyle='#0F172A';ctx.font=`600 11px ${font}`;ctx.textAlign='left';ctx.textBaseline='middle';
-   ctx.fillText(`${r.total} งาน`,x0+wClosed+wOpen+8,y+bh/2);
-  });
-  return c.toDataURL('image/png');
- })();
-
- return {deptChart,catChart,trendChart,techChart};
-}
-
-/* ================= 1. Formal Excel Workbook (.xlsx) ================= */
-async function buildReport(jobs,label,periodYM){
- const A=computeAnalytics(jobs,label,periodYM);
- const charts=renderReportCharts(A);
- const wb=new ExcelJS.Workbook(),me=meUser();wb.creator=me?me.name:'Machine Repair';wb.created=new Date();
- const F=(o={})=>({name:XL.font,size:10,color:{argb:XL.ink},...o}),fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}}),
-  thin={style:'thin',color:{argb:XL.line}},box={top:thin,left:thin,bottom:thin,right:thin};
- const head=(ws,row,cols)=>{const r=ws.getRow(row);cols.forEach((c,i)=>{const x=r.getCell(i+1);x.value=c;x.font=F({bold:true,color:{argb:'FFFFFFFF'}});x.fill=fill(XL.navy);x.border=box;x.alignment={vertical:'middle',horizontal:'center',wrapText:true};});r.height=28;};
- const body=(ws,from,to,ncol)=>{for(let i=from;i<=to;i++){const r=ws.getRow(i);for(let c=1;c<=ncol;c++){const x=r.getCell(c);x.font=x.font&&x.font.color&&x.font.color.argb!==XL.ink?x.font:F();x.border=box;x.alignment={vertical:'middle',wrapText:true,...(x.alignment||{})};if((i-from)%2)x.fill=fill(XL.zebra);}}};
- const pageSetup=(ws,rows,paper=9,tall=0)=>{ws.pageSetup={orientation:tall?'portrait':'landscape',paperSize:paper,fitToPage:true,fitToWidth:1,fitToHeight:tall,margins:{left:.4,right:.4,top:.5,bottom:.5,header:.3,footer:.3}};
-  if(rows)ws.pageSetup.printTitlesRow=rows;ws.headerFooter.oddFooter='&L&8Orbray (Thailand) Co., Ltd. · Machine Repair Report ('+label+')&R&8หน้า &P / &N';};
- const title=(ws,t,ncol)=>{ws.mergeCells(1,1,1,ncol);const a=ws.getCell(1,1);a.value=t;a.font=F({size:15,bold:true,color:{argb:'FFFFFFFF'}});a.fill=fill(XL.navy);a.alignment={vertical:'middle',horizontal:'left',indent:1};ws.getRow(1).height=30;
-  ws.mergeCells(2,1,2,ncol);const b=ws.getCell(2,1);b.value=`Orbray (Thailand) Co., Ltd.  |  Production Technology (Machine)  |  ช่วงข้อมูล: ${label}  |  ออกรายงาน: ${A.issuedAt} โดย ${A.issuedBy}`;b.font=F({size:9.5,color:{argb:XL.muted}});b.fill=fill(XL.navySoft);b.alignment={vertical:'middle',horizontal:'left',indent:1};ws.getRow(2).height=20;};
-
- /* Sheet 1: Executive Summary */
- const S=wb.addWorksheet('สรุปผู้บริหาร',{views:[{showGridLines:false}]});S.columns=[{width:28},{width:13},{width:13},{width:13},{width:14},{width:13},{width:13},{width:14}];
- title(S,'รายงานสรุปผลการซ่อมบำรุงเครื่องจักร (Executive Summary)',8);
- let r=4;const sec=t=>{S.mergeCells(r,1,r,8);const c=S.getCell(r,1);c.value=t;c.font=F({size:11.5,bold:true,color:{argb:XL.navy}});c.border={bottom:{style:'medium',color:{argb:XL.navy}}};S.getRow(r).height=22;r+=1;};
- sec('1. ตัวชี้วัดหลัก (Key Performance Indicators)');
- const kpi=[['งานแจ้งซ่อมทั้งหมด',A.jobs.length,'0','งาน'],['ปิดงานแล้ว',A.closed.length,'0','งาน'],['ยังเปิดอยู่',A.open.length,'0','งาน'],['อัตราปิดงาน',A.jobs.length?A.closed.length/A.jobs.length:0,'0%',''],
-  ['Breakdown (เครื่องหยุด)',A.bd.length,'0','งาน'],['เวลารอช่างเฉลี่ย',A.avgWaitM,'0','นาที'],['เวลาซ่อมเฉลี่ย',A.avgFixH,'0.0','ชม.'],['เวลารวมเฉลี่ย (แจ้ง → ปิด)',A.avgTotH,'0.0','ชม.']];
- for(let i=0;i<kpi.length;i+=4){const lr=S.getRow(r),vr=S.getRow(r+1);kpi.slice(i,i+4).forEach(([l,v,f,u],c)=>{const col=c*2+1;S.mergeCells(r,col,r,col+1);S.mergeCells(r+1,col,r+1,col+1);
-  const L=S.getCell(r,col),V=S.getCell(r+1,col);L.value=l;L.font=F({size:9,color:{argb:XL.muted}});L.fill=fill(XL.navySoft);L.border={top:thin,left:thin,right:thin};
-  V.value=v==null?'–':v;V.numFmt=f+(u?` "${u}"`:'');V.font=F({size:14,bold:true,color:{argb:XL.navy}});V.fill=fill(XL.navySoft);V.border={bottom:thin,left:thin,right:thin};
-  [L,V].forEach(x=>x.alignment={horizontal:'left',vertical:'middle',indent:1});});lr.height=18;vr.height=24;r+=3;}
- sec('2. สรุปประเด็นสำคัญ (Executive Highlights)');
- A.insights.forEach(txt=>{S.mergeCells(r,1,r,8);const c=S.getCell(r,1);c.value='•  '+txt;c.font=F({size:10});c.alignment={vertical:'middle',wrapText:true,indent:1};S.getRow(r).height=20;r++;});r++;
- sec('3. แยกตามโรงงาน / แผนก และประเภทงาน');
- head(S,r,['แผนก / โรงงาน',...A.cats.map(c=>CSHORT[c]),'รวม','ปิดแล้ว','% เสร็จ']);r++;const d0=r;
- A.deptRows.forEach(d=>{S.getRow(r).values=[d.dept,...d.byCat,d.total,d.closed,d.total?d.closed/d.total:0];r++;});
- S.getRow(r).values=['รวมทั้งหมด',...A.cats.map(c=>A.jobs.filter(j=>catOf(j)===c).length),A.jobs.length,A.closed.length,A.jobs.length?A.closed.length/A.jobs.length:0];
- body(S,d0,r,8);S.getRow(r).eachCell(c=>{c.font=F({bold:true});c.fill=fill(XL.navySoft);});
- for(let i=d0;i<=r;i++){for(let c=2;c<=8;c++)S.getCell(i,c).alignment={horizontal:'center',vertical:'middle'};S.getCell(i,8).numFmt='0%';}r+=2;
- sec('4. แยกตามระดับความเร่งด่วน (Job Urgency)');
- head(S,r,['ระดับความเร่งด่วน','ทั้งหมด','ปิดแล้ว','ยังเปิด']);r++;const u0=r;
- A.urgRows.forEach(u=>{S.getRow(r).values=[u.label,u.total,u.closed,u.open];if(u.k==='S')S.getCell(r,1).font=F({bold:true,color:{argb:XL.bad}});r++;});
- body(S,u0,r-1,4);for(let i=u0;i<r;i++)for(let c=2;c<=4;c++)S.getCell(i,c).alignment={horizontal:'center',vertical:'middle'};r++;
- sec('5. เครื่องจักรที่แจ้งซ่อมบ่อย (Top 10)');
- head(S,r,['รหัสเครื่อง','ชื่อเครื่อง','','','แผนก','จำนวนครั้ง','Breakdown','ชม.ซ่อมรวม']);S.mergeCells(r,2,r,4);r++;const m0=r;
- if(A.topMachines.length){A.topMachines.forEach(m=>{S.getRow(r).values=[m.m,m.name,'','',m.dept,m.count,m.bd,m.fixH];S.mergeCells(r,2,r,4);r++;});}
- else{S.mergeCells(r,1,r,8);S.getCell(r,1).value='ไม่มีข้อมูลเครื่องจักรในช่วงนี้';r++;}
- body(S,m0,r-1,8);for(let i=m0;i<r;i++){[6,7,8].forEach(c=>S.getCell(i,c).alignment={horizontal:'center',vertical:'middle'});S.getCell(i,8).numFmt='0.0';}r++;
- sec('6. ภาระงานทีมช่างซ่อมบำรุง');
- head(S,r,['ชื่อช่าง','รับงาน','ปิดแล้ว','ยังเปิด','เวลาซ่อมรวม (ชม.)','เฉลี่ยต่อใบ (ชม.)']);r++;const t0=r;
- if(A.techRows.length){A.techRows.forEach(t=>{S.getRow(r).values=[t.name,t.total,t.closed,t.open,t.fixH,t.avgH==null?'–':t.avgH];r++;});}
- else{S.mergeCells(r,1,r,6);S.getCell(r,1).value='ยังไม่มีช่างรับงานในช่วงนี้';r++;}
- body(S,t0,r-1,6);for(let i=t0;i<r;i++){for(let c=2;c<=6;c++)S.getCell(i,c).alignment={horizontal:'center',vertical:'middle'};S.getCell(i,5).numFmt='0.0';if(typeof S.getCell(i,6).value==='number')S.getCell(i,6).numFmt='0.0';}
- pageSetup(S,null,9,1);
-
- /* Sheet 2: Embedded Executive Charts Dashboard */
- const G=wb.addWorksheet('กราฟวิเคราะห์',{views:[{showGridLines:false}]});
- for(let c=1;c<=16;c++)G.getColumn(c).width=11;
- title(G,'กราฟวิเคราะห์ผลการซ่อมบำรุงเครื่องจักร (Visual Analytics)',16);
- const addImg=(b64,tlCol,tlRow)=>{
-  const id=wb.addImage({base64:b64,extension:'png'});
-  G.addImage(id,{tl:{col:tlCol,row:tlRow},ext:{width:540,height:300}});
- };
- addImg(charts.deptChart,0.2,3.3);
- addImg(charts.catChart,8.2,3.3);
- addImg(charts.trendChart,0.2,19.5);
- addImg(charts.techChart,8.2,19.5);
- pageSetup(G,null,9,0);
-
- /* Sheet 3: Complete Job List */
- const C=[['เลขที่',12],['วันเวลาที่แจ้ง',17],['รหัสเครื่อง',13],['ชื่อเครื่อง',28],['แผนก',18],['ผู้แจ้ง',16],['ประเภทงาน',12],['Breakdown',11],['ความเร่งด่วน',12],
-  ['อาการ (ผู้แจ้ง)',30],['ทีมช่าง',22],['สถานะ',20],['ช่างถึงหน้าเครื่อง',17],['เวลารอช่าง (นาที)',11],['วันเวลาปิดงาน',17],['เวลาซ่อม (ชม.)',10],['เวลารวม (ชม.)',10],['สาเหตุที่พบ',28],['วิธีแก้ไข',28],['TPM',32]];
- const W=wb.addWorksheet('รายการงาน',{views:[{state:'frozen',xSplit:1,ySplit:4,showGridLines:false}]});W.columns=C.map(([,w])=>({width:w}));
- title(W,'รายการใบแจ้งซ่อมเครื่องจักรทั้งหมด (Job Log)',C.length);head(W,4,C.map(c=>c[0]));
- jobs.forEach((j,i)=>{const a=AMAP[j.m]||{},ca=closedAt(j),fx=arrived(j)&&j.done&&j.done.M5&&!j.cancelled;
-  W.getRow(5+i).values=[j.id,xDate(j.repAt),j.m,a.name||'',xDept(j),j.reqName||'',CSHORT[catOf(j)],isDown(j)?'ใช่':'',(IURG[j.iurg]||[])[1]||'ยังไม่ประเมิน',
-   j.reqNeed||'',(j.techs||[]).join(', '),xStatus(j),arrived(j)?xDate(j.arrive.t):null,arrived(j)?xM(j.repAt,j.arrive.t):null,ca?xDate(ca):null,
-   fx?xH(j.arrive.t,j.done.M5.t):null,ca?xH(j.repAt,ca):null,j.rcause||'',j.cancelled?(j.fix||'').replace(/^ไม่ดำเนินการ: /,''):j.fix||'',j.tpmChk?tpmText(j.tpmChk):''];});
- const last=4+jobs.length;if(jobs.length)body(W,5,last,C.length);
- for(let i=5;i<=last;i++){const j=jobs[i-5];[2,13,15].forEach(c=>W.getCell(i,c).numFmt='d mmm yyyy hh:mm');[16,17].forEach(c=>W.getCell(i,c).numFmt='0.00');
-  [1,7,8,9,14,16,17].forEach(c=>W.getCell(i,c).alignment={vertical:'top',horizontal:'center'});W.getCell(i,1).font=F({bold:true});
-  const st=W.getCell(i,12);st.font=F({bold:true,color:{argb:j.cancelled?XL.muted:isOpen(j)?XL.warn:XL.ok}});
-  if(isDown(j))W.getCell(i,8).font=F({bold:true,color:{argb:XL.bad}});if(j.iurg==='S')W.getCell(i,9).font=F({bold:true,color:{argb:XL.bad}});}
- W.autoFilter={from:{row:4,column:1},to:{row:Math.max(5,last),column:C.length}};pageSetup(W,'4:4',8);
-
- /* Sheet 4: Step Timestamps */
- const SC=[['เลขที่',12],['รหัสเครื่อง',13],['แจ้งซ่อม',17],...Object.keys(MSTEPS).map(s=>[`${s} ${MSTEPS[s][0]}`,17]),['ช่างถึงหน้าเครื่อง',17],['ผู้บันทึก M5',16],['รอช่างรับงาน (นาที)',14],['รอเริ่มซ่อม (นาที)',14],['เวลาซ่อม (ชม.)',12]];
- const T=wb.addWorksheet('เวลาแต่ละขั้นตอน',{views:[{state:'frozen',xSplit:1,ySplit:4,showGridLines:false}]});T.columns=SC.map(([,w])=>({width:w}));
- title(T,'บันทึกเวลาแต่ละขั้นตอนการซ่อม (M1–M5 Timeline)',SC.length);head(T,4,SC.map(c=>c[0]));
- jobs.forEach((j,i)=>{const m1=j.done&&j.done.M1&&j.done.M1.t,ar=arrived(j)?j.arrive.t:null,fx=ar&&j.done&&j.done.M5&&!j.cancelled;
-  T.getRow(5+i).values=[j.id,j.m,xDate(j.repAt),...Object.keys(MSTEPS).map(s=>j.done&&j.done[s]?xDate(j.done[s].t):(jRoute(j).includes(s)?null:'ไม่ต้องทำ')),ar?xDate(ar):null,j.done&&j.done.M5?j.done.M5.by||'':'',m1?xM(j.repAt,m1):null,m1&&ar?xM(m1,ar):null,fx?xH(ar,j.done.M5.t):null];});
- const lt=4+jobs.length;if(jobs.length)body(T,5,lt,SC.length);
- for(let i=5;i<=lt;i++){for(let c=3;c<=9;c++){const x=T.getCell(i,c);x.numFmt='d mmm yyyy hh:mm';x.alignment={horizontal:'center',vertical:'middle'};if(x.value==='ไม่ต้องทำ')x.font=F({color:{argb:XL.muted}});}
-  [11,12,13].forEach(c=>{T.getCell(i,c).alignment={horizontal:'center',vertical:'middle'};});T.getCell(i,13).numFmt='0.00';T.getCell(i,1).font=F({bold:true});}
- T.autoFilter={from:{row:4,column:1},to:{row:Math.max(5,lt),column:SC.length}};pageSetup(T,'4:4');
-
- /* Sheet 5: TPM Review Recommendations */
- const TP=wb.addWorksheet('ข้อเสนอ TPM',{views:[{showGridLines:false}]});
- TP.columns=[{width:13},{width:13},{width:26},{width:14},{width:16},{width:24},{width:34},{width:28}];
- title(TP,'รายการข้อเสนอทบทวนและปรับปรุง TPM (TPM Review)',8);
- head(TP,4,['เลขที่','รหัสเครื่อง','ชื่อเครื่อง','แผนก','ใบตรวจ WI-TPM','ข้อเสนอ','จุดตรวจ / รอบตรวจ','สาเหตุที่พบ']);
- if(A.tpmRows.length){
-  A.tpmRows.forEach((x,i)=>{TP.getRow(5+i).values=[x.id,x.m,x.mName,x.dept,x.sheet,x.action,x.detail,x.rcause];});
-  body(TP,5,4+A.tpmRows.length,8);
- }else{TP.mergeCells(5,1,5,8);TP.getCell(5,1).value='ไม่มีรายการข้อเสนอ TPM ในช่วงข้อมูลที่เลือก';TP.getCell(5,1).font=F({color:{argb:XL.muted}});TP.getRow(5).height=24;}
- pageSetup(TP,'4:4');
-
- return wb.xlsx.writeBuffer();
-}
-
-/* ================= 2. Formal PowerPoint Presentation (.pptx) ================= */
-async function buildPptx(jobs,label,periodYM){
- const A=computeAnalytics(jobs,label,periodYM);
- const charts=renderReportCharts(A);
- const pptx=new window.PptxGenJS();
- pptx.layout='LAYOUT_WIDE'; // 13.333 x 7.5 in
- pptx.author=A.issuedBy;
- pptx.company='Orbray (Thailand) Co., Ltd.';
- pptx.subject=`Machine Maintenance Report - ${label}`;
- pptx.title=`รายงานสรุปผลการซ่อมบำรุงเครื่องจักร (${label})`;
-
- const NAVY='15366F',BLUE='2456A4',SOFT='F4F6FB',ICE='E8EDF6',INK='17191C',MUTED='64748B',LINE='DCE2EC',WHITE='FFFFFF',OK='15803D',WARN='B45309',BAD='C62828',FONT='Tahoma';
- const addChrome=(sl,titleTxt,subTxt,pageNo)=>{
-  sl.background={color:WHITE};
-  sl.addShape(pptx.ShapeType.rect,{x:0,y:0,w:13.333,h:0.09,fill:{color:NAVY}});
-  sl.addText(titleTxt,{x:0.55,y:0.24,w:9.2,h:0.42,fontFace:FONT,fontSize:20,bold:true,color:NAVY});
-  sl.addText(subTxt,{x:0.55,y:0.65,w:9.2,h:0.26,fontFace:FONT,fontSize:10.5,color:MUTED});
-  sl.addText('ORBRAY (THAILAND) · PRODUCTION TECHNOLOGY',{x:9.4,y:0.28,w:3.4,h:0.24,fontFace:FONT,fontSize:8.5,bold:true,color:BLUE,align:'right'});
-  sl.addText(A.label,{x:9.4,y:0.50,w:3.4,h:0.24,fontFace:FONT,fontSize:9.5,color:MUTED,align:'right'});
-  sl.addShape(pptx.ShapeType.line,{x:0.55,y:0.98,w:12.233,h:0,line:{color:LINE,width:1}});
-  sl.addShape(pptx.ShapeType.line,{x:0.55,y:7.06,w:12.233,h:0,line:{color:LINE,width:0.75}});
-  sl.addText(`Production Technology (Machine) · ออกรายงาน ${A.issuedAt} โดย ${A.issuedBy}`,{x:0.55,y:7.12,w:9.5,h:0.26,fontFace:FONT,fontSize:8.5,color:MUTED});
-  sl.addText(`${pageNo} / 6`,{x:11.6,y:7.12,w:1.18,h:0.26,fontFace:FONT,fontSize:8.5,bold:true,color:NAVY,align:'right'});
- };
- const tblHdr=cols=>cols.map(t=>({text:t,options:{bold:true,color:WHITE,fill:{color:NAVY},align:'center',valign:'middle',fontFace:FONT,fontSize:9.5}}));
-
- // Slide 1: Cover Slide
- {
-  const s=pptx.addSlide();
-  s.background={color:WHITE};
-  s.addShape(pptx.ShapeType.rect,{x:0,y:0,w:4.35,h:7.5,fill:{color:NAVY}});
-  s.addShape(pptx.ShapeType.rect,{x:4.35,y:0,w:0.12,h:7.5,fill:{color:BLUE}});
-  s.addShape(pptx.ShapeType.rect,{x:0.55,y:1.05,w:0.85,h:0.08,fill:{color:'9DB8EA'}});
-  s.addText('ORBRAY (THAILAND)\nCO., LTD.',{x:0.55,y:1.3,w:3.3,h:1.0,fontFace:FONT,fontSize:16,bold:true,color:WHITE,lineSpacingMultiple:1.2});
-  s.addText('Production Technology Department\nMachine & Maintenance Team',{x:0.55,y:2.45,w:3.3,h:0.8,fontFace:FONT,fontSize:11,color:'C8D7F2',lineSpacingMultiple:1.35});
-  // Cover summary pill on left dark panel
-  s.addShape(pptx.ShapeType.roundRect,{x:0.55,y:5.25,w:3.25,h:1.45,rectRadius:0.08,fill:{color:'1E4484'},line:{color:'3862A8',width:0.75}});
-  s.addText('สรุปตัวเลขหลัก',{x:0.75,y:5.38,w:2.8,h:0.26,fontFace:FONT,fontSize:9.5,bold:true,color:'9DB8EA'});
-  s.addText(`ใบแจ้งซ่อมทั้งหมด:  ${A.jobs.length} งาน\nปิดงานสำเร็จ:  ${A.closed.length} งาน (${A.closeRate}%)\nเครื่องหยุด (Breakdown):  ${A.bd.length} งาน`,{x:0.75,y:5.70,w:2.9,h:0.9,fontFace:FONT,fontSize:10.5,color:WHITE,lineSpacingMultiple:1.35});
-
-  // Right cover content
-  s.addText('OFFICIAL MAINTENANCE REPORT',{x:5.15,y:1.55,w:7.5,h:0.35,fontFace:FONT,fontSize:11,bold:true,color:BLUE,charSpacing:2});
-  s.addText('รายงานสรุปผลการซ่อมบำรุงเครื่องจักร',{x:5.15,y:2.0,w:7.6,h:0.85,fontFace:FONT,fontSize:28,bold:true,color:NAVY});
-  s.addText('Machine Maintenance & Repair Performance Report',{x:5.15,y:2.9,w:7.5,h:0.45,fontFace:FONT,fontSize:15,color:MUTED});
-  s.addShape(pptx.ShapeType.roundRect,{x:5.15,y:3.75,w:7.35,h:1.85,rectRadius:0.08,fill:{color:SOFT},line:{color:LINE,width:1}});
-  s.addTable([
-   [{text:'ช่วงข้อมูลรายงาน',options:{bold:true,color:MUTED,fontFace:FONT,fontSize:11}},{text:A.label,options:{bold:true,color:NAVY,fontFace:FONT,fontSize:12}}],
-   [{text:'วันที่ออกรายงาน',options:{bold:true,color:MUTED,fontFace:FONT,fontSize:11}},{text:A.issuedAt,options:{color:INK,fontFace:FONT,fontSize:11.5}}],
-   [{text:'ผู้จัดทำรายงาน',options:{bold:true,color:MUTED,fontFace:FONT,fontSize:11}},{text:A.issuedBy,options:{color:INK,fontFace:FONT,fontSize:11.5}}],
-   [{text:'หน่วยงานรับผิดชอบ',options:{bold:true,color:MUTED,fontFace:FONT,fontSize:11}},{text:'Production Technology (Machine) · Orbray (Thailand)',options:{color:INK,fontFace:FONT,fontSize:11.5}}]
-  ],{x:5.35,y:3.90,w:6.95,colW:[2.1,4.85],rowH:0.38,border:{type:'none'}});
-  s.addText('เอกสารสำหรับใช้ในการประชุมติดตามผลการซ่อมบำรุงภายในองค์กร',{x:5.15,y:6.75,w:7.5,h:0.3,fontFace:FONT,fontSize:9.5,color:MUTED});
- }
-
- // Slide 2: Executive Summary & KPI Scorecard
- {
-  const s=pptx.addSlide();
-  addChrome(s,'บทสรุปผู้บริหารและตัวชี้วัดหลัก (Executive KPI Summary)','ภาพรวมผลการดำเนินงานแจ้งซ่อมและประสิทธิภาพการซ่อมบำรุง',2);
-  const cards=[
-   ['งานแจ้งซ่อมทั้งหมด',`${A.jobs.length}`,'งาน',NAVY],
-   ['ปิดงานสำเร็จแล้ว',`${A.closed.length}`,`งาน (${A.closeRate}%)`,OK],
-   ['งานคงค้างปัจจุบัน',`${A.open.length}`,'งาน',A.open.length?WARN:OK],
-   ['เครื่องจักรหยุด (Breakdown)',`${A.bd.length}`,'งาน',A.bd.length?BAD:OK],
-   ['เวลารอรับงานเฉลี่ย',A.avgClaimM!=null?Math.round(A.avgClaimM)+'':'–','นาที',BLUE],
-   ['เวลารอเข้าหน้าเครื่องเฉลี่ย',A.avgWaitM!=null?Math.round(A.avgWaitM)+'':'–','นาที',BLUE],
-   ['เวลาซ่อมเฉลี่ย (MTTR)',A.avgFixH!=null?A.avgFixH.toFixed(1):'–','ชั่วโมง',NAVY],
-   ['เวลารวมเฉลี่ย (แจ้ง→ปิด)',A.avgTotH!=null?A.avgTotH.toFixed(1):'–','ชั่วโมง',NAVY]
-  ];
-  cards.forEach(([lbl,val,unit,col],i)=>{
-   const cx=0.55+(i%4)*3.12,cy=1.22+Math.floor(i/4)*1.48;
-   s.addShape(pptx.ShapeType.roundRect,{x:cx,y:cy,w:2.94,h:1.30,rectRadius:0.06,fill:{color:SOFT},line:{color:LINE,width:0.8}});
-   s.addShape(pptx.ShapeType.rect,{x:cx,y:cy,w:2.94,h:0.07,fill:{color:col}});
-   s.addText(lbl,{x:cx+0.16,y:cy+0.16,w:2.62,h:0.26,fontFace:FONT,fontSize:10,bold:true,color:MUTED});
-   s.addText(val,{x:cx+0.16,y:cy+0.44,w:2.62,h:0.50,fontFace:FONT,fontSize:26,bold:true,color:col});
-   s.addText(unit,{x:cx+0.16,y:cy+0.96,w:2.62,h:0.24,fontFace:FONT,fontSize:9.5,color:MUTED});
-  });
-  // Executive Highlights Box
-  s.addShape(pptx.ShapeType.roundRect,{x:0.55,y:4.32,w:12.23,h:2.52,rectRadius:0.08,fill:{color:WHITE},line:{color:BLUE,width:1}});
-  s.addShape(pptx.ShapeType.rect,{x:0.55,y:4.32,w:12.23,h:0.38,fill:{color:ICE}});
-  s.addText('ประเด็นสำคัญสำหรับผู้บริหาร (Key Executive Insights)',{x:0.75,y:4.37,w:11.8,h:0.28,fontFace:FONT,fontSize:11.5,bold:true,color:NAVY});
-  s.addText(A.insights.map(t=>({text:t,options:{bullet:true,breakLine:true}})),{x:0.75,y:4.80,w:11.8,h:1.95,fontFace:FONT,fontSize:11,color:INK,lineSpacingMultiple:1.35});
- }
-
- // Slide 3: Factory & Category Breakdown
- {
-  const s=pptx.addSlide();
-  addChrome(s,'วิเคราะห์งานแจ้งซ่อมแยกตามโรงงานและประเภทงาน','สัดส่วนประเภทงานซ่อมและตารางสรุปรายโรงงาน',3);
-  s.addImage({data:charts.catChart,x:0.55,y:1.18,w:5.9,h:3.25});
-  s.addImage({data:charts.deptChart,x:6.75,y:1.18,w:6.0,h:3.25});
-  const rows=[
-   tblHdr(['โรงงาน / แผนก',...A.cats.map(c=>CSHORT[c]),'รวม','ปิดแล้ว','ค้าง','% เสร็จ']),
-   ...A.deptRows.map((d,i)=>[
-    {text:d.dept,options:{align:'left',bold:true}},
-    ...d.byCat.map(v=>({text:String(v),options:{align:'center'}})),
-    {text:String(d.total),options:{align:'center',bold:true}},
-    {text:String(d.closed),options:{align:'center',color:OK}},
-    {text:String(d.open),options:{align:'center',color:d.open?WARN:MUTED}},
-    {text:`${d.rate}%`,options:{align:'center',bold:true,color:NAVY}}
-   ].map(cell=>({...cell,options:{fontFace:FONT,fontSize:9.5,color:INK,fill:{color:i%2?SOFT:WHITE},...cell.options}}))),
-   [
-    {text:'รวมทั้งหมด',options:{align:'left',bold:true,fill:{color:ICE},color:NAVY,fontFace:FONT,fontSize:9.5}},
-    ...A.cats.map(c=>({text:String(A.jobs.filter(j=>catOf(j)===c).length),options:{align:'center',bold:true,fill:{color:ICE},color:NAVY,fontFace:FONT,fontSize:9.5}})),
-    {text:String(A.jobs.length),options:{align:'center',bold:true,fill:{color:ICE},color:NAVY,fontFace:FONT,fontSize:9.5}},
-    {text:String(A.closed.length),options:{align:'center',bold:true,fill:{color:ICE},color:OK,fontFace:FONT,fontSize:9.5}},
-    {text:String(A.open.length),options:{align:'center',bold:true,fill:{color:ICE},color:WARN,fontFace:FONT,fontSize:9.5}},
-    {text:`${A.closeRate}%`,options:{align:'center',bold:true,fill:{color:ICE},color:NAVY,fontFace:FONT,fontSize:9.5}}
-   ]
-  ];
-  s.addTable(rows,{x:0.55,y:4.62,w:12.23,colW:[2.83,1.25,1.15,1.15,1.25,1.15,1.15,1.15,1.15],rowH:0.34,border:{type:'solid',pt:0.5,color:LINE}});
- }
-
- // Slide 4: Monthly Trend & Urgency Level
- {
-  const s=pptx.addSlide();
-  addChrome(s,'แนวโน้มรายเดือนและระดับความเร่งด่วน (Trend & Urgency)','เปรียบเทียบปริมาณงานเข้า–ปิดงาน 6 เดือนล่าสุด และสัดส่วนความเร่งด่วน',4);
-  s.addImage({data:charts.trendChart,x:0.55,y:1.22,w:7.2,h:4.0});
-  s.addText('แยกตามระดับความเร่งด่วน (Job Level)',{x:8.0,y:1.22,w:4.78,h:0.34,fontFace:FONT,fontSize:12,bold:true,color:NAVY});
-  const uRows=[
-   tblHdr(['ระดับ','ทั้งหมด','ปิดแล้ว','ค้าง']),
-   ...A.urgRows.map((u,i)=>[
-    {text:u.label,options:{align:'left',bold:u.k==='S',color:u.k==='S'?BAD:INK}},
-    {text:String(u.total),options:{align:'center',bold:true}},
-    {text:String(u.closed),options:{align:'center',color:OK}},
-    {text:String(u.open),options:{align:'center',color:u.open?WARN:MUTED}}
-   ].map(cell=>({...cell,options:{fontFace:FONT,fontSize:10,color:INK,fill:{color:i%2?SOFT:WHITE},...cell.options}})))
-  ];
-  s.addTable(uRows,{x:8.0,y:1.62,w:4.78,colW:[2.08,0.9,0.9,0.9],rowH:0.38,border:{type:'solid',pt:0.5,color:LINE}});
-  // SLA / Response box
-  s.addShape(pptx.ShapeType.roundRect,{x:8.0,y:4.25,w:4.78,h:2.55,rectRadius:0.08,fill:{color:SOFT},line:{color:LINE,width:0.8}});
-  s.addText('สรุปเวลาการตอบสนองและการซ่อม',{x:8.22,y:4.42,w:4.35,h:0.3,fontFace:FONT,fontSize:11,bold:true,color:NAVY});
-  s.addText(
-   `• รอช่างกดรับงานเฉลี่ย:  ${A.avgClaimM!=null?Math.round(A.avgClaimM)+' นาที':'–'}\n`+
-   `• รอช่างเข้าหน้าเครื่องเฉลี่ย:  ${A.avgWaitM!=null?Math.round(A.avgWaitM)+' นาที':'–'}\n`+
-   `• เวลาซ่อมจริงเฉลี่ย (MTTR):  ${A.avgFixH!=null?A.avgFixH.toFixed(1)+' ชม.':'–'}\n`+
-   `• เวลารวมแจ้งถึงปิดงานเฉลี่ย:  ${A.avgTotH!=null?A.avgTotH.toFixed(1)+' ชม.':'–'}\n`+
-   `• สัดส่วน Breakdown:  ${A.jobs.length?Math.round(A.bd.length/A.jobs.length*100):0}% (${A.bd.length} งาน)`,
-   {x:8.22,y:4.82,w:4.35,h:1.85,fontFace:FONT,fontSize:10.5,color:INK,lineSpacingMultiple:1.45});
- }
-
- // Slide 5: Top Machines & Technician Workload
- {
-  const s=pptx.addSlide();
-  addChrome(s,'เครื่องจักรที่แจ้งซ่อมบ่อยและภาระงานช่าง','วิเคราะห์จุดเสี่ยงซ่อมซ้ำ (Top Machines) และปริมาณงานรายบุคคล',5);
-  s.addText('เครื่องจักรที่แจ้งซ่อมบ่อย (Top 8)',{x:0.55,y:1.18,w:6.2,h:0.32,fontFace:FONT,fontSize:12,bold:true,color:NAVY});
-  const mRows=[
-   tblHdr(['รหัสเครื่อง','ชื่อเครื่อง','แผนก','ครั้ง','BD','ชม.ซ่อม']),
-   ...(A.topMachines.length?A.topMachines.slice(0,8).map((m,i)=>[
-    {text:m.m,options:{bold:true}},{text:m.name.slice(0,22)},{text:m.dept,options:{align:'center'}},
-    {text:String(m.count),options:{align:'center',bold:true,color:NAVY}},
-    {text:String(m.bd),options:{align:'center',color:m.bd?BAD:MUTED}},
-    {text:m.fixH.toFixed(1),options:{align:'center'}}
-   ].map(cell=>({...cell,options:{fontFace:FONT,fontSize:9,color:INK,fill:{color:i%2?SOFT:WHITE},...cell.options}})))
-   :[[{text:'ไม่มีข้อมูลเครื่องจักรในช่วงนี้',options:{colspan:6,align:'center',fontFace:FONT,fontSize:10,color:MUTED}}]])
-  ];
-  s.addTable(mRows,{x:0.55,y:1.56,w:6.35,colW:[1.15,2.25,1.0,0.6,0.55,0.8],rowH:0.36,border:{type:'solid',pt:0.5,color:LINE}});
-  s.addImage({data:charts.techChart,x:7.15,y:1.18,w:5.63,h:3.12});
-  // Tech summary mini-table
-  const tRows=[
-   tblHdr(['ช่าง','รับงาน','ปิด','ค้าง','ชม.ซ่อม']),
-   ...(A.techRows.length?A.techRows.slice(0,5).map((t,i)=>[
-    {text:t.name,options:{bold:true}},{text:String(t.total),options:{align:'center'}},
-    {text:String(t.closed),options:{align:'center',color:OK}},{text:String(t.open),options:{align:'center',color:t.open?WARN:MUTED}},
-    {text:t.fixH.toFixed(1),options:{align:'center'}}
-   ].map(cell=>({...cell,options:{fontFace:FONT,fontSize:9,color:INK,fill:{color:i%2?SOFT:WHITE},...cell.options}})))
-   :[[{text:'ยังไม่มีช่างรับงาน',options:{colspan:5,align:'center',fontFace:FONT,fontSize:9.5,color:MUTED}}]])
-  ];
-  s.addTable(tRows,{x:7.15,y:4.48,w:5.63,colW:[2.13,0.85,0.8,0.8,1.05],rowH:0.34,border:{type:'solid',pt:0.5,color:LINE}});
- }
-
- // Slide 6: Open Backlog, TPM Review & Formal Sign-off
- {
-  const s=pptx.addSlide();
-  addChrome(s,'งานคงค้าง ข้อเสนอทบทวน TPM และการอนุมัติรายงาน','รายการติดตามต่อและส่วนลงนามรับรองเอกสาร',6);
-  s.addText(`งานคงค้างที่อยู่ระหว่างดำเนินการ (${A.openJobs.length} งาน)`,{x:0.55,y:1.16,w:6.0,h:0.3,fontFace:FONT,fontSize:11.5,bold:true,color:NAVY});
-  const oRows=[
-   tblHdr(['เลขที่','เครื่อง','แผนก','สถานะ','ทีมช่าง']),
-   ...(A.openJobs.length?A.openJobs.slice(0,6).map((j,i)=>[
-    {text:j.id,options:{bold:true}},{text:j.m},{text:xDept(j).replace(/\s*Production$/i,''),options:{align:'center'}},
-    {text:xStatus(j)},{text:(j.techs||[]).join(', ')||'รอช่างรับ'}
-   ].map(cell=>({...cell,options:{fontFace:FONT,fontSize:8.5,color:INK,fill:{color:i%2?SOFT:WHITE},...cell.options}})))
-   :[[{text:'ไม่มีงานคงค้างในช่วงข้อมูลนี้',options:{colspan:5,align:'center',fontFace:FONT,fontSize:9.5,color:OK}}]])
-  ];
-  s.addTable(oRows,{x:0.55,y:1.50,w:6.05,colW:[1.05,1.05,0.95,1.45,1.55],rowH:0.35,border:{type:'solid',pt:0.5,color:LINE}});
-
-  s.addText(`ข้อเสนอทบทวน TPM (${A.tpmRows.length} รายการ)`,{x:6.85,y:1.16,w:5.9,h:0.3,fontFace:FONT,fontSize:11.5,bold:true,color:NAVY});
-  const tpRows=[
-   tblHdr(['เลขที่','เครื่อง','ข้อเสนอ TPM','รายละเอียด']),
-   ...(A.tpmRows.length?A.tpmRows.slice(0,6).map((x,i)=>[
-    {text:x.id,options:{bold:true}},{text:x.m},{text:x.action},{text:x.detail.slice(0,32)}
-   ].map(cell=>({...cell,options:{fontFace:FONT,fontSize:8.5,color:INK,fill:{color:i%2?SOFT:WHITE},...cell.options}})))
-   :[[{text:'ไม่มีรายการข้อเสนอ TPM ในช่วงข้อมูลนี้',options:{colspan:4,align:'center',fontFace:FONT,fontSize:9.5,color:MUTED}}]])
-  ];
-  s.addTable(tpRows,{x:6.85,y:1.50,w:5.93,colW:[1.0,0.95,1.75,2.23],rowH:0.35,border:{type:'solid',pt:0.5,color:LINE}});
-
-  // Formal 3-column Sign-Off Block
-  s.addTable([
-   [
-    {text:'ผู้จัดทำ (Prepared by)',options:{bold:true,color:NAVY,fill:{color:ICE},align:'center',fontFace:FONT,fontSize:10}},
-    {text:'ผู้ตรวจสอบ (Checked by)',options:{bold:true,color:NAVY,fill:{color:ICE},align:'center',fontFace:FONT,fontSize:10}},
-    {text:'ผู้อนุมัติ (Approved by)',options:{bold:true,color:NAVY,fill:{color:ICE},align:'center',fontFace:FONT,fontSize:10}}
-   ],
-   [
-    {text:`\n_____________________________\n( ${A.issuedBy} )\nวันที่ ........ / ........ / ........`,options:{align:'center',fontFace:FONT,fontSize:9.5,color:INK}},
-    {text:`\n_____________________________\n(                                        )\nวันที่ ........ / ........ / ........`,options:{align:'center',fontFace:FONT,fontSize:9.5,color:INK}},
-    {text:`\n_____________________________\n(                                        )\nวันที่ ........ / ........ / ........`,options:{align:'center',fontFace:FONT,fontSize:9.5,color:INK}}
-   ]
-  ],{x:0.55,y:5.25,w:12.23,colW:[4.07,4.08,4.08],rowH:[0.34,1.25],border:{type:'solid',pt:0.75,color:LINE}});
- }
-
- return pptx.write({outputType:'blob'});
-}
-
-/* ================= 3. Formal Word Report (.docx) ================= */
-async function buildDocx(jobs,label,periodYM){
- const A=computeAnalytics(jobs,label,periodYM);
- const charts=renderReportCharts(A);
- const D=window.docx;
- const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,ImageRun,Header,Footer,PageNumber,AlignmentType,WidthType,BorderStyle,ShadingType,VerticalAlign}=D;
-
- const FONT='Tahoma',NAVY='15366F',BLUE='2456A4',ICE='E8EDF6',ZEBRA='F6F8FB',LINE='D0D7E2',INK='17191C',MUTED='5F6B82';
- const bThin={style:BorderStyle.SINGLE,size:4,color:LINE};
- const bAll={top:bThin,bottom:bThin,left:bThin,right:bThin};
- const bNone={style:BorderStyle.NONE,size:0,color:'FFFFFF'};
- const pTxt=(text,o={})=>new Paragraph({
-  alignment:o.align||AlignmentType.LEFT,
-  spacing:{before:o.before??40,after:o.after??80,line:o.line||276},
-  children:[new TextRun({text:String(text??''),font:FONT,size:o.size||20,bold:!!o.bold,color:o.color||INK})]
- });
- const secHead=numTitle=>new Paragraph({
-  spacing:{before:240,after:120},
-  border:{bottom:{style:BorderStyle.SINGLE,size:12,color:NAVY}},
-  children:[new TextRun({text:numTitle,font:FONT,size:24,bold:true,color:NAVY})]
- });
- const makeCell=(text,o={})=>new TableCell({
-  shading:o.bg?{type:ShadingType.CLEAR,fill:o.bg}:undefined,
-  verticalAlign:VerticalAlign.CENTER,
-  borders:o.borders||bAll,
-  columnSpan:o.span,
-  margins:{top:80,bottom:80,left:110,right:110},
-  children:[pTxt(text,{size:o.size||18,bold:o.bold,color:o.color||INK,align:o.align||AlignmentType.LEFT,before:0,after:0})]
- });
- const makeTable=(headers,rows,colPcts)=>{
-  const hdrRow=new TableRow({
-   tableHeader:true,
-   children:headers.map((h,i)=>makeCell(h,{bg:NAVY,color:'FFFFFF',bold:true,align:AlignmentType.CENTER,size:18}))
-  });
-  const bodyRows=rows.map((r,ri)=>new TableRow({
-   children:r.map((cell,ci)=>{
-    const cfg=typeof cell==='object'&&cell!==null?cell:{t:cell};
-    return makeCell(cfg.t,{bg:cfg.bg||(ri%2?ZEBRA:'FFFFFF'),bold:cfg.bold,color:cfg.color||INK,align:cfg.align||AlignmentType.LEFT,size:cfg.size||18,span:cfg.span});
-   })
+  // Others Activities by Dept (matches Slide 17 format)
+  const othersByDept = [
+    { title: 'OPT, Fiber Dept.', items: jobs.filter(j => j.z === 'B' && catOf(j) === 'Other') },
+    { title: 'Ferrule Dept.', items: jobs.filter(j => j.z === 'A' && catOf(j) === 'Other') },
+    { title: 'Motor Dept.', items: jobs.filter(j => j.z === 'E' && catOf(j) === 'Other') }
+  ].map(g => ({
+    title: g.title,
+    lines: g.items.length
+      ? g.items.slice(0, 4).map((j, i) => `${i + 1}. ${j.m} (${j.id}): ${clip(j.reqNeed || 'งานปรับปรุง/ติดตั้ง', 75)} [${xStatus(j)}]`)
+      : ['- ไม่มีรายการพิเศษ']
   }));
-  return new Table({
-   width:{size:100,type:WidthType.PERCENTAGE},
-   columnWidths:colPcts?colPcts.map(p=>Math.round(p*96)):undefined,
-   rows:[hdrRow,...bodyRows]
+
+  /* ===== Authentic Maintenance Engineer Commentary & PDCA (No AI Fluff) ===== */
+  const stageParts = [];
+  if (stageCounts.M1) stageParts.push(`รอช่างรับงาน ${stageCounts.M1} รายการ`);
+  if (stageCounts.M2) stageParts.push(`กำลังตรวจสอบ ${stageCounts.M2} รายการ`);
+  if (stageCounts.M3) stageParts.push(`รอเสนอราคา/อนุมัติ ${stageCounts.M3} รายการ`);
+  if (stageCounts.M4) stageParts.push(`รอสั่งซื้อ/รับอะไหล่ ${stageCounts.M4} รายการ`);
+  if (stageCounts.M5) stageParts.push(`กำลังดำเนินการซ่อม ${stageCounts.M5} รายการ`);
+  const stageDesc = stageParts.length ? ` (${stageParts.join(', ')})` : '';
+
+  const topDept = deptRows.slice().sort((a, b) => b.input - a.input)[0];
+  const topRepeat = badActors.filter(m => m.count >= 2);
+
+  const summaryComment =
+    `งาน Job Request ประจำเดือน ${thMonthFull} มีทั้งหมด ${jobs.length} รายการ (เฉลี่ย ${dailyAvg.toFixed(1)} งาน/วัน) ` +
+    `ดำเนินการแล้วเสร็จ ${closed.length} รายการ (${fmtPct(closed.length, jobs.length)}) และคงค้างอยู่ระหว่างดำเนินการ ${open.length} รายการ (${fmtPct(open.length, jobs.length)})${stageDesc}` +
+    (bd.length ? ` พบเครื่องจักรหยุด (Breakdown) ${bd.length} รายการ (${fmtPct(bd.length, jobs.length)})` : ' ไม่พบเหตุการณ์เครื่องจักรหยุดฉุกเฉิน (Breakdown = 0)') +
+    (open.length ? ' — ทีมช่างติดตามงานค้างอย่างใกล้ชิดเพื่อไม่ให้กระทบแผนการผลิต' : ' — สามารถปิดงานได้ครบถ้วนตามเป้าหมาย');
+
+  const pdca = {
+    P: `1. รับและดำเนินการใบแจ้งซ่อม (Job Request) ฝ่าย Motor, Ferrule และ Optical ประจำเดือน ${thMonthFull}\n2. ควบคุมเวลารับงานไม่เกิน 60 นาที และป้องกันเครื่องจักรเสียซ้ำ`,
+    D: `1. รับแจ้งซ่อมทั้งหมด ${jobs.length} รายการ (M/C Repair ${totals.repair}, Setting ${totals.setting}, Other ${totals.other}${hasUnspec ? `, รอระบุ ${totals.unspec}` : ''})\n2. แผนกที่แจ้งสูงสุด: ${topDept && topDept.input ? `${topDept.short} ${topDept.input} รายการ (${fmtPctInt(topDept.input, jobs.length)})` : '–'}`,
+    C: `1. ปิดงานแล้ว ${closed.length}/${jobs.length} รายการ (${fmtPct(closed.length, jobs.length)}), คงค้าง ${open.length} รายการ${stageParts.length ? `\n2. สถานะค้าง: ${stageParts.slice(0, 2).join(', ')}` : `\n2. MTTR เฉลี่ย ${fmtF(avgFixH)} ชม. · รอช่าง ${avgWaitM != null ? Math.round(avgWaitM) + ' นาที' : '–'}`}`,
+    A: `1. ${open.length ? `ติดตามเร่งรัดงานค้าง ${open.length} รายการ` + (stageCounts.M3 + stageCounts.M4 > 0 ? ' (เร่ง PO/อะไหล่ M3-M4)' : '') : 'รักษามาตรฐานการตอบสนองและการปิดงาน 100%'}\n2. ${topRepeat.length ? `วิเคราะห์ Root Cause เครื่องเสียซ้ำ (${topRepeat[0].m}: ${topRepeat[0].count} ครั้ง) และทบทวน TPM` : `ดำเนินงาน Job Request ประจำเดือนถัดไปและทบทวน TPM (${tpmRows.length} รายการ)`}`
+  };
+
+  let momComment;
+  if (momTotal.prev === 0 && momTotal.cur === 0) {
+    momComment = `ยังไม่มีข้อมูลใบแจ้งซ่อมในเดือน ${prevEnFullYr} และ ${enMonFullYr} สำหรับเปรียบเทียบ`;
+  } else if (momTotal.prev === 0) {
+    momComment = `เดือน ${enMonFullYr} มีใบแจ้งซ่อมทั้งหมด ${momTotal.cur} รายการ (เดือน ${prevEnFullYr} ไม่มีข้อมูลในระบบ) โดยกลุ่มงานหลักคือ M/C Repair ${momCat[0].cur} รายการ และแผนกที่มีปริมาณงานสูงสุดคือ ${momDept.slice().sort((a, b) => b.cur - a.cur)[0].short} (${momDept.slice().sort((a, b) => b.cur - a.cur)[0].cur} รายการ)`;
+  } else {
+    const dir = momTotal.diff < 0 ? `ลดลง ${Math.abs(momTotal.diff)} รายการ (${Math.abs(momTotal.pct)}%)` : momTotal.diff > 0 ? `เพิ่มขึ้น ${momTotal.diff} รายการ (+${momTotal.pct}%)` : 'เท่ากับเดือนก่อนหน้า (0.0%)';
+    const biggestDeptDelta = momDept.slice().sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0];
+    const biggestCatDelta = momCat.slice().sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0];
+    momComment =
+      `จากการเปรียบเทียบข้อมูลใบแจ้งซ่อมระหว่างเดือน ${prevShortTag} (${momTotal.prev} รายการ) และ ${curShortTag} (${momTotal.cur} รายการ) พบว่าปริมาณงาน${dir} ` +
+      (biggestCatDelta && biggestCatDelta.diff !== 0 ? `โดยประเภทงานที่เปลี่ยนแปลงมากที่สุดคือ ${biggestCatDelta.name} (${biggestCatDelta.diff > 0 ? '+' : ''}${biggestCatDelta.diff} รายการ) ` : '') +
+      (biggestDeptDelta && biggestDeptDelta.diff !== 0 ? `และแผนก ${biggestDeptDelta.short} (${biggestDeptDelta.diff > 0 ? '+' : ''}${biggestDeptDelta.diff} รายการ) ` : '') +
+      `ทั้งนี้ทีมช่างยังคงให้ความสำคัญกับการวิเคราะห์หาสาเหตุที่แท้จริง (Root Cause) และทบทวนจุดตรวจ TPM เพื่อป้องกันปัญหาซ้ำและลด Machine Downtime`;
+  }
+
+  const cohortComment =
+    `มีงานลงทะเบียนสะสมตั้งแต่ต้นปี ${Y} ถึงเดือน ${thMonthFull} ทั้งหมด ${cohYtdInput} รายการ ` +
+    `โดยในเดือน ${thMonthFull} มีงานเข้าใหม่ ${cohCurInput} รายการ ดำเนินการปิดงานของเดือนนี้ได้ ${cohCurSameClosed} รายการ ` +
+    `รวมปิดงานค้างจากเดือนก่อนอีก ${cohCurPrevClosed} รายการ รวมปิดงานในเดือนนี้ทั้งหมด ${cohCurAllClosed} รายการ ` +
+    `และมียอดงานค้างสะสมทั้งปีคงเหลือ ${cohGrandOpen} รายการ` +
+    (cohGrandOpen > 0 ? ' ซึ่งทีมช่างจะติดตามและรายงานความคืบหน้าต่อเนื่องในเดือนถัดไป' : '');
+
+  const engNotes = [];
+  if (topRepeat.length) {
+    engNotes.push(`เครื่องจักรที่เกิดปัญหาซ้ำ (Repeat Failure >= 2 ครั้ง): พบ ${topRepeat.length} เครื่อง สูงสุดคือ ${topRepeat[0].m} (${topRepeat[0].name || '–'}, แผนก ${topRepeat[0].dept}) จำนวน ${topRepeat[0].count} ครั้ง (MTTR ${fmtF(topRepeat[0].mttrH)} ชม.) สาเหตุหลัก: ${clip(topRepeat[0].topCause, 65)}`);
+  } else {
+    engNotes.push(`ไม่พบเครื่องจักรที่แจ้งซ่อมซ้ำเกิน 1 ครั้งในช่วงข้อมูลนี้ — ควรติดตามประวัติอาการซ้ำข้ามเดือนอย่างต่อเนื่อง`);
+  }
+  engNotes.push(
+    `ประสิทธิภาพการตอบสนองและซ่อมบำรุง: เวลารอช่างกดรับงาน (M1) เฉลี่ย ${avgClaimM != null ? Math.round(avgClaimM) + ' นาที' : '–'}` +
+    (slaClaim1h != null ? ` (รับงานภายใน 1 ชม. = ${slaClaim1h}%)` : '') +
+    ` · เวลารอเข้าหน้าเครื่อง (MTTA) เฉลี่ย ${avgWaitM != null ? Math.round(avgWaitM) + ' นาที' : '–'} · เวลาซ่อมจริง (MTTR) เฉลี่ย ${fmtF(avgFixH)} ชม.` +
+    (bdMttrH != null ? ` (Breakdown MTTR = ${fmtF(bdMttrH)} ชม.)` : '') + ` · ชม.ซ่อมสะสม ${totalFixH.toFixed(1)} ชม.`
+  );
+  if (open.length) {
+    const oldest = openJobs[0];
+    engNotes.push(`คอขวดงานคงค้าง (${open.length} งาน):${stageDesc} · งานที่ค้างนานที่สุดคือ ${oldest.id} (${oldest.m}, ${oldest.deptShort}) ค้างมาแล้ว ${oldest.ageDays.toFixed(1)} วัน อยู่ขั้นตอน ${oldest.stageLabel}`);
+  } else {
+    engNotes.push(`ไม่มีงานคงค้างในงวดนี้ (Backlog = 0 งาน) ทุกใบแจ้งซ่อมปิดงานเรียบร้อยแล้ว`);
+  }
+  engNotes.push(
+    tpmRows.length
+      ? `ข้อเสนอปรับปรุงเชิงป้องกัน (TPM): พบ ${tpmRows.length} รายการที่เชื่อมโยงกับใบตรวจ WI-TPM ควรนำเข้าประชุมทบทวนรอบตรวจและเพิ่มจุดตรวจในแผน Preventive Maintenance`
+      : `ข้อเสนอ TPM: ยังไม่มีรายการเสนอเพิ่ม/ปรับรอบตรวจ WI-TPM ในช่วงนี้`
+  );
+
+  return {
+    label, isMonthly, anchorYM, prevYMKey, Y, M0, pY, pM0,
+    enMonYr, enMonSpace, enMonFullYr, prevEnFullYr, curShortTag, prevShortTag,
+    thMonthFull, prevThMonthFull, periodStr, daysInMonth, elapsedDays, dailyAvg,
+    issuedAt: enDT(now()), issuedBy: me ? me.name : 'Production Technology',
+    jobs, closed, open, done, cancelled, bd,
+    closeRate, openRate, bdRate, avgClaimM, slaClaim1h, avgWaitM, avgFixH, totalFixH, bdMttrH, avgTotH,
+    deptRows, totals, hasUnspec,
+    momCat, momDept, momTotal,
+    cohRows, cohColTotals, cohGrandInput, cohGrandOpen, cohYtdInput, cohCurInput, cohCurSameClosed, cohCurAllClosed, cohCurPrevClosed,
+    monthlyTrend, stageCounts, agingBuckets, openJobs, urgRows, badActors, techRows, tpmRows, othersByDept,
+    summaryComment, pdca, momComment, cohortComment, engNotes
+  };
+}
+
+/* ================= Clean Corporate Engineering Chart Renderers (2x DPI Canvas PNG) ================= */
+function makeCanvas(w, h) {
+  const dpr = 2, c = document.createElement('canvas');
+  c.width = w * dpr; c.height = h * dpr;
+  const ctx = c.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, w, h);
+  return { c, ctx, w, h };
+}
+
+function drawExcelBorder(ctx, w, h, title) {
+  const font = '"Tahoma","IBM Plex Sans Thai","Segoe UI",sans-serif';
+  ctx.strokeStyle = '#BFBFBF';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+  if (title) {
+    ctx.fillStyle = '#404040';
+    ctx.font = `700 13.5px ${font}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(title, w / 2, 10);
+  }
+}
+
+function renderCorporateCharts(A) {
+  const font = '"Tahoma","IBM Plex Sans Thai","Segoe UI",sans-serif';
+
+  // 1. Official Company Pie Chart with Callout Boxes (matches image21.png)
+  const deptPie = (() => {
+    const { c, ctx, w, h } = makeCanvas(520, 300);
+    drawExcelBorder(ctx, w, h, `Job Request in ${A.enMonYr}`);
+    const rows = A.deptRows.filter(d => d.isStd || d.input > 0);
+    const total = A.totals.input;
+    const cx = w / 2, cy = 148, rx = 104, ry = 68, depth = 16;
+
+    if (!total) {
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#E5E7EB'; ctx.fill();
+      ctx.fillStyle = '#595959'; ctx.font = `600 13px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('No Data (0 Jobs)', cx, cy);
+    } else {
+      const slices = [];
+      let ang = -Math.PI / 2;
+      rows.forEach(d => {
+        const sweep = (d.input / total) * Math.PI * 2;
+        slices.push({ ...d, a0: ang, a1: ang + sweep, mid: ang + sweep / 2 });
+        ang += sweep;
+      });
+      // Subtle 3D bottom extrusion (matches Excel 3D pie in company PPTX)
+      slices.forEach(s => {
+        if (s.input <= 0) return;
+        ctx.save();
+        ctx.beginPath();
+        const steps = Math.max(8, Math.ceil((s.a1 - s.a0) * 24));
+        ctx.moveTo(cx + rx * Math.cos(s.a0), cy + ry * Math.sin(s.a0));
+        for (let i = 0; i <= steps; i++) {
+          const a = s.a0 + (s.a1 - s.a0) * (i / steps);
+          ctx.lineTo(cx + rx * Math.cos(a), cy + ry * Math.sin(a));
+        }
+        for (let i = steps; i >= 0; i--) {
+          const a = s.a0 + (s.a1 - s.a0) * (i / steps);
+          ctx.lineTo(cx + rx * Math.cos(a), cy + depth + ry * Math.sin(a));
+        }
+        ctx.closePath();
+        ctx.fillStyle = s.slice;
+        ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fill();
+        ctx.restore();
+      });
+      // Top pie surface
+      slices.forEach(s => {
+        if (s.input <= 0) return;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        const steps = Math.max(10, Math.ceil((s.a1 - s.a0) * 30));
+        for (let i = 0; i <= steps; i++) {
+          const a = s.a0 + (s.a1 - s.a0) * (i / steps);
+          ctx.lineTo(cx + rx * Math.cos(a), cy + ry * Math.sin(a));
+        }
+        ctx.closePath();
+        ctx.fillStyle = s.slice;
+        ctx.fill();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+
+      // Clean non-overlapping callout boxes (left & right corners)
+      const callSlots = [
+        { x: 356, y: 186, w: 150, h: 42 }, // Motor (bottom-right)
+        { x: 14, y: 42, w: 158, h: 42 },   // Ferrule (top-left)
+        { x: 344, y: 42, w: 162, h: 42 },  // Fiber Assy (top-right)
+        { x: 14, y: 186, w: 154, h: 42 }   // Extra (bottom-left)
+      ];
+      slices.slice(0, 4).forEach((s, idx) => {
+        const box = callSlots[idx];
+        const px = s.input > 0 ? cx + rx * 0.62 * Math.cos(s.mid) : cx;
+        const py = s.input > 0 ? cy + ry * 0.62 * Math.sin(s.mid) : cy - ry * 0.85;
+        const bx = box.x + (box.x < cx ? box.w : 0);
+        const by = box.y + box.h / 2;
+        ctx.strokeStyle = '#808080'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(px, py); ctx.stroke();
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(box.x, box.y, box.w, box.h);
+        ctx.strokeStyle = '#A6A6A6'; ctx.lineWidth = 1; ctx.strokeRect(box.x + 0.5, box.y + 0.5, box.w - 1, box.h - 1);
+        ctx.fillStyle = '#262626'; ctx.font = `600 9.5px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(clip(s.corp, 24), box.x + box.w / 2, box.y + 14);
+        ctx.font = `700 10.5px ${font}`;
+        ctx.fillText(`${s.input} (${fmtPctInt(s.input, total)})`, box.x + box.w / 2, box.y + 30);
+      });
+    }
+
+    // Bottom legend
+    const legRows = rows.slice(0, 4);
+    ctx.font = `400 10px ${font}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    const positions = [[16, 260], [268, 260], [16, 280], [268, 280]];
+    legRows.forEach((d, i) => {
+      const [lx, ly] = positions[i];
+      ctx.fillStyle = d.slice; ctx.fillRect(lx, ly - 4, 8, 8);
+      ctx.fillStyle = '#404040'; ctx.fillText(d.corp, lx + 13, ly);
+    });
+    return c.toDataURL('image/png');
+  })();
+
+  // 2. MoM Comparison Bar Chart by Job Category (clean corporate Excel style)
+  const momCatBar = (() => {
+    const { c, ctx, w, h } = makeCanvas(480, 255);
+    drawExcelBorder(ctx, w, h, 'จำนวนงานเปรียบเทียบตามประเภทงาน');
+    const items = A.momCat.slice(0, 4);
+    const groups = [
+      { lbl: A.prevShortTag, vals: items.map(x => x.prev) },
+      { lbl: A.curShortTag, vals: items.map(x => x.cur) }
+    ];
+    const palette = ['#4472C4', '#ED7D31', '#A5A5A5', '#FFC000'];
+    const maxV = Math.max(2, ...items.flatMap(x => [x.prev, x.cur]));
+    const step = maxV <= 5 ? 1 : maxV <= 15 ? 3 : maxV <= 30 ? 5 : Math.ceil(maxV / 5);
+    const topV = Math.ceil(maxV / step) * step;
+    const x0 = 42, y0 = 42, x1 = w - 118, y1 = h - 34;
+
+    for (let v = 0; v <= topV; v += step) {
+      const yy = y1 - (y1 - y0) * (v / topV);
+      ctx.strokeStyle = '#D9D9D9'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x1, yy); ctx.stroke();
+      ctx.fillStyle = '#595959'; ctx.font = `400 10px ${font}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(v), x0 - 6, yy);
+    }
+    const gw = (x1 - x0) / groups.length;
+    const bw = Math.min(28, (gw - 28) / items.length);
+    groups.forEach((g, gi) => {
+      const cx = x0 + gw * gi + gw / 2;
+      const totW = items.length * bw + (items.length - 1) * 5;
+      const sx = cx - totW / 2;
+      g.vals.forEach((v, k) => {
+        const bh = (y1 - y0) * (v / topV), bx = sx + k * (bw + 5), by = y1 - bh;
+        ctx.fillStyle = palette[k % palette.length];
+        ctx.fillRect(bx, by, bw, Math.max(v ? 2 : 0, bh));
+        ctx.fillStyle = '#111827'; ctx.font = `700 10px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText(String(v), bx + bw / 2, by - 3);
+      });
+      ctx.fillStyle = '#262626'; ctx.font = `700 11px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(g.lbl, cx, y1 + 8);
+    });
+    // Right legend
+    items.forEach((it, k) => {
+      const ly = 96 + k * 24;
+      ctx.fillStyle = palette[k % palette.length]; ctx.fillRect(x1 + 14, ly, 10, 10);
+      ctx.fillStyle = '#333333'; ctx.font = `400 10px ${font}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(it.name, x1 + 29, ly + 5);
+    });
+    return c.toDataURL('image/png');
+  })();
+
+  // 3. MoM Comparison Bar Chart by Department (matches image19.png right chart)
+  const momDeptBar = (() => {
+    const { c, ctx, w, h } = makeCanvas(480, 255);
+    drawExcelBorder(ctx, w, h, 'เปรียบเทียบจำนวนงานแยกตามแผนก');
+    const items = A.momDept;
+    const groups = [
+      { lbl: A.prevShortTag, vals: items.map(x => x.prev) },
+      { lbl: A.curShortTag, vals: items.map(x => x.cur) }
+    ];
+    const palette = ['#4472C4', '#ED7D31', '#A5A5A5'];
+    const maxV = Math.max(2, ...items.flatMap(x => [x.prev, x.cur]));
+    const step = maxV <= 5 ? 1 : maxV <= 15 ? 3 : maxV <= 30 ? 5 : Math.ceil(maxV / 5);
+    const topV = Math.ceil(maxV / step) * step;
+    const x0 = 42, y0 = 42, x1 = w - 134, y1 = h - 34;
+
+    for (let v = 0; v <= topV; v += step) {
+      const yy = y1 - (y1 - y0) * (v / topV);
+      ctx.strokeStyle = '#D9D9D9'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x1, yy); ctx.stroke();
+      ctx.fillStyle = '#595959'; ctx.font = `400 10px ${font}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(v), x0 - 6, yy);
+    }
+    const gw = (x1 - x0) / groups.length;
+    const bw = Math.min(28, (gw - 26) / items.length);
+    groups.forEach((g, gi) => {
+      const cx = x0 + gw * gi + gw / 2;
+      const totW = items.length * bw + (items.length - 1) * 5;
+      const sx = cx - totW / 2;
+      g.vals.forEach((v, k) => {
+        const bh = (y1 - y0) * (v / topV), bx = sx + k * (bw + 5), by = y1 - bh;
+        ctx.fillStyle = palette[k % palette.length];
+        ctx.fillRect(bx, by, bw, Math.max(v ? 2 : 0, bh));
+        ctx.fillStyle = '#111827'; ctx.font = `700 10px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText(String(v), bx + bw / 2, by - 3);
+      });
+      ctx.fillStyle = '#262626'; ctx.font = `700 11px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(g.lbl, cx, y1 + 8);
+    });
+    items.forEach((it, k) => {
+      const ly = 96 + k * 24;
+      ctx.fillStyle = palette[k % palette.length]; ctx.fillRect(x1 + 12, ly, 10, 10);
+      ctx.fillStyle = '#333333'; ctx.font = `400 9.5px ${font}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(it.short + ' Dept.', x1 + 26, ly + 5);
+    });
+    return c.toDataURL('image/png');
+  })();
+
+  // 4. Monthly Input vs Closed + In-Progress Rate (%) Trend Line (Development Team Slide 5 style!)
+  const inProgTrend = (() => {
+    const { c, ctx, w, h } = makeCanvas(490, 290);
+    drawExcelBorder(ctx, w, h, `Monthly Input / Closed & In-Progress Rate (${A.Y})`);
+    const rows = A.monthlyTrend;
+    const x0 = 40, x1 = w - 46, y0 = 56, y1 = h - 38;
+    // Legend
+    const legs = [['#B4C6E7', 'Input'], ['#1F3864', 'Closed'], ['#15803D', 'In-Progress % (ลดลง/คงที่)'], ['#DC2626', 'เพิ่มขึ้น']];
+    let lx = 18; ctx.font = `400 9.5px ${font}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    legs.forEach(([col, lbl], idx) => {
+      ctx.fillStyle = col;
+      if (idx < 2) ctx.fillRect(lx, 36, 10, 8);
+      else { ctx.fillRect(lx, 39, 12, 2.5); ctx.beginPath(); ctx.arc(lx + 6, 40, 3, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#404040'; ctx.fillText(lbl, lx + 15, 40);
+      lx += ctx.measureText(lbl).width + 26;
+    });
+
+    const maxBar = Math.max(4, ...rows.flatMap(r => [r.ins, r.outs]));
+    const step = maxBar <= 8 ? 2 : maxBar <= 20 ? 5 : Math.ceil(maxBar / 4);
+    const topBar = Math.ceil(maxBar / step) * step;
+    const maxRate = Math.max(25, Math.ceil(Math.max(10, ...rows.map(r => r.rate)) / 10) * 10);
+
+    for (let i = 0; i <= 4; i++) {
+      const yy = y1 - (y1 - y0) * (i / 4);
+      ctx.strokeStyle = '#E5E7EB'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x1, yy); ctx.stroke();
+      ctx.fillStyle = '#595959'; ctx.font = `400 9.5px ${font}`;
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(String(Math.round(topBar * i / 4)), x0 - 6, yy);
+      ctx.textAlign = 'left'; ctx.fillText(`${Math.round(maxRate * i / 4)}%`, x1 + 6, yy);
+    }
+
+    const cw = (x1 - x0) / Math.max(1, rows.length);
+    const bw = Math.min(13, Math.max(5, (cw - 8) / 2));
+    const pts = [];
+    rows.forEach((r, i) => {
+      const cx = x0 + cw * i + cw / 2;
+      const hIn = (y1 - y0) * (r.ins / topBar);
+      const hOut = (y1 - y0) * (r.outs / topBar);
+      ctx.fillStyle = '#B4C6E7'; ctx.fillRect(cx - bw - 1, y1 - hIn, bw, hIn);
+      ctx.fillStyle = '#1F3864'; ctx.fillRect(cx + 1, y1 - hOut, bw, hOut);
+      ctx.fillStyle = i === A.M0 ? '#C00000' : '#404040';
+      ctx.font = `${i === A.M0 ? '700' : '400'} 9.5px ${font}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(r.lbl, cx, y1 + 8);
+      const py = y1 - (y1 - y0) * (r.rate / maxRate);
+      pts.push({ x: cx, y: py, rate: r.rate });
+    });
+
+    // Color-coded rate line (Green when flat/down, Red when up — exact Orbray style)
+    for (let i = 1; i < pts.length; i++) {
+      const up = pts[i].rate > pts[i - 1].rate;
+      ctx.strokeStyle = up ? '#DC2626' : '#15803D';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+    }
+    pts.forEach((p, i) => {
+      const up = i > 0 && p.rate > pts[i - 1].rate;
+      ctx.fillStyle = up ? '#DC2626' : '#15803D';
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3.8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.2; ctx.stroke();
+      if (p.rate > 0 || i === pts.length - 1) {
+        ctx.fillStyle = up ? '#B91C1C' : '#166534';
+        ctx.font = `700 8.5px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText(`${p.rate.toFixed(0)}%`, p.x, p.y - 5);
+      }
+    });
+    return c.toDataURL('image/png');
+  })();
+
+  // 5. Maintenance Engineering Pareto Chart (Top Bad-Actor Machines + Cumulative %)
+  const paretoChart = (() => {
+    const { c, ctx, w, h } = makeCanvas(560, 290);
+    drawExcelBorder(ctx, w, h, `Bad-Actor Machine Pareto Analysis (${A.label})`);
+    const rows = A.badActors.slice(0, 8);
+    if (!rows.length) {
+      ctx.fillStyle = '#595959'; ctx.font = `400 12px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('ไม่มีข้อมูลเครื่องจักรในช่วงนี้', w / 2, h / 2);
+      return c.toDataURL('image/png');
+    }
+    const x0 = 42, x1 = w - 48, y0 = 56, y1 = h - 46;
+    // Legend
+    ctx.font = `400 9.5px ${font}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    [['#1F3864', 'จำนวนแจ้งซ่อม'], ['#C00000', 'มี Breakdown'], ['#ED7D31', 'สัดส่วนสะสม (Cum. %)']].forEach(([col, lbl], idx) => {
+      const lx = 20 + idx * 145;
+      ctx.fillStyle = col;
+      if (idx < 2) ctx.fillRect(lx, 36, 10, 8);
+      else ctx.fillRect(lx, 39, 14, 2.5);
+      ctx.fillStyle = '#404040'; ctx.fillText(lbl, lx + 16, 40);
+    });
+
+    const maxV = Math.max(2, ...rows.map(r => r.count));
+    const step = maxV <= 5 ? 1 : maxV <= 15 ? 3 : Math.ceil(maxV / 5);
+    const topV = Math.ceil(maxV / step) * step;
+
+    for (let i = 0; i <= 5; i++) {
+      const yy = y1 - (y1 - y0) * (i / 5);
+      ctx.strokeStyle = '#E5E7EB'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x0, yy); ctx.lineTo(x1, yy); ctx.stroke();
+      ctx.fillStyle = '#595959'; ctx.font = `400 9.5px ${font}`;
+      ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(String(Math.round(topV * i / 5)), x0 - 6, yy);
+      ctx.textAlign = 'left'; ctx.fillText(`${i * 20}%`, x1 + 6, yy);
+    }
+    // 80% Pareto guide line
+    const y80 = y1 - (y1 - y0) * 0.8;
+    ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = '#DC2626'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, y80); ctx.lineTo(x1, y80); ctx.stroke(); ctx.restore();
+
+    const cw = (x1 - x0) / rows.length;
+    const bw = Math.min(34, cw - 14);
+    const pts = [];
+    rows.forEach((r, i) => {
+      const cx = x0 + cw * i + cw / 2;
+      const bh = (y1 - y0) * (r.count / topV);
+      ctx.fillStyle = r.bd > 0 ? '#C00000' : '#1F3864';
+      ctx.fillRect(cx - bw / 2, y1 - bh, bw, bh);
+      ctx.fillStyle = '#111827'; ctx.font = `700 10px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText(String(r.count), cx, y1 - bh - 3);
+      ctx.fillStyle = '#262626'; ctx.font = `600 9.5px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(clip(r.m, 10), cx, y1 + 6);
+      ctx.fillStyle = '#7F7F7F'; ctx.font = `400 8.5px ${font}`;
+      ctx.fillText(clip(r.dept, 8), cx, y1 + 20);
+      pts.push({ x: cx, y: y1 - (y1 - y0) * (Math.min(100, r.cumPct) / 100), pct: r.cumPct });
+    });
+
+    ctx.strokeStyle = '#ED7D31'; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    ctx.stroke();
+    pts.forEach(p => {
+      ctx.fillStyle = '#ED7D31'; ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#9A3412'; ctx.font = `700 8.5px ${font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText(`${Math.round(p.pct)}%`, p.x, p.y - 5);
+    });
+    return c.toDataURL('image/png');
+  })();
+
+  return { deptPie, momCatBar, momDeptBar, inProgTrend, paretoChart };
+}
+
+/* ================= 1. Orbray Company Template PowerPoint (.pptx) ================= */
+async function buildPptx(jobs, label, periodYM) {
+  const [A, brand] = await Promise.all([Promise.resolve(computeAnalytics(jobs, label, periodYM)), loadBrandAssets()]);
+  const charts = renderCorporateCharts(A);
+  const pptx = new window.PptxGenJS();
+  pptx.layout = 'LAYOUT_16x9'; // EXACT 10.0 x 5.625 in matching Orbray Monthly Report Template!
+  pptx.author = A.issuedBy;
+  pptx.company = 'Orbray (Thailand) Co., Ltd.';
+  pptx.subject = `PRO.TECHNOLOGY MONTHLY REPORT - ${A.enMonSpace}`;
+  pptx.title = `Machine Repair and Maintenance Team Report (${A.enMonSpace})`;
+
+  const FONT = 'Tahoma';
+  const NAVY = '1F3864', BLUE = '0070C0', GREEN = '00B050', PDCA_HDR = '5B9BD5';
+  const TOT_BG = 'D9E1F2', PCT_BG = 'FFF2CC', DAILY_BG = '00B0F0', COMMENT_BLUE = '0033CC';
+  const INK = '000000', MUTED = '595959', WHITE = 'FFFFFF', LINE = '808080', SOFT = 'F5F7FA';
+  const bBlk = { type: 'solid', pt: 0.75, color: '000000' };
+  const bThin = { type: 'solid', pt: 0.5, color: 'A6A6A6' };
+
+  const addMasterChrome = (sl, pageNo, isCover = false) => {
+    sl.background = { color: WHITE };
+    if (brand.ribbon) {
+      sl.addImage({ data: brand.ribbon, x: 0, y: 0, w: 8.78, h: 0.56 });
+    } else {
+      sl.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 8.35, h: 0.52, fill: { color: NAVY } });
+    }
+    if (brand.logo) {
+      sl.addImage({ data: brand.logo, x: 8.52, y: 0.16, w: 1.24, h: 0.36 });
+    } else {
+      sl.addText('Orbray', { x: 8.45, y: 0.12, w: 1.35, h: 0.38, fontFace: 'Georgia', fontSize: 18, bold: true, color: NAVY, align: 'right' });
+    }
+    if (!isCover) {
+      sl.addText('PRO.TECHNOLOGY MONTHLY REPORT', { x: 0.14, y: 0.03, w: 5.1, h: 0.24, fontFace: FONT, fontSize: 11, bold: true, color: WHITE });
+      sl.addText('Machine Repair and Maintenance Team', { x: 0.14, y: 0.25, w: 5.1, h: 0.22, fontFace: FONT, fontSize: 9.5, color: WHITE });
+      sl.addText(`Report by : ${A.issuedBy}`, { x: 5.15, y: 0.13, w: 2.95, h: 0.26, fontFace: FONT, fontSize: 10, bold: true, color: WHITE, align: 'right' });
+    }
+    sl.addText('Company Confidential', { x: 7.75, y: 5.33, w: 1.55, h: 0.22, fontFace: FONT, fontSize: 7.5, color: '7F7F7F', align: 'right' });
+    sl.addText(String(pageNo), { x: 9.35, y: 5.33, w: 0.45, h: 0.22, fontFace: FONT, fontSize: 8.5, bold: true, color: '44546A', align: 'right' });
+  };
+
+  /* ---- Slide 1: Section Cover (Exact match to Slide 10 of Orbray Template) ---- */
+  {
+    const s = pptx.addSlide();
+    addMasterChrome(s, 1, true);
+    s.addText('PRO.TECHNOLOGY MONTHLY REPORT', { x: 0.14, y: 0.13, w: 6.5, h: 0.28, fontFace: FONT, fontSize: 11.5, bold: true, color: WHITE });
+    s.addText('Machine Repair and Maintenance team.', { x: 0.5, y: 1.65, w: 9.0, h: 0.72, fontFace: FONT, fontSize: 28, bold: true, color: INK, align: 'center' });
+    s.addText(`Month : ${A.enMonSpace}`, { x: 0.5, y: 2.48, w: 9.0, h: 0.44, fontFace: FONT, fontSize: 19, color: INK, align: 'center' });
+    s.addShape(pptx.ShapeType.rect, { x: 3.35, y: 3.05, w: 3.3, h: 0.34, fill: { color: NAVY } });
+    s.addText(`(Period : ${A.periodStr})`, { x: 3.35, y: 3.05, w: 3.3, h: 0.34, fontFace: FONT, fontSize: 11, color: WHITE, align: 'center', valign: 'middle' });
+    s.addText(`Report by : ${A.issuedBy}   |   Issued : ${A.issuedAt}`, { x: 0.5, y: 4.58, w: 9.0, h: 0.3, fontFace: FONT, fontSize: 10, color: MUTED, align: 'center' });
+  }
+
+  /* ---- Slide 2: Monthly Job Request Summary + Pie + PDCA + Comment (Exact match to Slide 15) ---- */
+  {
+    const s = pptx.addSlide();
+    addMasterChrome(s, 2);
+    s.addText(`1. งาน Job Request ซ่อมแซมเครื่องจักร ของฝ่าย Motor, Ferrule และ Optical ในเดือน ${A.thMonthFull} มีทั้งหมด ${A.totals.input} รายการตามตารางด้านล่าง`, {
+      x: 0.18, y: 0.60, w: 9.64, h: 0.30, fontFace: FONT, fontSize: 10.5, bold: true, color: INK
+    });
+
+    // Left: Exact Company "Job Request in <Mon-YYYY>" Table (matches image20.png + Daily Avg)
+    const activeDepts = A.deptRows.filter(d => d.isStd || d.input > 0);
+    const colCount = A.hasUnspec ? 9 : 8;
+    const jrRows = [
+      [{ text: `Job Request  in  ${A.enMonYr}`, options: { colspan: colCount, bold: true, fontSize: 11, color: BLUE, align: 'center', valign: 'middle', fill: { color: WHITE }, fontFace: FONT } }],
+      [
+        { text: 'Dept.', options: { rowspan: 2, bold: true, fontSize: 8.5, color: INK, align: 'center', valign: 'middle', fill: { color: WHITE }, fontFace: FONT } },
+        { text: 'Status Job Request', options: { colspan: colCount - 1, bold: true, fontSize: 9, color: GREEN, align: 'center', valign: 'middle', fill: { color: WHITE }, fontFace: FONT } }
+      ],
+      [
+        'Input', 'M/C\nRepair', 'Setting', 'Other', ...(A.hasUnspec ? ['รอระบุ'] : []), 'Finish', 'In\nProgress', 'Share\n(%)'
+      ].map(h => ({ text: h, options: { bold: true, fontSize: 7.5, color: INK, align: 'center', valign: 'middle', fill: { color: WHITE }, fontFace: FONT } })),
+      ...activeDepts.map(d => [
+        { text: d.corp, options: { bold: true, fontSize: 7.5, color: d.color, align: 'left', valign: 'middle', fill: { color: WHITE }, fontFace: FONT } },
+        { text: String(d.input), options: { fontSize: 8.5, align: 'center', valign: 'middle', fontFace: FONT } },
+        { text: String(d.repair), options: { fontSize: 8.5, align: 'center', valign: 'middle', fontFace: FONT } },
+        { text: String(d.setting), options: { fontSize: 8.5, align: 'center', valign: 'middle', fontFace: FONT } },
+        { text: String(d.other), options: { fontSize: 8.5, align: 'center', valign: 'middle', fontFace: FONT } },
+        ...(A.hasUnspec ? [{ text: String(d.unspec), options: { fontSize: 8.5, align: 'center', valign: 'middle', fontFace: FONT } }] : []),
+        { text: String(d.finish), options: { fontSize: 8.5, align: 'center', valign: 'middle', fontFace: FONT } },
+        { text: String(d.inProg), options: { fontSize: 8.5, align: 'center', valign: 'middle', color: d.inProg ? 'C00000' : INK, bold: d.inProg > 0, fontFace: FONT } },
+        { text: fmtPctInt(d.input, A.totals.input), options: { fontSize: 8.5, align: 'center', valign: 'middle', fontFace: FONT } }
+      ]),
+      [
+        { text: 'TOTAL', options: { bold: true, fontSize: 8, align: 'left', valign: 'middle', fill: { color: TOT_BG }, fontFace: FONT } },
+        { text: String(A.totals.input), options: { bold: true, fontSize: 8.5, align: 'center', valign: 'middle', fill: { color: TOT_BG }, fontFace: FONT } },
+        { text: String(A.totals.repair), options: { bold: true, fontSize: 8.5, align: 'center', valign: 'middle', fill: { color: TOT_BG }, fontFace: FONT } },
+        { text: String(A.totals.setting), options: { bold: true, fontSize: 8.5, align: 'center', valign: 'middle', fill: { color: TOT_BG }, fontFace: FONT } },
+        { text: String(A.totals.other), options: { bold: true, fontSize: 8.5, align: 'center', valign: 'middle', fill: { color: TOT_BG }, fontFace: FONT } },
+        ...(A.hasUnspec ? [{ text: String(A.totals.unspec), options: { bold: true, fontSize: 8.5, align: 'center', valign: 'middle', fill: { color: TOT_BG }, fontFace: FONT } }] : []),
+        { text: String(A.totals.finish), options: { bold: true, fontSize: 8.5, align: 'center', valign: 'middle', fill: { color: TOT_BG }, fontFace: FONT } },
+        { text: String(A.totals.inProg), options: { bold: true, fontSize: 8.5, align: 'center', valign: 'middle', fill: { color: TOT_BG }, color: A.totals.inProg ? 'C00000' : INK, fontFace: FONT } },
+        { text: '100%', options: { bold: true, fontSize: 8, align: 'center', valign: 'middle', fill: { color: TOT_BG }, fontFace: FONT } }
+      ],
+      [
+        { text: 'Percentage (%)', options: { colspan: 2, bold: true, fontSize: 8, align: 'center', valign: 'middle', fill: { color: PCT_BG }, fontFace: FONT } },
+        { text: fmtPct(A.totals.repair, A.totals.input), options: { fontSize: 8, align: 'center', valign: 'middle', fill: { color: PCT_BG }, fontFace: FONT } },
+        { text: fmtPct(A.totals.setting, A.totals.input), options: { fontSize: 8, align: 'center', valign: 'middle', fill: { color: PCT_BG }, fontFace: FONT } },
+        { text: fmtPct(A.totals.other, A.totals.input), options: { fontSize: 8, align: 'center', valign: 'middle', fill: { color: PCT_BG }, fontFace: FONT } },
+        ...(A.hasUnspec ? [{ text: fmtPct(A.totals.unspec, A.totals.input), options: { fontSize: 8, align: 'center', valign: 'middle', fill: { color: PCT_BG }, fontFace: FONT } }] : []),
+        { text: fmtPct(A.totals.finish, A.totals.input), options: { bold: true, fontSize: 8, align: 'center', valign: 'middle', fill: { color: PCT_BG }, fontFace: FONT } },
+        { text: fmtPct(A.totals.inProg, A.totals.input), options: { bold: true, fontSize: 8, align: 'center', valign: 'middle', fill: { color: PCT_BG }, fontFace: FONT } },
+        { text: '', options: { fill: { color: PCT_BG } } }
+      ],
+      [
+        { text: `Daily average (${A.elapsedDays} days)`, options: { colspan: colCount - 1, bold: true, fontSize: 8, align: 'center', valign: 'middle', fill: { color: DAILY_BG }, color: INK, fontFace: FONT } },
+        { text: A.dailyAvg.toFixed(1), options: { bold: true, fontSize: 8.5, align: 'center', valign: 'middle', fill: { color: DAILY_BG }, color: INK, fontFace: FONT } }
+      ]
+    ];
+    const colW = A.hasUnspec ? [2.16, 0.46, 0.56, 0.52, 0.48, 0.48, 0.50, 0.52, 0.54] : [2.30, 0.52, 0.62, 0.54, 0.52, 0.56, 0.58, 0.58];
+    s.addTable(jrRows, { x: 0.20, y: 0.94, w: 6.22, colW, rowH: 0.22, border: bBlk });
+
+    // Right: Pie Chart
+    s.addImage({ data: charts.deptPie, x: 6.52, y: 0.94, w: 3.28, h: 1.90 });
+
+    // Middle: Official Bilingual PDCA Table (Exact match to Slide 15)
+    const pdcaRows = [
+      [
+        { text: 'P(Plan)\nP（当月計画）', options: { bold: true, fontSize: 8.5, color: WHITE, fill: { color: PDCA_HDR }, align: 'center', valign: 'middle', fontFace: FONT } },
+        { text: 'D(Do)\nD（当月実績）', options: { bold: true, fontSize: 8.5, color: WHITE, fill: { color: PDCA_HDR }, align: 'center', valign: 'middle', fontFace: FONT } },
+        { text: 'C(Check)\nC（進捗・評価）', options: { bold: true, fontSize: 8.5, color: WHITE, fill: { color: PDCA_HDR }, align: 'center', valign: 'middle', fontFace: FONT } },
+        { text: 'A(Action / Next month target)\nA（改善/次月目標）', options: { bold: true, fontSize: 8.5, color: WHITE, fill: { color: PDCA_HDR }, align: 'center', valign: 'middle', fontFace: FONT } }
+      ],
+      [A.pdca.P, A.pdca.D, A.pdca.C, A.pdca.A].map(t => ({
+        text: t, options: { fontSize: 8, color: INK, fill: { color: WHITE }, align: 'left', valign: 'top', fontFace: FONT }
+      }))
+    ];
+    s.addTable(pdcaRows, { x: 0.20, y: 2.94, w: 9.60, colW: [2.4, 2.4, 2.4, 2.4], rowH: [0.40, 0.88], border: bThin });
+
+    // Bottom: Comment. : (Exact blue commentary style)
+    s.addText([
+      { text: 'Comment. :\n', options: { bold: true, fontSize: 9.5, color: COMMENT_BLUE } },
+      { text: A.summaryComment, options: { fontSize: 9, color: COMMENT_BLUE } }
+    ], { x: 0.22, y: 4.30, w: 9.56, h: 0.96, fontFace: FONT, valign: 'top', lineSpacingMultiple: 1.2 });
+  }
+
+  /* ---- Slide 3: MoM Comparison (Exact match to Slide 14 + image19.png) ---- */
+  {
+    const s = pptx.addSlide();
+    addMasterChrome(s, 3);
+    s.addText(`2. Comparison of Machine Repair & Job Request between ${A.prevEnFullYr} and ${A.enMonFullYr}`, {
+      x: 0.18, y: 0.60, w: 9.64, h: 0.30, fontFace: FONT, fontSize: 11, bold: true, color: INK
+    });
+
+    const diffTxt = d => d > 0 ? `+${d}` : d < 0 ? `${d}` : '0';
+    // Top-left: Category MoM Table
+    const catTbl = [
+      ['ประเภทงาน', A.prevShortTag, A.curShortTag, 'เปลี่ยนแปลง'].map(h => ({ text: h, options: { bold: true, fontSize: 8.5, align: 'center', valign: 'middle', fill: { color: SOFT }, fontFace: FONT } })),
+      ...A.momCat.map(c => [
+        { text: c.name, options: { fontSize: 8.5, align: 'left', fontFace: FONT } },
+        { text: String(c.prev), options: { fontSize: 8.5, align: 'center', fontFace: FONT } },
+        { text: String(c.cur), options: { fontSize: 8.5, align: 'center', fontFace: FONT } },
+        { text: diffTxt(c.diff), options: { fontSize: 8.5, align: 'center', bold: c.diff !== 0, color: c.diff > 0 ? 'C00000' : c.diff < 0 ? '008000' : INK, fontFace: FONT } }
+      ]),
+      [
+        { text: 'รวม', options: { bold: true, fontSize: 8.5, align: 'left', fill: { color: TOT_BG }, fontFace: FONT } },
+        { text: String(A.momTotal.prev), options: { bold: true, fontSize: 8.5, align: 'center', fill: { color: TOT_BG }, fontFace: FONT } },
+        { text: String(A.momTotal.cur), options: { bold: true, fontSize: 8.5, align: 'center', fill: { color: TOT_BG }, fontFace: FONT } },
+        { text: diffTxt(A.momTotal.diff), options: { bold: true, fontSize: 8.5, align: 'center', fill: { color: TOT_BG }, color: A.momTotal.diff > 0 ? 'C00000' : A.momTotal.diff < 0 ? '008000' : INK, fontFace: FONT } }
+      ]
+    ];
+    s.addTable(catTbl, { x: 0.22, y: 0.96, w: 4.35, colW: [1.75, 0.85, 0.85, 0.90], rowH: 0.22, border: bBlk });
+
+    // Top-right: Dept MoM Table
+    const deptTbl = [
+      ['Dept.', A.prevShortTag, A.curShortTag, 'เปลี่ยนแปลง', '%'].map(h => ({ text: h, options: { bold: true, fontSize: 8.5, align: 'center', valign: 'middle', fill: { color: SOFT }, fontFace: FONT } })),
+      ...A.momDept.map(d => [
+        { text: d.corp, options: { bold: true, fontSize: 7.5, color: d.color, align: 'left', fontFace: FONT } },
+        { text: String(d.prev), options: { fontSize: 8.5, align: 'center', fontFace: FONT } },
+        { text: String(d.cur), options: { fontSize: 8.5, align: 'center', fontFace: FONT } },
+        { text: diffTxt(d.diff), options: { fontSize: 8.5, align: 'center', bold: d.diff !== 0, color: d.diff > 0 ? 'C00000' : d.diff < 0 ? '008000' : INK, fontFace: FONT } },
+        { text: d.pct == null ? '–' : `${d.pct > 0 ? '+' : ''}${d.pct}%`, options: { fontSize: 8, align: 'center', fontFace: FONT } }
+      ]),
+      [
+        { text: 'TOTAL', options: { bold: true, fontSize: 8.5, align: 'left', fill: { color: TOT_BG }, fontFace: FONT } },
+        { text: String(A.momTotal.prev), options: { bold: true, fontSize: 8.5, align: 'center', fill: { color: TOT_BG }, fontFace: FONT } },
+        { text: String(A.momTotal.cur), options: { bold: true, fontSize: 8.5, align: 'center', fill: { color: TOT_BG }, fontFace: FONT } },
+        { text: diffTxt(A.momTotal.diff), options: { bold: true, fontSize: 8.5, align: 'center', fill: { color: TOT_BG }, color: A.momTotal.diff > 0 ? 'C00000' : A.momTotal.diff < 0 ? '008000' : INK, fontFace: FONT } },
+        { text: A.momTotal.pct == null ? '–' : `${A.momTotal.pct > 0 ? '+' : ''}${A.momTotal.pct}%`, options: { bold: true, fontSize: 8, align: 'center', fill: { color: TOT_BG }, fontFace: FONT } }
+      ]
+    ];
+    s.addTable(deptTbl, { x: 4.78, y: 0.96, w: 5.00, colW: [2.25, 0.65, 0.65, 0.78, 0.67], rowH: 0.22, border: bBlk });
+
+    // Middle: Side-by-side MoM Charts
+    s.addImage({ data: charts.momCatBar, x: 0.22, y: 2.18, w: 4.55, h: 2.15 });
+    s.addImage({ data: charts.momDeptBar, x: 4.98, y: 2.18, w: 4.80, h: 2.15 });
+
+    // Bottom: Comment. :
+    s.addText([
+      { text: 'Comment. :\n', options: { bold: true, fontSize: 9.5, color: COMMENT_BLUE } },
+      { text: A.momComment, options: { fontSize: 8.5, color: COMMENT_BLUE } }
+    ], { x: 0.22, y: 4.38, w: 9.56, h: 0.90, fontFace: FONT, valign: 'top', lineSpacingMultiple: 1.18 });
+  }
+
+  /* ---- Slide 4: Overview of Task <YYYY> (Task of Finished Cohort + In-Progress Trend — Matches Slide 16 & Dev Slide 5) ---- */
+  {
+    const s = pptx.addSlide();
+    addMasterChrome(s, 4);
+    s.addText(`3. ภาพรวมการดำเนินงาน Job Request — Overview of Task ${A.Y}`, {
+      x: 0.18, y: 0.60, w: 9.64, h: 0.30, fontFace: FONT, fontSize: 11, bold: true, color: INK
+    });
+    s.addText('Task of Finished', { x: 0.20, y: 0.90, w: 5.50, h: 0.24, fontFace: FONT, fontSize: 10.5, bold: true, color: INK, align: 'center' });
+
+    // Exact 12-month Task of Finished Cohort Matrix (matches image22.png!)
+    const cohHeader = [
+      { text: 'Month', options: { bold: true, fontSize: 7, align: 'center', fill: { color: WHITE }, fontFace: FONT } },
+      { text: 'In', options: { bold: true, fontSize: 7, align: 'center', fill: { color: WHITE }, fontFace: FONT } },
+      ...EN_M.map((m, ci) => ({
+        text: m, options: {
+          bold: true, fontSize: 6.5, align: 'center', fontFace: FONT,
+          fill: { color: ci === A.M0 ? 'FCE4D6' : WHITE },
+          color: ci === A.M0 ? 'C00000' : INK
+        }
+      })),
+      { text: 'Open', options: { bold: true, fontSize: 6.5, align: 'center', fill: { color: 'FFE699' }, fontFace: FONT } }
+    ];
+    const cohBody = A.cohRows.map((r, ri) => {
+      const isActiveRow = ri === A.M0;
+      const rowTint = isActiveRow ? 'FCE4D6' : WHITE;
+      return [
+        { text: EN_M[ri], options: { bold: isActiveRow, fontSize: 7, align: 'left', fill: { color: rowTint }, color: isActiveRow ? 'C00000' : INK, fontFace: FONT } },
+        { text: r.n ? String(r.n) : '', options: { bold: isActiveRow, fontSize: 7, align: 'center', fill: { color: rowTint }, fontFace: FONT } },
+        ...r.fin.map((v, ci) => {
+          const pre = ci < ri;
+          const bg = pre ? 'BFBFBF' : v > 0 ? 'A9F5BC' : (ci <= A.M0 && ri <= A.M0 ? 'BFBFBF' : WHITE);
+          return {
+            text: (!pre && v > 0) ? String(v) : '',
+            options: { bold: ci === A.M0 || isActiveRow, fontSize: 7, align: 'center', fill: { color: bg }, color: INK, fontFace: FONT }
+          };
+        }),
+        { text: (ri <= A.M0 || r.n > 0) ? String(r.open) : '', options: { bold: isActiveRow || r.open > 0, fontSize: 7, align: 'center', fill: { color: 'FFE699' }, color: r.open > 0 ? '9C0006' : INK, fontFace: FONT } }
+      ];
+    });
+    const cohTotal = [
+      { text: 'Total', options: { bold: true, fontSize: 7, align: 'left', fill: { color: WHITE }, fontFace: FONT } },
+      { text: String(A.cohGrandInput), options: { bold: true, fontSize: 7, align: 'center', fill: { color: WHITE }, fontFace: FONT } },
+      ...A.cohColTotals.map((v, ci) => ({
+        text: v ? String(v) : '',
+        options: { bold: true, fontSize: 7, align: 'center', fill: { color: ci === A.M0 ? 'FCE4D6' : WHITE }, color: ci === A.M0 ? 'C00000' : INK, fontFace: FONT }
+      })),
+      { text: String(A.cohGrandOpen), options: { bold: true, fontSize: 7.5, align: 'center', fill: { color: 'F4B084' }, color: '9C0006', fontFace: FONT } }
+    ];
+    s.addTable([cohHeader, ...cohBody, cohTotal], {
+      x: 0.20, y: 1.15, w: 5.60,
+      colW: [0.54, 0.38, ...Array(12).fill(0.355), 0.42],
+      rowH: 0.21, border: bBlk
+    });
+
+    // Right: In-Progress Rate Trend Chart
+    s.addImage({ data: charts.inProgTrend, x: 5.92, y: 1.15, w: 3.88, h: 2.86 });
+
+    // Bottom: Comment. : (Exact Slide 16 narrative style)
+    s.addText([
+      { text: 'Comment. :\n', options: { bold: true, fontSize: 9.5, color: COMMENT_BLUE } },
+      { text: A.cohortComment, options: { fontSize: 8.5, color: COMMENT_BLUE } }
+    ], { x: 0.22, y: 4.30, w: 9.56, h: 0.96, fontFace: FONT, valign: 'top', lineSpacingMultiple: 1.2 });
+  }
+
+  /* ---- Slide 5: Maintenance Engineering Reliability KPI & Bad-Actor Analysis ---- */
+  {
+    const s = pptx.addSlide();
+    addMasterChrome(s, 5);
+    s.addText(`4. Maintenance Engineering KPI & Bad-Actor Machine Analysis (${A.enMonYr})`, {
+      x: 0.18, y: 0.60, w: 9.64, h: 0.30, fontFace: FONT, fontSize: 11, bold: true, color: INK
+    });
+
+    // Compact Bordered Engineering KPI Table (Clean factory format, no rounded AI cards)
+    const kpiRows = [
+      ['Total Jobs', 'Finished (%)', 'Breakdown (%)', 'Daily Avg', 'Mean Claim (M1)', 'Mean Response', 'MTTR (Repair)', 'Mean Lead Time'].map(h => ({
+        text: h, options: { bold: true, fontSize: 7.5, color: WHITE, fill: { color: NAVY }, align: 'center', valign: 'middle', fontFace: FONT }
+      })),
+      [
+        `${A.totals.input} งาน`,
+        `${A.totals.finish} (${fmtPct(A.totals.finish, A.totals.input)})`,
+        `${A.totals.bd} (${fmtPct(A.totals.bd, A.totals.input)})`,
+        `${A.dailyAvg.toFixed(1)} /วัน`,
+        A.avgClaimM != null ? `${Math.round(A.avgClaimM)} นาที` : '–',
+        A.avgWaitM != null ? `${Math.round(A.avgWaitM)} นาที` : '–',
+        A.avgFixH != null ? `${A.avgFixH.toFixed(1)} ชม.` : '–',
+        A.avgTotH != null ? `${A.avgTotH.toFixed(1)} ชม.` : '–'
+      ].map((v, i) => ({
+        text: v, options: {
+          bold: true, fontSize: 9, align: 'center', valign: 'middle', fontFace: FONT,
+          fill: { color: SOFT }, color: (i === 2 && A.totals.bd > 0) ? 'C00000' : NAVY
+        }
+      }))
+    ];
+    s.addTable(kpiRows, { x: 0.20, y: 0.94, w: 9.60, colW: Array(8).fill(1.2), rowH: [0.24, 0.30], border: bBlk });
+
+    // Left: Top Bad-Actor Machines with Root Cause & Countermeasure
+    s.addText('Top Recurring / High-Downtime Machines (Bad Actors)', { x: 0.20, y: 1.56, w: 6.1, h: 0.24, fontFace: FONT, fontSize: 9.5, bold: true, color: NAVY });
+    const baRows = [
+      ['M/C Code', 'Dept', 'Freq', 'BD', 'MTTR', 'Main Root Cause / Countermeasure'].map(h => ({
+        text: h, options: { bold: true, fontSize: 7.5, color: WHITE, fill: { color: PDCA_HDR }, align: 'center', valign: 'middle', fontFace: FONT }
+      })),
+      ...(A.badActors.length ? A.badActors.slice(0, 8).map((m, i) => [
+        { text: `${m.m}`, options: { bold: true, fontSize: 7.5, align: 'left', fontFace: FONT } },
+        { text: m.dept, options: { fontSize: 7.5, align: 'center', fontFace: FONT } },
+        { text: String(m.count), options: { bold: true, fontSize: 8, align: 'center', color: m.count >= 2 ? 'C00000' : INK, fontFace: FONT } },
+        { text: String(m.bd), options: { fontSize: 7.5, align: 'center', color: m.bd ? 'C00000' : MUTED, fontFace: FONT } },
+        { text: m.mttrH != null ? `${m.mttrH.toFixed(1)}h` : '–', options: { fontSize: 7.5, align: 'center', fontFace: FONT } },
+        { text: clip(m.topCause !== '–' ? `${m.topCause}${m.topFix !== '–' ? ' → ' + m.topFix : ''}` : m.topSymptom, 52), options: { fontSize: 7, align: 'left', fontFace: FONT } }
+      ].map(c => ({ ...c, options: { fill: { color: i % 2 ? SOFT : WHITE }, ...c.options } })))
+        : [[{ text: 'ไม่มีข้อมูลเครื่องจักรในช่วงนี้', options: { colspan: 6, fontSize: 8, align: 'center', color: MUTED, fontFace: FONT } }]])
+    ];
+    s.addTable(baRows, { x: 0.20, y: 1.82, w: 6.25, colW: [0.95, 0.72, 0.45, 0.38, 0.55, 3.20], rowH: 0.27, border: bThin });
+
+    // Right: Technician Workload & Reliability Table
+    s.addText('Technician Workload & MTTR', { x: 6.60, y: 1.56, w: 3.2, h: 0.24, fontFace: FONT, fontSize: 9.5, bold: true, color: NAVY });
+    const tRows = [
+      ['Technician', 'All', 'Done', 'Open', 'Hrs', 'MTTR'].map(h => ({
+        text: h, options: { bold: true, fontSize: 7.5, color: WHITE, fill: { color: PDCA_HDR }, align: 'center', valign: 'middle', fontFace: FONT }
+      })),
+      ...(A.techRows.length ? A.techRows.slice(0, 8).map((t, i) => [
+        { text: clip(t.name, 14), options: { bold: true, fontSize: 7.5, align: 'left', fontFace: FONT } },
+        { text: String(t.total), options: { fontSize: 7.5, align: 'center', fontFace: FONT } },
+        { text: String(t.closed), options: { fontSize: 7.5, align: 'center', color: '008000', fontFace: FONT } },
+        { text: String(t.open), options: { fontSize: 7.5, align: 'center', color: t.open ? 'C00000' : MUTED, fontFace: FONT } },
+        { text: t.fixH.toFixed(1), options: { fontSize: 7.5, align: 'center', fontFace: FONT } },
+        { text: t.mttrH != null ? t.mttrH.toFixed(1) : '–', options: { fontSize: 7.5, align: 'center', fontFace: FONT } }
+      ].map(c => ({ ...c, options: { fill: { color: i % 2 ? SOFT : WHITE }, ...c.options } })))
+        : [[{ text: 'ยังไม่มีข้อมูลช่าง', options: { colspan: 6, fontSize: 8, align: 'center', color: MUTED, fontFace: FONT } }]])
+    ];
+    s.addTable(tRows, { x: 6.60, y: 1.82, w: 3.20, colW: [1.20, 0.36, 0.42, 0.40, 0.41, 0.41], rowH: 0.27, border: bThin });
+
+    // Bottom Engineering Summary
+    s.addText([
+      { text: 'Engineering Note : ', options: { bold: true, fontSize: 8.5, color: COMMENT_BLUE } },
+      { text: `${A.engNotes[0]} | ${A.engNotes[1]}`, options: { fontSize: 8, color: COMMENT_BLUE } }
+    ], { x: 0.22, y: 4.58, w: 9.56, h: 0.68, fontFace: FONT, valign: 'top', lineSpacingMultiple: 1.18 });
+  }
+
+  /* ---- Slide 6: Open Backlog Follow-up, TPM Review & Others by Dept (Matches Slide 17 + Actionable Tracking) ---- */
+  {
+    const s = pptx.addSlide();
+    addMasterChrome(s, 6);
+    s.addText(`5. Open Backlog Tracking, TPM Review & Others (${A.enMonYr})`, {
+      x: 0.18, y: 0.60, w: 9.64, h: 0.30, fontFace: FONT, fontSize: 11, bold: true, color: INK
+    });
+
+    // Left: Open Backlog Stage Summary + Oldest Open Items
+    s.addText(`Open Backlog (${A.openJobs.length} งาน) — M1:${A.stageCounts.M1} · M2:${A.stageCounts.M2} · M3 รอราคา:${A.stageCounts.M3} · M4 รออะไหล่:${A.stageCounts.M4} · M5 ซ่อม:${A.stageCounts.M5}`, {
+      x: 0.20, y: 0.94, w: 5.45, h: 0.24, fontFace: FONT, fontSize: 8.5, bold: true, color: NAVY
+    });
+    const oRows = [
+      ['ID', 'M/C', 'Dept', 'Stage', 'Days', 'Tech / Remark'].map(h => ({
+        text: h, options: { bold: true, fontSize: 7.5, color: WHITE, fill: { color: NAVY }, align: 'center', fontFace: FONT }
+      })),
+      ...(A.openJobs.length ? A.openJobs.slice(0, 9).map((j, i) => [
+        { text: j.id, options: { bold: true, fontSize: 7.5, fontFace: FONT } },
+        { text: j.m, options: { fontSize: 7.5, fontFace: FONT } },
+        { text: j.deptShort, options: { fontSize: 7, align: 'center', fontFace: FONT } },
+        { text: j.stageLabel, options: { fontSize: 7, color: j.stage === 'M3' || j.stage === 'M4' ? '9C6500' : INK, fontFace: FONT } },
+        { text: j.ageDays.toFixed(0) + 'd', options: { bold: j.ageDays >= 7, fontSize: 7.5, align: 'center', color: j.ageDays >= 7 ? 'C00000' : INK, fontFace: FONT } },
+        { text: clip((j.techs || []).join(', ') || 'รอรับงาน', 18), options: { fontSize: 7, fontFace: FONT } }
+      ].map(c => ({ ...c, options: { fill: { color: i % 2 ? SOFT : WHITE }, ...c.options } })))
+        : [[{ text: 'ไม่มีงานคงค้างในช่วงข้อมูลนี้', options: { colspan: 6, fontSize: 8.5, align: 'center', color: '008000', fontFace: FONT } }]])
+    ];
+    s.addTable(oRows, { x: 0.20, y: 1.20, w: 5.45, colW: [0.85, 0.80, 0.65, 1.35, 0.45, 1.35], rowH: 0.26, border: bThin });
+
+    // Top-right: TPM Check-Item Review
+    s.addText(`TPM Check-Item Review (${A.tpmRows.length} รายการ)`, { x: 5.82, y: 0.94, w: 3.98, h: 0.24, fontFace: FONT, fontSize: 8.5, bold: true, color: NAVY });
+    const tpRows = [
+      ['M/C', 'WI-TPM', 'Action / Point'].map(h => ({
+        text: h, options: { bold: true, fontSize: 7.5, color: WHITE, fill: { color: PDCA_HDR }, align: 'center', fontFace: FONT }
+      })),
+      ...(A.tpmRows.length ? A.tpmRows.slice(0, 4).map((x, i) => [
+        { text: x.m, options: { bold: true, fontSize: 7.5, fontFace: FONT } },
+        { text: x.sheet, options: { fontSize: 7, align: 'center', fontFace: FONT } },
+        { text: clip(`${x.action}: ${x.detail}`, 42), options: { fontSize: 7, fontFace: FONT } }
+      ].map(c => ({ ...c, options: { fill: { color: i % 2 ? SOFT : WHITE }, ...c.options } })))
+        : [[{ text: 'ไม่มีรายการเสนอทบทวน TPM ในเดือนนี้', options: { colspan: 3, fontSize: 8, align: 'center', color: MUTED, fontFace: FONT } }]])
+    ];
+    s.addTable(tpRows, { x: 5.82, y: 1.20, w: 3.98, colW: [0.80, 0.92, 2.26], rowH: 0.26, border: bThin });
+
+    // Bottom-right: Others by Dept (Exact Slide 17 structure!)
+    s.addText('Others (งานติดตั้ง / ดัดแปลง / ปรับปรุง แยกตามแผนก)', { x: 5.82, y: 2.66, w: 3.98, h: 0.24, fontFace: FONT, fontSize: 8.5, bold: true, color: NAVY });
+    const otherRuns = [];
+    A.othersByDept.forEach(g => {
+      otherRuns.push({ text: g.title + '\n', options: { bold: true, fontSize: 8.5, color: NAVY } });
+      g.lines.forEach(ln => otherRuns.push({ text: '  ' + ln + '\n', options: { fontSize: 7.8, color: INK } }));
+    });
+    s.addShape(pptx.ShapeType.rect, { x: 5.82, y: 2.92, w: 3.98, h: 2.25, fill: { color: SOFT }, line: { color: LINE, width: 0.5 } });
+    s.addText(otherRuns, { x: 5.92, y: 2.98, w: 3.78, h: 2.12, fontFace: FONT, valign: 'top', lineSpacingMultiple: 1.15 });
+  }
+
+  /* ---- Slide 7: Closing Slide (Exact match to Slide 36) ---- */
+  {
+    const s = pptx.addSlide();
+    addMasterChrome(s, 7, true);
+    s.addText(`Presenter : ${A.issuedBy}`, { x: 5.4, y: 0.14, w: 2.7, h: 0.26, fontFace: FONT, fontSize: 10.5, bold: true, color: WHITE, align: 'right' });
+    s.addText('Thank you!', { x: 0.5, y: 2.15, w: 9.0, h: 1.0, fontFace: 'Georgia', fontSize: 44, italic: true, bold: true, color: INK, align: 'center', valign: 'middle' });
+    s.addText(`Production Technology · Machine Repair & Maintenance Team  |  ${A.enMonSpace}`, { x: 0.5, y: 3.35, w: 9.0, h: 0.35, fontFace: FONT, fontSize: 10.5, color: MUTED, align: 'center' });
+  }
+
+  return pptx.write({ outputType: 'blob' });
+}
+
+/* ================= 2. Maintenance Engineering Excel Workbook (.xlsx) ================= */
+async function buildReport(jobs, label, periodYM) {
+  const [A, brand] = await Promise.all([Promise.resolve(computeAnalytics(jobs, label, periodYM)), loadBrandAssets()]);
+  const charts = renderCorporateCharts(A);
+  const wb = new ExcelJS.Workbook();
+  wb.creator = A.issuedBy;
+  wb.created = new Date();
+
+  const F = (o = {}) => ({ name: XL.font, size: 10, color: { argb: XL.ink }, ...o });
+  const fill = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: c } });
+  const thin = { style: 'thin', color: { argb: XL.line } };
+  const blk = { style: 'thin', color: { argb: XL.black } };
+  const medRed = { style: 'medium', color: { argb: 'FFC00000' } };
+  const box = { top: thin, left: thin, bottom: thin, right: thin };
+  const blkBox = { top: blk, left: blk, bottom: blk, right: blk };
+
+  const styleSheetTitle = (ws, mainTitle, subTitle, ncols) => {
+    ws.mergeCells(1, 1, 1, ncols);
+    const c1 = ws.getCell(1, 1);
+    c1.value = mainTitle;
+    c1.font = F({ size: 13.5, bold: true, color: { argb: XL.navy } });
+    c1.alignment = { vertical: 'middle', horizontal: 'left' };
+    c1.border = { bottom: { style: 'medium', color: { argb: XL.navy } } };
+    ws.getRow(1).height = 26;
+
+    ws.mergeCells(2, 1, 2, ncols);
+    const c2 = ws.getCell(2, 1);
+    c2.value = subTitle;
+    c2.font = F({ size: 9, color: { argb: XL.muted } });
+    c2.alignment = { vertical: 'middle', horizontal: 'left' };
+    ws.getRow(2).height = 18;
+  };
+
+  const secHdr = (ws, r, text, ncols) => {
+    ws.mergeCells(r, 1, r, ncols);
+    const c = ws.getCell(r, 1);
+    c.value = text;
+    c.font = F({ size: 10.5, bold: true, color: { argb: XL.navy } });
+    c.fill = fill(XL.totalBg);
+    c.border = { top: thin, bottom: { style: 'thin', color: { argb: XL.navy } }, left: thin, right: thin };
+    c.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+    ws.getRow(r).height = 22;
+  };
+
+  const tblHead = (ws, r, cols, bg = XL.navy, fg = 'FFFFFFFF', border = box) => {
+    const row = ws.getRow(r);
+    cols.forEach((txt, i) => {
+      const c = row.getCell(i + 1);
+      c.value = txt;
+      c.font = F({ size: 9.5, bold: true, color: { argb: fg } });
+      c.fill = fill(bg);
+      c.border = border;
+      c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    });
+    row.height = 26;
+  };
+
+  const pageSetup = (ws, printRow, landscape = true, fitTall = 0) => {
+    ws.pageSetup = {
+      orientation: landscape ? 'landscape' : 'portrait',
+      paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: fitTall,
+      margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.45, header: 0.25, footer: 0.25 }
+    };
+    if (printRow) ws.pageSetup.printTitlesRow = printRow;
+    ws.headerFooter.oddFooter = `&L&8Orbray (Thailand) Co., Ltd. · PRO.TECHNOLOGY MONTHLY REPORT (${A.enMonYr})&C&8Company Confidential&R&8Page &P / &N`;
+  };
+
+  /* ================= Sheet 1: Monthly_Summary (Real Company Tables + Live Formulas) ================= */
+  const S1 = wb.addWorksheet('Monthly_Summary', { views: [{ showGridLines: true }] });
+  S1.columns = [{ width: 30 }, { width: 11 }, { width: 12 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 12 }, { width: 12 }, { width: 12 }];
+  styleSheetTitle(S1,
+    `PRO.TECHNOLOGY MONTHLY REPORT — Machine Repair & Maintenance Team (${A.enMonYr})`,
+    `Orbray (Thailand) Co., Ltd.  |  Period: ${A.periodStr}  |  Report by: ${A.issuedBy}  |  Issued: ${A.issuedAt}`,
+    9
+  );
+  if (brand.logo) {
+    const logoId = wb.addImage({ base64: brand.logo, extension: 'png' });
+    S1.addImage(logoId, { tl: { col: 7.4, row: 0.05 }, ext: { width: 112, height: 32 } });
+  }
+
+  let r = 4;
+  // Section 1: Official Job Request Table with Live Formulas
+  const activeDepts = A.deptRows.filter(d => d.isStd || d.input > 0);
+  const jrCols = A.hasUnspec ? 9 : 8;
+  S1.mergeCells(r, 1, r, jrCols);
+  const jt = S1.getCell(r, 1);
+  jt.value = `Job Request in ${A.enMonYr}`;
+  jt.font = F({ size: 12, bold: true, color: { argb: XL.blue } });
+  jt.alignment = { horizontal: 'center', vertical: 'middle' };
+  jt.border = blkBox;
+  S1.getRow(r).height = 24;
+  r++;
+
+  S1.mergeCells(r, 1, r + 1, 1);
+  S1.mergeCells(r, 2, r, jrCols);
+  const dc = S1.getCell(r, 1); dc.value = 'Dept.'; dc.font = F({ bold: true }); dc.alignment = { horizontal: 'center', vertical: 'middle' }; dc.border = blkBox;
+  S1.getCell(r + 1, 1).border = blkBox;
+  const sc = S1.getCell(r, 2); sc.value = 'Status Job Request'; sc.font = F({ bold: true, color: { argb: 'FF00B050' } }); sc.alignment = { horizontal: 'center', vertical: 'middle' };
+  for (let c = 2; c <= jrCols; c++) S1.getCell(r, c).border = blkBox;
+  S1.getRow(r).height = 20;
+  r++;
+
+  const subHeads = ['Input', 'M/C Repair', 'Setting', 'Other', ...(A.hasUnspec ? ['รอระบุ'] : []), 'Finish', 'In Progress', 'Percentage (%)'];
+  subHeads.forEach((h, i) => {
+    const cell = S1.getCell(r, i + 2);
+    cell.value = h; cell.font = F({ size: 9.5, bold: true }); cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; cell.border = blkBox;
   });
- };
- const imgPara=(du,wPx,hPx)=>new Paragraph({
-  alignment:AlignmentType.CENTER,spacing:{before:100,after:140},
-  children:[new ImageRun({data:dataUrlToU8(du),transformation:{width:wPx,height:hPx}})]
- });
+  S1.getRow(r).height = 22;
+  r++;
 
- // Formal Banner + Metadata
- const banner=new Table({
-  width:{size:100,type:WidthType.PERCENTAGE},
-  rows:[
-   new TableRow({children:[new TableCell({
-    shading:{type:ShadingType.CLEAR,fill:NAVY},borders:{top:bNone,bottom:bNone,left:bNone,right:bNone},
-    margins:{top:200,bottom:200,left:220,right:220},
-    children:[
-     pTxt('ORBRAY (THAILAND) CO., LTD.  ·  PRODUCTION TECHNOLOGY DEPARTMENT',{size:18,bold:true,color:'9DB8EA',before:0,after:40}),
-     pTxt('รายงานสรุปผลการซ่อมบำรุงเครื่องจักร',{size:34,bold:true,color:'FFFFFF',before:0,after:30}),
-     pTxt('Machine Maintenance & Repair Formal Report',{size:20,color:'DCE6F7',before:0,after:0})
+  const dStart = r;
+  const finColIdx = A.hasUnspec ? 7 : 6;
+  const inpColIdx = A.hasUnspec ? 8 : 7;
+  const pctColIdx = jrCols;
+  const colLet = n => String.fromCharCode(64 + n);
+  const dEnd = dStart + activeDepts.length - 1;
+  const totRow = dEnd + 1;
+
+  activeDepts.forEach(d => {
+    const row = S1.getRow(r);
+    const vals = [d.corp, d.input, d.repair, d.setting, d.other, ...(A.hasUnspec ? [d.unspec] : []), d.finish, { formula: `B${r}-${colLet(finColIdx)}${r}` }, { formula: `IF($B$${totRow}>0,B${r}/$B$${totRow},0)` }];
+    vals.forEach((v, i) => {
+      const cell = row.getCell(i + 1);
+      cell.value = v;
+      cell.border = blkBox;
+      cell.font = i === 0 ? F({ bold: true, color: { argb: 'FF' + d.color } }) : F({ size: 10 });
+      cell.alignment = { horizontal: i === 0 ? 'left' : 'center', vertical: 'middle' };
+      if (i + 1 === pctColIdx) cell.numFmt = '0%';
+    });
+    row.height = 20;
+    r++;
+  });
+
+  // TOTAL row (live SUM formulas)
+  const tRow = S1.getRow(r);
+  tRow.getCell(1).value = 'TOTAL';
+  tRow.getCell(1).font = F({ bold: true });
+  tRow.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+  for (let c = 2; c <= jrCols; c++) {
+    const cell = tRow.getCell(c);
+    const L = colLet(c);
+    cell.value = c === pctColIdx ? { formula: `SUM(${L}${dStart}:${L}${dEnd})` } : { formula: `SUM(${L}${dStart}:${L}${dEnd})` };
+    cell.font = F({ bold: true });
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    if (c === pctColIdx) cell.numFmt = '0%';
+  }
+  for (let c = 1; c <= jrCols; c++) { tRow.getCell(c).fill = fill(XL.totalBg); tRow.getCell(c).border = blkBox; }
+  tRow.height = 21;
+  r++;
+
+  // Percentage (%) row (live division formulas)
+  S1.mergeCells(r, 1, r, 2);
+  const pRow = S1.getRow(r);
+  pRow.getCell(1).value = 'Percentage (%)';
+  pRow.getCell(1).font = F({ bold: true });
+  pRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+  for (let c = 3; c < jrCols; c++) {
+    const L = colLet(c);
+    pRow.getCell(c).value = { formula: `IF($B$${totRow}>0,${L}${totRow}/$B$${totRow},0)` };
+    pRow.getCell(c).numFmt = '0.0%';
+    pRow.getCell(c).font = F({ bold: c >= finColIdx });
+    pRow.getCell(c).alignment = { horizontal: 'center', vertical: 'middle' };
+  }
+  for (let c = 1; c <= jrCols; c++) { pRow.getCell(c).fill = fill(XL.pctBg); pRow.getCell(c).border = blkBox; }
+  pRow.height = 20;
+  r++;
+
+  // Daily average row
+  S1.mergeCells(r, 1, r, jrCols - 1);
+  const daRow = S1.getRow(r);
+  daRow.getCell(1).value = `Daily average (${A.elapsedDays} days)`;
+  daRow.getCell(1).font = F({ bold: true });
+  daRow.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+  daRow.getCell(jrCols).value = { formula: `B${totRow}/${Math.max(1, A.elapsedDays)}` };
+  daRow.getCell(jrCols).numFmt = '0.0';
+  daRow.getCell(jrCols).font = F({ bold: true });
+  daRow.getCell(jrCols).alignment = { horizontal: 'center', vertical: 'middle' };
+  for (let c = 1; c <= jrCols; c++) { daRow.getCell(c).fill = fill(XL.dailyBg); daRow.getCell(c).border = blkBox; }
+  daRow.height = 20;
+  r += 2;
+
+  // Section 2: PDCA Table
+  secHdr(S1, r, '2. สรุปการดำเนินงานตามวงจร PDCA (Plan – Do – Check – Action)', 9); r++;
+  const pdcaCols = [[1, 2, 'P(Plan)\nP（当月計画）', A.pdca.P], [3, 4, 'D(Do)\nD（当月実績）', A.pdca.D], [5, 6, 'C(Check)\nC（進捗・評価）', A.pdca.C], [7, 9, 'A(Action / Next month target)\nA（改善/次月目標）', A.pdca.A]];
+  pdcaCols.forEach(([c1, c2, h, bodyTxt]) => {
+    S1.mergeCells(r, c1, r, c2);
+    S1.mergeCells(r + 1, c1, r + 1, c2);
+    const hc = S1.getCell(r, c1);
+    hc.value = h; hc.font = F({ size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } }); hc.fill = fill(XL.pdca); hc.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    const bc = S1.getCell(r + 1, c1);
+    bc.value = bodyTxt; bc.font = F({ size: 9.5 }); bc.alignment = { horizontal: 'left', vertical: 'top', wrapText: true };
+    for (let c = c1; c <= c2; c++) { S1.getCell(r, c).border = box; S1.getCell(r + 1, c).border = box; }
+  });
+  S1.getRow(r).height = 28;
+  S1.getRow(r + 1).height = 68;
+  r += 3;
+
+  // Section 3: Month-over-Month Comparison (Live Formulas)
+  secHdr(S1, r, `3. เปรียบเทียบกับเดือนก่อนหน้า (${A.prevShortTag} vs ${A.curShortTag})`, 9); r++;
+  // Left: Category (cols 1..4), Right: Dept (cols 5..9)
+  ['ประเภทงาน', A.prevShortTag, A.curShortTag, 'เปลี่ยนแปลง'].forEach((h, i) => {
+    const c = S1.getCell(r, i + 1); c.value = h; c.font = F({ size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } }); c.fill = fill(XL.navy); c.border = blkBox; c.alignment = { horizontal: 'center', vertical: 'middle' };
+  });
+  ['Dept.', A.prevShortTag, A.curShortTag, 'เปลี่ยนแปลง', '% Change'].forEach((h, i) => {
+    const c = S1.getCell(r, i + 5); c.value = h; c.font = F({ size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } }); c.fill = fill(XL.navy); c.border = blkBox; c.alignment = { horizontal: 'center', vertical: 'middle' };
+  });
+  S1.getRow(r).height = 22;
+  r++;
+  const mStart = r;
+  const maxMomRows = Math.max(A.momCat.length, A.momDept.length);
+  for (let i = 0; i < maxMomRows; i++) {
+    const cr = A.momCat[i], dr = A.momDept[i];
+    if (cr) {
+      S1.getCell(r, 1).value = cr.name;
+      S1.getCell(r, 2).value = cr.prev;
+      S1.getCell(r, 3).value = cr.cur;
+      S1.getCell(r, 4).value = { formula: `C${r}-B${r}` };
+      for (let c = 1; c <= 4; c++) { S1.getCell(r, c).border = blkBox; S1.getCell(r, c).font = F(); S1.getCell(r, c).alignment = { horizontal: c === 1 ? 'left' : 'center', vertical: 'middle' }; }
+    }
+    if (dr) {
+      S1.getCell(r, 5).value = dr.short + ' Dept.';
+      S1.getCell(r, 6).value = dr.prev;
+      S1.getCell(r, 7).value = dr.cur;
+      S1.getCell(r, 8).value = { formula: `G${r}-F${r}` };
+      S1.getCell(r, 9).value = { formula: `IF(F${r}>0,(G${r}-F${r})/F${r},0)` };
+      S1.getCell(r, 9).numFmt = '+0.0%;-0.0%;0.0%';
+      for (let c = 5; c <= 9; c++) { S1.getCell(r, c).border = blkBox; S1.getCell(r, c).font = c === 5 ? F({ bold: true, color: { argb: 'FF' + dr.color } }) : F(); S1.getCell(r, c).alignment = { horizontal: c === 5 ? 'left' : 'center', vertical: 'middle' }; }
+    }
+    S1.getRow(r).height = 20;
+    r++;
+  }
+  // MoM Totals
+  const mEnd = r - 1;
+  S1.getCell(r, 1).value = 'รวมทั้งหมด';
+  S1.getCell(r, 2).value = { formula: `SUM(B${mStart}:B${mStart + A.momCat.length - 1})` };
+  S1.getCell(r, 3).value = { formula: `SUM(C${mStart}:C${mStart + A.momCat.length - 1})` };
+  S1.getCell(r, 4).value = { formula: `C${r}-B${r}` };
+  S1.getCell(r, 5).value = 'TOTAL';
+  S1.getCell(r, 6).value = { formula: `SUM(F${mStart}:F${mStart + A.momDept.length - 1})` };
+  S1.getCell(r, 7).value = { formula: `SUM(G${mStart}:G${mStart + A.momDept.length - 1})` };
+  S1.getCell(r, 8).value = { formula: `G${r}-F${r}` };
+  S1.getCell(r, 9).value = { formula: `IF(F${r}>0,(G${r}-F${r})/F${r},0)` };
+  S1.getCell(r, 9).numFmt = '+0.0%;-0.0%;0.0%';
+  for (let c = 1; c <= 9; c++) { S1.getCell(r, c).fill = fill(XL.totalBg); S1.getCell(r, c).border = blkBox; S1.getCell(r, c).font = F({ bold: true }); S1.getCell(r, c).alignment = { horizontal: (c === 1 || c === 5) ? 'left' : 'center', vertical: 'middle' }; }
+  S1.getRow(r).height = 21;
+  r += 2;
+
+  // Section 4: Maintenance Engineering KPIs & Bottleneck Summary
+  secHdr(S1, r, '4. ตัวชี้วัดวิศวกรรมซ่อมบำรุงและคอขวดงานค้าง (Maintenance Engineering KPIs & Backlog)', 9); r++;
+  const kpiPairs = [
+    ['Mean Time to Claim (M1 รับงาน)', A.avgClaimM != null ? `${Math.round(A.avgClaimM)} นาที` : '–', 'รับงานภายใน 1 ชม. (SLA <= 60m)', A.slaClaim1h != null ? `${A.slaClaim1h}%` : '–'],
+    ['Mean Response Time (MTTA ถึงหน้าเครื่อง)', A.avgWaitM != null ? `${Math.round(A.avgWaitM)} นาที` : '–', 'Breakdown (เครื่องจักรหยุด)', `${A.totals.bd} งาน (${fmtPct(A.totals.bd, A.totals.input)})`],
+    ['Mean Time to Repair (MTTR)', A.avgFixH != null ? `${A.avgFixH.toFixed(2)} ชม.` : '–', 'Breakdown MTTR', A.bdMttrH != null ? `${A.bdMttrH.toFixed(2)} ชม.` : '–'],
+    ['Mean Total Lead Time (แจ้ง → ปิดงาน)', A.avgTotH != null ? `${A.avgTotH.toFixed(2)} ชม.` : '–', 'เวลาซ่อมสะสมทั้งหมด (Total Repair Hrs)', `${A.totalFixH.toFixed(1)} ชม.`],
+    ['สถานะงานค้างตามขั้นตอน (M1–M5)', `M1:${A.stageCounts.M1} | M2:${A.stageCounts.M2} | M3 รอราคา:${A.stageCounts.M3} | M4 รออะไหล่:${A.stageCounts.M4} | M5 ซ่อม:${A.stageCounts.M5}`, 'อายุงานค้าง (Aging)', `<3d: ${A.agingBuckets.lt3} | 3-7d: ${A.agingBuckets.d3to7} | 7-30d: ${A.agingBuckets.d7to30} | >30d: ${A.agingBuckets.gt30}`]
+  ];
+  kpiPairs.forEach(([l1, v1, l2, v2]) => {
+    S1.mergeCells(r, 1, r, 2); S1.mergeCells(r, 3, r, 4); S1.mergeCells(r, 5, r, 6); S1.mergeCells(r, 7, r, 9);
+    const setK = (c1, c2, val, isLbl) => {
+      const cell = S1.getCell(r, c1);
+      cell.value = val;
+      cell.font = isLbl ? F({ size: 9.5, bold: true, color: { argb: XL.navy } }) : F({ size: 9.5 });
+      cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true, indent: 1 };
+      for (let c = c1; c <= c2; c++) { S1.getCell(r, c).border = box; if (isLbl) S1.getCell(r, c).fill = fill(XL.zebra); }
+    };
+    setK(1, 2, l1, true); setK(3, 4, v1, false); setK(5, 6, l2, true); setK(7, 9, v2, false);
+    S1.getRow(r).height = 22;
+    r++;
+  });
+  r++;
+
+  // Section 5: Engineering Commentary
+  secHdr(S1, r, '5. บทวิเคราะห์วิศวกรซ่อมบำรุง (Engineering Comments & Action Focus)', 9); r++;
+  [A.summaryComment, A.momComment, ...A.engNotes].forEach(txt => {
+    S1.mergeCells(r, 1, r, 9);
+    const c = S1.getCell(r, 1);
+    c.value = '•  ' + txt;
+    c.font = F({ size: 9.5 });
+    c.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+    S1.getRow(r).height = 28;
+    r++;
+  });
+  pageSetup(S1, null, true, 1);
+
+  /* ================= Sheet 2: Overview_Task_Cohort (Exact Task of Finished + Charts) ================= */
+  const S2 = wb.addWorksheet('Overview_Task_Cohort', { views: [{ showGridLines: true }] });
+  S2.columns = [{ width: 14 }, { width: 9 }, ...Array(12).fill({ width: 7.5 }), { width: 9.5 }];
+  styleSheetTitle(S2, `Overview of Task ${A.Y} — Task of Finished (Cohort Matrix)`, `แถว = เดือนที่แจ้งซ่อม  |  คอลัมน์ = เดือนที่ปิดงานสำเร็จ  |  ไฮไลต์กรอบแดง = เดือนรายงาน (${A.enMonYr})`, 15);
+
+  let r2 = 4;
+  S2.mergeCells(r2, 1, r2, 15);
+  const ct = S2.getCell(r2, 1);
+  ct.value = `Task of Finished (${A.Y})`;
+  ct.font = F({ size: 12, bold: true });
+  ct.alignment = { horizontal: 'center', vertical: 'middle' };
+  S2.getRow(r2).height = 22;
+  r2++;
+
+  const cHdr = S2.getRow(r2);
+  ['Month', 'Input', ...EN_M, 'Open'].forEach((h, i) => {
+    const c = cHdr.getCell(i + 1);
+    c.value = h;
+    c.font = F({ size: 9.5, bold: true, color: { argb: i - 2 === A.M0 ? 'FFC00000' : XL.ink } });
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+    c.border = blkBox;
+    if (i === 14) c.fill = fill(XL.cohYellow);
+    else if (i - 2 === A.M0) c.fill = fill('FFFCE4D6');
+  });
+  cHdr.height = 21;
+  r2++;
+
+  const cohStart = r2;
+  A.cohRows.forEach((row, ri) => {
+    const xr = S2.getRow(r2);
+    xr.getCell(1).value = EN_M[ri];
+    xr.getCell(1).font = F({ bold: ri === A.M0, color: { argb: ri === A.M0 ? 'FFC00000' : XL.ink } });
+    xr.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+    xr.getCell(1).border = blkBox;
+
+    xr.getCell(2).value = row.n || null;
+    xr.getCell(2).font = F({ bold: ri === A.M0 });
+    xr.getCell(2).alignment = { horizontal: 'center', vertical: 'middle' };
+    xr.getCell(2).border = blkBox;
+
+    row.fin.forEach((v, ci) => {
+      const cell = xr.getCell(ci + 3);
+      const pre = ci < ri;
+      cell.value = (!pre && v > 0) ? v : null;
+      cell.font = F({ bold: ci === A.M0 || ri === A.M0 });
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      cell.border = blkBox;
+      if (pre) cell.fill = fill(XL.cohGrey);
+      else if (v > 0) cell.fill = fill(XL.cohGreen);
+      else if (ci <= A.M0 && ri <= A.M0) cell.fill = fill(XL.cohGrey);
+    });
+
+    const opCell = xr.getCell(15);
+    opCell.value = (ri <= A.M0 || row.n > 0) ? row.open : null;
+    opCell.font = F({ bold: row.open > 0 || ri === A.M0, color: { argb: row.open > 0 ? XL.bad : XL.ink } });
+    opCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    opCell.fill = fill(XL.cohYellow);
+    opCell.border = blkBox;
+
+    // Red outline accent on active report month row
+    if (ri === A.M0) {
+      for (let c = 1; c <= 15; c++) {
+        const prevB = xr.getCell(c).border || {};
+        xr.getCell(c).border = { ...prevB, top: medRed, bottom: medRed };
+      }
+    }
+    xr.height = 20;
+    r2++;
+  });
+
+  // Grand Total row with live SUM formulas
+  const cohEnd = r2 - 1;
+  const gRow = S2.getRow(r2);
+  gRow.getCell(1).value = 'Grand Total';
+  gRow.getCell(1).font = F({ bold: true });
+  gRow.getCell(1).border = blkBox;
+  for (let c = 2; c <= 15; c++) {
+    const L = colLet(c);
+    const cell = gRow.getCell(c);
+    cell.value = { formula: `SUM(${L}${cohStart}:${L}${cohEnd})` };
+    cell.font = F({ bold: true, color: { argb: c === 15 ? XL.bad : XL.ink } });
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    cell.border = blkBox;
+    if (c === 15) cell.fill = fill(XL.cohRedTot);
+    else if (c - 3 === A.M0) cell.fill = fill('FFFCE4D6');
+  }
+  gRow.height = 22;
+
+  // Red vertical outline on active month column
+  const actCol = A.M0 + 3;
+  for (let rr = cohStart - 1; rr <= r2; rr++) {
+    const cell = S2.getCell(rr, actCol);
+    cell.border = { ...(cell.border || blkBox), left: medRed, right: medRed };
+  }
+  r2 += 2;
+
+  // Cohort comment row
+  S2.mergeCells(r2, 1, r2, 15);
+  const cc = S2.getCell(r2, 1);
+  cc.value = 'Comment. : ' + A.cohortComment;
+  cc.font = F({ size: 9.5, color: { argb: 'FF0033CC' } });
+  cc.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+  S2.getRow(r2).height = 30;
+  r2 += 2;
+
+  // Embed 4 clean corporate charts underneath
+  const addChartImg = (ws, b64, col, row, w, h) => {
+    const id = wb.addImage({ base64: b64, extension: 'png' });
+    ws.addImage(id, { tl: { col, row }, ext: { width: w, height: h } });
+  };
+  addChartImg(S2, charts.deptPie, 0.2, r2, 460, 265);
+  addChartImg(S2, charts.inProgTrend, 7.6, r2, 460, 265);
+  addChartImg(S2, charts.momCatBar, 0.2, r2 + 15, 460, 244);
+  addChartImg(S2, charts.momDeptBar, 7.6, r2 + 15, 460, 244);
+  pageSetup(S2, null, true, 0);
+
+  /* ================= Sheet 3: Bad_Actors_&_Tech (Pareto + Tech Reliability) ================= */
+  const S3 = wb.addWorksheet('Bad_Actors_&_Tech', { views: [{ showGridLines: true }] });
+  S3.columns = [
+    { width: 6 }, { width: 13 }, { width: 26 }, { width: 11 }, { width: 9 }, { width: 9 },
+    { width: 10 }, { width: 8 }, { width: 11 }, { width: 10 }, { width: 24 }, { width: 24 }, { width: 24 }, { width: 14 }
+  ];
+  styleSheetTitle(S3, `Bad-Actor Machine Pareto & Technician Reliability (${A.label})`, 'วิเคราะห์เครื่องจักรที่เกิดปัญหาซ้ำ (Pareto 80/20) พร้อมสาเหตุหลัก วิธีแก้ไข และภาระงานช่าง', 14);
+
+  let r3 = 4;
+  secHdr(S3, r3, '1. เครื่องจักรที่แจ้งซ่อมบ่อยและหยุดทำงาน (Bad-Actor Pareto Analysis)', 14); r3++;
+  tblHead(S3, r3, ['#', 'รหัสเครื่อง', 'ชื่อเครื่องจักร', 'แผนก', 'จำนวนครั้ง', '% Share', 'Cum. %', 'BD', 'ชม.ซ่อมรวม', 'MTTR (ชม.)', 'อาการหลักที่พบ', 'สาเหตุหลัก (Root Cause)', 'แนวทางแก้ไข', 'ใบตรวจ TPM']);
+  r3++;
+  const baStart = r3;
+  const baList = A.badActors.slice(0, 25);
+  const baEnd = baStart + Math.max(0, baList.length - 1);
+  if (baList.length) {
+    baList.forEach((m, i) => {
+      const row = S3.getRow(r3);
+      row.values = [
+        i + 1, m.m, m.name, m.dept, m.count,
+        { formula: `IF(SUM($E$${baStart}:$E$${baEnd})>0,E${r3}/SUM($E$${baStart}:$E$${baEnd}),0)` },
+        { formula: i === 0 ? `F${r3}` : `G${r3 - 1}+F${r3}` },
+        m.bd, m.fixH, m.mttrH, m.topSymptom, m.topCause, m.topFix, m.tpmSheet
+      ];
+      for (let c = 1; c <= 14; c++) {
+        const cell = row.getCell(c);
+        cell.border = box;
+        cell.font = c === 2 ? F({ bold: true }) : F({ size: 9.5 });
+        cell.alignment = { vertical: 'middle', wrapText: true, horizontal: [1, 4, 5, 6, 7, 8, 9, 10, 14].includes(c) ? 'center' : 'left' };
+        if (i % 2) cell.fill = fill(XL.zebra);
+      }
+      row.getCell(6).numFmt = '0.0%';
+      row.getCell(7).numFmt = '0.0%';
+      row.getCell(9).numFmt = '0.0';
+      if (typeof m.mttrH === 'number') row.getCell(10).numFmt = '0.0';
+      if (m.count >= 2) { row.getCell(5).fill = fill(XL.warnSoft); row.getCell(5).font = F({ bold: true, color: { argb: XL.warn } }); }
+      if (m.bd > 0) { row.getCell(8).fill = fill(XL.badSoft); row.getCell(8).font = F({ bold: true, color: { argb: XL.bad } }); }
+      row.height = 24;
+      r3++;
+    });
+  } else {
+    S3.mergeCells(r3, 1, r3, 14);
+    S3.getCell(r3, 1).value = 'ไม่มีข้อมูลเครื่องจักรในช่วงนี้';
+    r3++;
+  }
+  r3 += 2;
+
+  secHdr(S3, r3, '2. ภาระงานและประสิทธิภาพทีมช่างซ่อมบำรุง (Technician Workload & MTTR)', 9); r3++;
+  tblHead(S3, r3, ['ชื่อช่าง', 'รับงานทั้งหมด', 'ปิดงานแล้ว', 'คงค้าง', '% ปิดงาน', 'BD ที่ดูแล', 'รอรับงานเฉลี่ย (นาที)', 'ชม.ซ่อมรวม', 'MTTR เฉลี่ย (ชม.)']);
+  r3++;
+  const techStart = r3;
+  if (A.techRows.length) {
+    A.techRows.forEach((t, i) => {
+      const row = S3.getRow(r3);
+      row.values = [t.name, t.total, t.closed, t.open, { formula: `IF(B${r3}>0,C${r3}/B${r3},0)` }, t.bd, t.avgClaimM, t.fixH, t.mttrH];
+      for (let c = 1; c <= 9; c++) {
+        const cell = row.getCell(c);
+        cell.border = box;
+        cell.font = c === 1 ? F({ bold: true }) : F({ size: 9.5 });
+        cell.alignment = { vertical: 'middle', horizontal: c === 1 ? 'left' : 'center' };
+        if (i % 2) cell.fill = fill(XL.zebra);
+      }
+      row.getCell(5).numFmt = '0%';
+      row.getCell(8).numFmt = '0.0';
+      if (typeof t.mttrH === 'number') row.getCell(9).numFmt = '0.0';
+      row.height = 20;
+      r3++;
+    });
+  } else {
+    S3.mergeCells(r3, 1, r3, 9); S3.getCell(r3, 1).value = 'ยังไม่มีข้อมูลการรับงานของช่างในช่วงนี้'; r3++;
+  }
+  addChartImg(S3, charts.paretoChart, 9.2, techStart - 2, 500, 260);
+  pageSetup(S3, null, true, 0);
+
+  /* ================= Sheet 4: Job_Master_Log (Complete 23-Column Engineering Register) ================= */
+  const cols4 = [
+    ['เลขที่', 12], ['วันเวลาที่แจ้ง', 17], ['รหัสเครื่อง', 12], ['ชื่อเครื่องจักร', 26], ['แผนก', 17], ['ผู้แจ้ง', 15],
+    ['ประเภทงาน', 12], ['Breakdown', 10], ['ความเร่งด่วน', 12], ['เส้นทางงาน', 13], ['อาการที่แจ้ง', 28],
+    ['ทีมช่าง', 20], ['สถานะปัจจุบัน', 18], ['M1 รับงาน', 16], ['M2 ตรวจสอบ', 16], ['ช่างถึงหน้าเครื่อง', 16],
+    ['วันเวลาปิดงาน', 16], ['รอรับงาน (นาที)', 12], ['รอถึงหน้าเครื่อง (นาที)', 13], ['เวลาซ่อม MTTR (ชม.)', 12],
+    ['เวลารวม (ชม.)', 11], ['สาเหตุที่พบ (Root Cause)', 26], ['วิธีแก้ไข / หมายเหตุ', 26], ['TPM', 26]
+  ];
+  const S4 = wb.addWorksheet('Job_Master_Log', { views: [{ state: 'frozen', xSplit: 1, ySplit: 4, showGridLines: true }] });
+  S4.columns = cols4.map(([, w]) => ({ width: w }));
+  styleSheetTitle(S4, `Complete Machine Maintenance Job Register (${A.label})`, `ข้อมูลใบแจ้งซ่อมทั้งหมด ${jobs.length} รายการ พร้อมเวลาทุกขั้นตอนสำหรับวิเคราะห์ Pivot และตรวจสอบ ISO/IATF`, cols4.length);
+  tblHead(S4, 4, cols4.map(c => c[0]));
+
+  jobs.forEach((j, i) => {
+    const a = AMAP[j.m] || {};
+    const ca = closedAt(j);
+    const m1t = j.done && j.done.M1 && validT(j.done.M1.t) ? j.done.M1.t : null;
+    const m2t = j.done && j.done.M2 && validT(j.done.M2.t) ? j.done.M2.t : null;
+    const art = arrived(j) ? j.arrive.t : null;
+    const fx = art && j.done && j.done.M5 && !j.cancelled;
+    const row = S4.getRow(5 + i);
+    row.values = [
+      j.id, xDate(j.repAt), j.m, a.name || '', xDept(j), j.reqName || '',
+      CSHORT[catOf(j)], isDown(j) ? 'YES' : '', (IURG[j.iurg] || [])[1] || 'ยังไม่ประเมิน',
+      j.route === 'buy' ? 'สั่งซื้ออะไหล่' : 'ซ่อมได้ทันที', j.reqNeed || '',
+      (j.techs || []).join(', '), xStatus(j), xDate(m1t), xDate(m2t), xDate(art), xDate(ca),
+      m1t ? xM(j.repAt, m1t) : null, art ? xM(j.repAt, art) : null,
+      fx ? xH(art, j.done.M5.t) : null, ca ? xH(j.repAt, ca) : null,
+      j.rcause || '', j.cancelled ? (j.fix || '').replace(/^ไม่ดำเนินการ: /, '') : j.fix || '',
+      j.tpmChk ? tpmText(j.tpmChk) : ''
+    ];
+    for (let c = 1; c <= cols4.length; c++) {
+      const cell = row.getCell(c);
+      cell.border = box;
+      cell.font = c === 1 ? F({ bold: true, size: 9.5 }) : F({ size: 9.5 });
+      cell.alignment = { vertical: 'top', wrapText: true, horizontal: [1, 2, 7, 8, 9, 10, 14, 15, 16, 17, 18, 19, 20, 21].includes(c) ? 'center' : 'left' };
+      if (i % 2) cell.fill = fill(XL.zebra);
+    }
+    [2, 14, 15, 16, 17].forEach(c => { row.getCell(c).numFmt = 'd mmm yyyy hh:mm'; });
+    [20, 21].forEach(c => { row.getCell(c).numFmt = '0.00'; });
+    if (isDown(j)) { row.getCell(8).fill = fill(XL.badSoft); row.getCell(8).font = F({ bold: true, color: { argb: XL.bad } }); }
+    const stCell = row.getCell(13);
+    stCell.font = F({ bold: true, size: 9.5, color: { argb: j.cancelled ? XL.muted : isOpen(j) ? XL.warn : XL.ok } });
+  });
+  S4.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(5, 4 + jobs.length), column: cols4.length } };
+  pageSetup(S4, '4:4', true, 0);
+
+  /* ================= Sheet 5: Open_Backlog_&_TPM (Actionable Weekly Follow-up) ================= */
+  const S5 = wb.addWorksheet('Open_Backlog_&_TPM', { views: [{ showGridLines: true }] });
+  S5.columns = [
+    { width: 12 }, { width: 12 }, { width: 24 }, { width: 12 }, { width: 16 },
+    { width: 10 }, { width: 10 }, { width: 18 }, { width: 26 }, { width: 24 }, { width: 22 }
+  ];
+  styleSheetTitle(S5, `Open Backlog Action Tracker & TPM Review (${A.label})`, 'ใช้ติดตามงานคงค้างตามอายุงาน (Aging) และรายการทบทวนใบตรวจ WI-TPM ในการประชุมประจำสัปดาห์/ประจำเดือน', 11);
+
+  let r5 = 4;
+  secHdr(S5, r5, `1. งานคงค้างที่ต้องติดตาม (${A.openJobs.length} งาน — เรียงจากค้างนานที่สุด)`, 11); r5++;
+  tblHead(S5, r5, ['เลขที่', 'รหัสเครื่อง', 'ชื่อเครื่อง', 'แผนก', 'ขั้นตอนปัจจุบัน', 'อายุงาน (วัน)', 'Breakdown', 'ทีมช่าง', 'อาการที่แจ้ง', 'สาเหตุเบื้องต้น', 'แผนติดตาม / ETA']); r5++;
+  if (A.openJobs.length) {
+    A.openJobs.forEach((j, i) => {
+      const row = S5.getRow(r5);
+      row.values = [j.id, j.m, j.mName, j.deptShort, j.stageLabel, j.ageDays, isDown(j) ? 'YES' : '', (j.techs || []).join(', ') || 'รอรับงาน', j.reqNeed || '', j.rcause || '', ''];
+      for (let c = 1; c <= 11; c++) {
+        const cell = row.getCell(c);
+        cell.border = box;
+        cell.font = c === 1 ? F({ bold: true }) : F({ size: 9.5 });
+        cell.alignment = { vertical: 'top', wrapText: true, horizontal: [1, 2, 4, 6, 7].includes(c) ? 'center' : 'left' };
+        if (i % 2) cell.fill = fill(XL.zebra);
+      }
+      row.getCell(6).numFmt = '0.0';
+      if (j.ageDays >= 14) { row.getCell(6).fill = fill(XL.badSoft); row.getCell(6).font = F({ bold: true, color: { argb: XL.bad } }); }
+      else if (j.ageDays >= 7) { row.getCell(6).fill = fill(XL.warnSoft); row.getCell(6).font = F({ bold: true, color: { argb: XL.warn } }); }
+      if (isDown(j)) { row.getCell(7).fill = fill(XL.badSoft); row.getCell(7).font = F({ bold: true, color: { argb: XL.bad } }); }
+      r5++;
+    });
+  } else {
+    S5.mergeCells(r5, 1, r5, 11); S5.getCell(r5, 1).value = 'ไม่มีงานคงค้างในช่วงข้อมูลนี้'; S5.getCell(r5, 1).font = F({ color: { argb: XL.ok }, bold: true }); r5++;
+  }
+  r5 += 2;
+
+  secHdr(S5, r5, `2. รายการข้อเสนอทบทวนและเพิ่มจุดตรวจ TPM (${A.tpmRows.length} รายการ)`, 8); r5++;
+  tblHead(S5, r5, ['เลขที่', 'รหัสเครื่อง', 'ชื่อเครื่อง', 'แผนก', 'ใบตรวจ WI-TPM', 'ข้อเสนอ', 'จุดตรวจ / รอบตรวจ', 'สาเหตุที่พบ']); r5++;
+  if (A.tpmRows.length) {
+    A.tpmRows.forEach((x, i) => {
+      const row = S5.getRow(r5);
+      row.values = [x.id, x.m, x.mName, x.dept, x.sheet, x.action, x.detail, x.rcause];
+      for (let c = 1; c <= 8; c++) {
+        const cell = row.getCell(c);
+        cell.border = box; cell.font = c === 1 ? F({ bold: true }) : F({ size: 9.5 });
+        cell.alignment = { vertical: 'top', wrapText: true, horizontal: [1, 2, 4, 5].includes(c) ? 'center' : 'left' };
+        if (i % 2) cell.fill = fill(XL.zebra);
+      }
+      r5++;
+    });
+  } else {
+    S5.mergeCells(r5, 1, r5, 8); S5.getCell(r5, 1).value = 'ไม่มีรายการข้อเสนอ TPM ในช่วงข้อมูลนี้'; S5.getCell(r5, 1).font = F({ color: { argb: XL.muted } }); r5++;
+  }
+  pageSetup(S5, null, true, 0);
+
+  return wb.xlsx.writeBuffer();
+}
+
+/* ================= 3. Formal Maintenance Engineering Word Report (.docx) ================= */
+async function buildDocx(jobs, label, periodYM) {
+  const [A, brand] = await Promise.all([Promise.resolve(computeAnalytics(jobs, label, periodYM)), loadBrandAssets()]);
+  const charts = renderCorporateCharts(A);
+  const D = window.docx;
+  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, ImageRun, Header, Footer, PageNumber, AlignmentType, WidthType, BorderStyle, ShadingType, VerticalAlign } = D;
+
+  const FONT = 'Tahoma', NAVY = '1F3864', BLUE = '0070C0', PDCA_HDR = '5B9BD5';
+  const TOT_BG = 'D9E1F2', PCT_BG = 'FFF2CC', ZEBRA = 'F8FAFC', LINE = 'BFBFBF', BLK = '333333', INK = '111827', MUTED = '595959';
+  const bThin = { style: BorderStyle.SINGLE, size: 4, color: LINE };
+  const bBlk = { style: BorderStyle.SINGLE, size: 6, color: BLK };
+  const bAll = { top: bThin, bottom: bThin, left: bThin, right: bThin };
+  const bBox = { top: bBlk, bottom: bBlk, left: bBlk, right: bBlk };
+
+  const pTxt = (text, o = {}) => new Paragraph({
+    alignment: o.align || AlignmentType.LEFT,
+    spacing: { before: o.before ?? 30, after: o.after ?? 60, line: o.line || 260 },
+    children: [new TextRun({ text: String(text ?? ''), font: FONT, size: o.size || 19, bold: !!o.bold, color: o.color || INK })]
+  });
+
+  const secHead = titleTxt => new Paragraph({
+    spacing: { before: 220, after: 100 },
+    border: { bottom: { style: BorderStyle.SINGLE, size: 10, color: NAVY } },
+    children: [new TextRun({ text: titleTxt, font: FONT, size: 22, bold: true, color: NAVY })]
+  });
+
+  const makeCell = (text, o = {}) => new TableCell({
+    shading: o.bg ? { type: ShadingType.CLEAR, fill: o.bg } : undefined,
+    verticalAlign: o.valign || VerticalAlign.CENTER,
+    borders: o.borders || bAll,
+    columnSpan: o.span,
+    rowSpan: o.rspan,
+    margins: { top: 65, bottom: 65, left: 90, right: 90 },
+    children: String(text ?? '').split('\n').map((ln, idx, arr) =>
+      pTxt(ln, { size: o.size || 17, bold: o.bold, color: o.color || INK, align: o.align || AlignmentType.LEFT, before: 0, after: idx < arr.length - 1 ? 25 : 0 })
+    )
+  });
+
+  const makeTable = (headers, rows, hdrBg = NAVY, borders = bAll) => new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [
+      new TableRow({
+        tableHeader: true,
+        children: headers.map(h => makeCell(h, { bg: hdrBg, color: 'FFFFFF', bold: true, align: AlignmentType.CENTER, size: 17, borders }))
+      }),
+      ...rows.map((r, ri) => new TableRow({
+        children: r.map(cell => {
+          const cfg = typeof cell === 'object' && cell !== null ? cell : { t: cell };
+          return makeCell(cfg.t, {
+            bg: cfg.bg || (ri % 2 ? ZEBRA : 'FFFFFF'),
+            bold: cfg.bold, color: cfg.color || INK, align: cfg.align || AlignmentType.LEFT,
+            size: cfg.size || 17, span: cfg.span, borders
+          });
+        })
+      }))
     ]
-   })]})
-  ]
- });
- const metaTbl=new Table({
-  width:{size:100,type:WidthType.PERCENTAGE},
-  rows:[
-   new TableRow({children:[
-    makeCell('ช่วงข้อมูลรายงาน',{bg:ICE,bold:true,color:NAVY,size:18}),makeCell(A.label,{bold:true,size:18}),
-    makeCell('วันที่ออกรายงาน',{bg:ICE,bold:true,color:NAVY,size:18}),makeCell(A.issuedAt,{size:18})
-   ]}),
-   new TableRow({children:[
-    makeCell('หน่วยงาน',{bg:ICE,bold:true,color:NAVY,size:18}),makeCell('Production Technology (Machine)',{size:18}),
-    makeCell('ผู้จัดทำรายงาน',{bg:ICE,bold:true,color:NAVY,size:18}),makeCell(A.issuedBy,{size:18})
-   ]})
-  ]
- });
+  });
 
- // 4x2 KPI Table
- const kpiCells=(lbl,val,color=NAVY)=>new TableCell({
-  shading:{type:ShadingType.CLEAR,fill:ZEBRA},borders:bAll,margins:{top:100,bottom:100,left:120,right:120},
-  children:[
-   pTxt(lbl,{size:16,color:MUTED,before:0,after:30}),
-   pTxt(val,{size:26,bold:true,color,before:0,after:0})
-  ]
- });
- const kpiTbl=new Table({
-  width:{size:100,type:WidthType.PERCENTAGE},
-  rows:[
-   new TableRow({children:[
-    kpiCells('งานแจ้งซ่อมทั้งหมด',`${A.jobs.length} งาน`,NAVY),
-    kpiCells('ปิดงานสำเร็จ',`${A.closed.length} งาน (${A.closeRate}%)`,'15803D'),
-    kpiCells('งานคงค้าง',`${A.open.length} งาน`,A.open.length?'B45309':'15803D'),
-    kpiCells('Breakdown (เครื่องหยุด)',`${A.bd.length} งาน`,A.bd.length?'C62828':'15803D')
-   ]}),
-   new TableRow({children:[
-    kpiCells('รอช่างรับงานเฉลี่ย',A.avgClaimM!=null?`${Math.round(A.avgClaimM)} นาที`:'–',BLUE),
-    kpiCells('รอเข้าหน้าเครื่องเฉลี่ย',A.avgWaitM!=null?`${Math.round(A.avgWaitM)} นาที`:'–',BLUE),
-    kpiCells('เวลาซ่อมเฉลี่ย (MTTR)',A.avgFixH!=null?`${A.avgFixH.toFixed(1)} ชม.`:'–',NAVY),
-    kpiCells('เวลารวมเฉลี่ย (แจ้ง→ปิด)',A.avgTotH!=null?`${A.avgTotH.toFixed(1)} ชม.`:'–',NAVY)
-   ]})
-  ]
- });
+  const imgPara = (du, wPx, hPx) => new Paragraph({
+    alignment: AlignmentType.CENTER,
+    spacing: { before: 80, after: 100 },
+    children: [new ImageRun({ data: dataUrlToU8(du), transformation: { width: wPx, height: hPx } })]
+  });
 
- // Department × Category Table
- const deptTbl=makeTable(
-  ['โรงงาน / แผนก',...A.cats.map(c=>CSHORT[c]),'รวม','ปิดแล้ว','ค้าง','% เสร็จ'],
-  [
-   ...A.deptRows.map(d=>[
-    {t:d.dept,bold:true},
-    ...d.byCat.map(v=>({t:String(v),align:AlignmentType.CENTER})),
-    {t:String(d.total),bold:true,align:AlignmentType.CENTER},
-    {t:String(d.closed),color:'15803D',align:AlignmentType.CENTER},
-    {t:String(d.open),color:d.open?'B45309':MUTED,align:AlignmentType.CENTER},
-    {t:`${d.rate}%`,bold:true,color:NAVY,align:AlignmentType.CENTER}
-   ]),
-   [
-    {t:'รวมทั้งหมด',bold:true,bg:ICE,color:NAVY},
-    ...A.cats.map(c=>({t:String(A.jobs.filter(j=>catOf(j)===c).length),bold:true,bg:ICE,color:NAVY,align:AlignmentType.CENTER})),
-    {t:String(A.jobs.length),bold:true,bg:ICE,color:NAVY,align:AlignmentType.CENTER},
-    {t:String(A.closed.length),bold:true,bg:ICE,color:'15803D',align:AlignmentType.CENTER},
-    {t:String(A.open.length),bold:true,bg:ICE,color:'B45309',align:AlignmentType.CENTER},
-    {t:`${A.closeRate}%`,bold:true,bg:ICE,color:NAVY,align:AlignmentType.CENTER}
-   ]
-  ]
- );
+  // Clean Corporate Document Control Header (No flashy AI banner)
+  const logoCellChildren = brand.logo
+    ? [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 40, after: 40 }, children: [new ImageRun({ data: dataUrlToU8(brand.logo), transformation: { width: 105, height: 31 } })] })]
+    : [pTxt('ORBRAY', { size: 24, bold: true, color: NAVY, align: AlignmentType.CENTER, before: 20, after: 20 })];
 
- // Urgency Table
- const urgTbl=makeTable(
-  ['ระดับความเร่งด่วน (Job Level)','จำนวนทั้งหมด','ปิดงานแล้ว','ยังเปิดอยู่'],
-  A.urgRows.map(u=>[
-   {t:u.label,bold:u.k==='S',color:u.k==='S'?'C62828':INK},
-   {t:String(u.total),bold:true,align:AlignmentType.CENTER},
-   {t:String(u.closed),color:'15803D',align:AlignmentType.CENTER},
-   {t:String(u.open),color:u.open?'B45309':MUTED,align:AlignmentType.CENTER}
-  ])
- );
+  const docHeaderTbl = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({ borders: bBox, verticalAlign: VerticalAlign.CENTER, margins: { top: 80, bottom: 80, left: 100, right: 100 }, children: logoCellChildren }),
+          new TableCell({
+            borders: bBox, verticalAlign: VerticalAlign.CENTER, margins: { top: 80, bottom: 80, left: 120, right: 120 },
+            children: [
+              pTxt('PRO.TECHNOLOGY MONTHLY REPORT', { size: 18, bold: true, color: BLUE, align: AlignmentType.CENTER, before: 0, after: 20 }),
+              pTxt('รายงานสรุปผลการซ่อมบำรุงเครื่องจักรประจำเดือน', { size: 22, bold: true, color: NAVY, align: AlignmentType.CENTER, before: 0, after: 20 }),
+              pTxt('Machine Repair and Maintenance Team · Orbray (Thailand) Co., Ltd.', { size: 16, color: MUTED, align: AlignmentType.CENTER, before: 0, after: 0 })
+            ]
+          }),
+          new TableCell({
+            borders: bBox, verticalAlign: VerticalAlign.CENTER, margins: { top: 60, bottom: 60, left: 90, right: 90 },
+            children: [
+              pTxt(`Period: ${A.periodStr}`, { size: 16, bold: true, before: 0, after: 20 }),
+              pTxt(`Report by: ${A.issuedBy}`, { size: 16, before: 0, after: 20 }),
+              pTxt(`Issued: ${A.issuedAt}`, { size: 15, color: MUTED, before: 0, after: 0 })
+            ]
+          })
+        ]
+      })
+    ]
+  });
 
- // Top Machines Table
- const machTbl=makeTable(
-  ['รหัสเครื่อง','ชื่อเครื่อง','แผนก','จำนวนครั้ง','Breakdown','เวลาซ่อมรวม (ชม.)'],
-  A.topMachines.length?A.topMachines.map(m=>[
-   {t:m.m,bold:true},{t:m.name||'–'},{t:m.dept,align:AlignmentType.CENTER},
-   {t:String(m.count),bold:true,color:NAVY,align:AlignmentType.CENTER},
-   {t:String(m.bd),color:m.bd?'C62828':MUTED,align:AlignmentType.CENTER},
-   {t:m.fixH.toFixed(1),align:AlignmentType.CENTER}
-  ]):[[{t:'ไม่มีข้อมูลเครื่องจักรในช่วงนี้',span:6,align:AlignmentType.CENTER,color:MUTED}]]
- );
+  // Section 1: PDCA + Dense Engineering KPI Table
+  const pdcaTbl = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [
+      new TableRow({
+        tableHeader: true,
+        children: ['P(Plan)\nP（当月計画）', 'D(Do)\nD（当月実績）', 'C(Check)\nC（進捗・評価）', 'A(Action / Next target)\nA（改善/次月目標）'].map(h =>
+          makeCell(h, { bg: PDCA_HDR, color: 'FFFFFF', bold: true, align: AlignmentType.CENTER, size: 16, borders: bBox })
+        )
+      }),
+      new TableRow({
+        children: [A.pdca.P, A.pdca.D, A.pdca.C, A.pdca.A].map(t =>
+          makeCell(t, { bg: 'FFFFFF', size: 16, valign: VerticalAlign.TOP, borders: bBox })
+        )
+      })
+    ]
+  });
 
- // Technician Workload Table
- const techTbl=makeTable(
-  ['ชื่อช่าง','รับงานทั้งหมด','ปิดงานแล้ว','ยังเปิดอยู่','เวลาซ่อมรวม (ชม.)','เฉลี่ยต่อใบ (ชม.)'],
-  A.techRows.length?A.techRows.map(t=>[
-   {t:t.name,bold:true},{t:String(t.total),align:AlignmentType.CENTER},{t:String(t.closed),color:'15803D',align:AlignmentType.CENTER},
-   {t:String(t.open),color:t.open?'B45309':MUTED,align:AlignmentType.CENTER},{t:t.fixH.toFixed(1),align:AlignmentType.CENTER},
-   {t:t.avgH!=null?t.avgH.toFixed(1):'–',align:AlignmentType.CENTER}
-  ]):[[{t:'ยังไม่มีข้อมูลการรับงานของช่างในช่วงนี้',span:6,align:AlignmentType.CENTER,color:MUTED}]]
- );
+  const kpiTbl = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [
+      new TableRow({
+        children: ['ใบแจ้งซ่อมทั้งหมด', 'ปิดงานสำเร็จ', 'คงค้าง (Backlog)', 'Breakdown (เครื่องหยุด)', 'เฉลี่ยต่อวัน'].map(h =>
+          makeCell(h, { bg: TOT_BG, color: NAVY, bold: true, align: AlignmentType.CENTER, size: 16 })
+        )
+      }),
+      new TableRow({
+        children: [
+          makeCell(`${A.totals.input} งาน`, { bold: true, align: AlignmentType.CENTER, size: 19, color: NAVY }),
+          makeCell(`${A.totals.finish} งาน (${fmtPct(A.totals.finish, A.totals.input)})`, { bold: true, align: AlignmentType.CENTER, size: 18, color: '008000' }),
+          makeCell(`${A.totals.inProg} งาน (${fmtPct(A.totals.inProg, A.totals.input)})`, { bold: true, align: AlignmentType.CENTER, size: 18, color: A.totals.inProg ? '9C6500' : '008000' }),
+          makeCell(`${A.totals.bd} งาน (${fmtPct(A.totals.bd, A.totals.input)})`, { bold: true, align: AlignmentType.CENTER, size: 18, color: A.totals.bd ? 'C00000' : '008000' }),
+          makeCell(`${A.dailyAvg.toFixed(1)} งาน/วัน`, { bold: true, align: AlignmentType.CENTER, size: 18 })
+        ]
+      }),
+      new TableRow({
+        children: ['รอรับงานเฉลี่ย (M1)', 'รอเข้าหน้าเครื่อง (MTTA)', 'เวลาซ่อมเฉลี่ย (MTTR)', 'เวลารวมเฉลี่ย (Lead Time)', 'ชม.ซ่อมสะสมทั้งหมด'].map(h =>
+          makeCell(h, { bg: TOT_BG, color: NAVY, bold: true, align: AlignmentType.CENTER, size: 16 })
+        )
+      }),
+      new TableRow({
+        children: [
+          makeCell(A.avgClaimM != null ? `${Math.round(A.avgClaimM)} นาที${A.slaClaim1h != null ? `\n(<=1h: ${A.slaClaim1h}%)` : ''}` : '–', { bold: true, align: AlignmentType.CENTER, size: 17 }),
+          makeCell(A.avgWaitM != null ? `${Math.round(A.avgWaitM)} นาที` : '–', { bold: true, align: AlignmentType.CENTER, size: 18 }),
+          makeCell(A.avgFixH != null ? `${A.avgFixH.toFixed(1)} ชม.` : '–', { bold: true, align: AlignmentType.CENTER, size: 18, color: NAVY }),
+          makeCell(A.avgTotH != null ? `${A.avgTotH.toFixed(1)} ชม.` : '–', { bold: true, align: AlignmentType.CENTER, size: 18 }),
+          makeCell(`${A.totalFixH.toFixed(1)} ชม.`, { bold: true, align: AlignmentType.CENTER, size: 18 })
+        ]
+      })
+    ]
+  });
 
- // TPM Table
- const tpmTbl=makeTable(
-  ['เลขที่','เครื่องจักร','ใบตรวจ WI-TPM','ข้อเสนอ','จุดตรวจ / รายละเอียด'],
-  A.tpmRows.length?A.tpmRows.map(x=>[
-   {t:x.id,bold:true},{t:`${x.m} (${x.dept})`},{t:x.sheet,align:AlignmentType.CENTER},{t:x.action},{t:x.detail}
-  ]):[[{t:'ไม่มีรายการข้อเสนอทบทวน TPM ในช่วงข้อมูลนี้',span:5,align:AlignmentType.CENTER,color:MUTED}]]
- );
+  // Section 2: Official Company Job Request Summary Table
+  const activeDepts = A.deptRows.filter(d => d.isStd || d.input > 0);
+  const deptTbl = makeTable(
+    ['Dept.', 'Input', 'M/C Repair', 'Setting', 'Other', ...(A.hasUnspec ? ['รอระบุ'] : []), 'Finish', 'In Progress', 'Share (%)'],
+    [
+      ...activeDepts.map(d => [
+        { t: d.corp, bold: true, color: d.color, size: 16 },
+        { t: String(d.input), align: AlignmentType.CENTER },
+        { t: String(d.repair), align: AlignmentType.CENTER },
+        { t: String(d.setting), align: AlignmentType.CENTER },
+        { t: String(d.other), align: AlignmentType.CENTER },
+        ...(A.hasUnspec ? [{ t: String(d.unspec), align: AlignmentType.CENTER }] : []),
+        { t: String(d.finish), align: AlignmentType.CENTER, color: '008000' },
+        { t: String(d.inProg), align: AlignmentType.CENTER, color: d.inProg ? 'C00000' : MUTED, bold: d.inProg > 0 },
+        { t: fmtPctInt(d.input, A.totals.input), align: AlignmentType.CENTER }
+      ]),
+      [
+        { t: 'TOTAL', bold: true, bg: TOT_BG },
+        { t: String(A.totals.input), bold: true, bg: TOT_BG, align: AlignmentType.CENTER },
+        { t: String(A.totals.repair), bold: true, bg: TOT_BG, align: AlignmentType.CENTER },
+        { t: String(A.totals.setting), bold: true, bg: TOT_BG, align: AlignmentType.CENTER },
+        { t: String(A.totals.other), bold: true, bg: TOT_BG, align: AlignmentType.CENTER },
+        ...(A.hasUnspec ? [{ t: String(A.totals.unspec), bold: true, bg: TOT_BG, align: AlignmentType.CENTER }] : []),
+        { t: String(A.totals.finish), bold: true, bg: TOT_BG, align: AlignmentType.CENTER },
+        { t: String(A.totals.inProg), bold: true, bg: TOT_BG, align: AlignmentType.CENTER, color: A.totals.inProg ? 'C00000' : INK },
+        { t: '100%', bold: true, bg: TOT_BG, align: AlignmentType.CENTER }
+      ],
+      [
+        { t: 'Percentage (%)', bold: true, bg: PCT_BG, span: 2, align: AlignmentType.CENTER },
+        { t: fmtPct(A.totals.repair, A.totals.input), bg: PCT_BG, align: AlignmentType.CENTER },
+        { t: fmtPct(A.totals.setting, A.totals.input), bg: PCT_BG, align: AlignmentType.CENTER },
+        { t: fmtPct(A.totals.other, A.totals.input), bg: PCT_BG, align: AlignmentType.CENTER },
+        ...(A.hasUnspec ? [{ t: fmtPct(A.totals.unspec, A.totals.input), bg: PCT_BG, align: AlignmentType.CENTER }] : []),
+        { t: fmtPct(A.totals.finish, A.totals.input), bold: true, bg: PCT_BG, align: AlignmentType.CENTER },
+        { t: fmtPct(A.totals.inProg, A.totals.input), bold: true, bg: PCT_BG, align: AlignmentType.CENTER },
+        { t: `Avg ${A.dailyAvg.toFixed(1)}/d`, bold: true, bg: PCT_BG, align: AlignmentType.CENTER, size: 15 }
+      ]
+    ],
+    NAVY, bBox
+  );
 
- // Summary Job Log Table (up to 60 recent items)
- const logSlice=A.jobs.slice(0,60);
- const logTbl=makeTable(
-  ['เลขที่','วันที่แจ้ง','เครื่อง / แผนก','อาการ / สาเหตุ','สถานะ','ทีมช่าง'],
-  logSlice.length?logSlice.map(j=>[
-   {t:j.id,bold:true,size:16},{t:enD(j.repAt),size:16,align:AlignmentType.CENTER},
-   {t:`${j.m} (${xDept(j).replace(/\s*Production$/i,'')})`,size:16},
-   {t:((j.reqNeed||'')+(j.rcause?` | สาเหตุ: ${j.rcause}`:'')).slice(0,90),size:16},
-   {t:xStatus(j),size:16,color:j.cancelled?MUTED:isOpen(j)?'B45309':'15803D',bold:true},
-   {t:(j.techs||[]).join(', ')||'–',size:16}
-  ]):[[{t:'ไม่มีรายการใบแจ้งซ่อมในช่วงข้อมูลนี้',span:6,align:AlignmentType.CENTER,color:MUTED}]]
- );
+  // Section 3: MoM Tables
+  const diffTxt = d => d > 0 ? `+${d}` : d < 0 ? `${d}` : '0';
+  const momCatTbl = makeTable(
+    ['ประเภทงาน', A.prevShortTag, A.curShortTag, 'เปลี่ยนแปลง', '% เปลี่ยนแปลง'],
+    [
+      ...A.momCat.map(c => [
+        { t: c.name, bold: true },
+        { t: String(c.prev), align: AlignmentType.CENTER },
+        { t: String(c.cur), align: AlignmentType.CENTER },
+        { t: diffTxt(c.diff), align: AlignmentType.CENTER, bold: c.diff !== 0, color: c.diff > 0 ? 'C00000' : c.diff < 0 ? '008000' : INK },
+        { t: c.pct == null ? '–' : `${c.pct > 0 ? '+' : ''}${c.pct}%`, align: AlignmentType.CENTER }
+      ]),
+      [
+        { t: 'รวมทั้งหมด', bold: true, bg: TOT_BG },
+        { t: String(A.momTotal.prev), bold: true, bg: TOT_BG, align: AlignmentType.CENTER },
+        { t: String(A.momTotal.cur), bold: true, bg: TOT_BG, align: AlignmentType.CENTER },
+        { t: diffTxt(A.momTotal.diff), bold: true, bg: TOT_BG, align: AlignmentType.CENTER, color: A.momTotal.diff > 0 ? 'C00000' : A.momTotal.diff < 0 ? '008000' : INK },
+        { t: A.momTotal.pct == null ? '–' : `${A.momTotal.pct > 0 ? '+' : ''}${A.momTotal.pct}%`, bold: true, bg: TOT_BG, align: AlignmentType.CENTER }
+      ]
+    ], NAVY, bBox
+  );
 
- // Formal Sign-Off Table
- const signTbl=new Table({
-  width:{size:100,type:WidthType.PERCENTAGE},
-  rows:[
-   new TableRow({children:[
-    makeCell('ผู้จัดทำ (Prepared by)',{bg:ICE,bold:true,color:NAVY,align:AlignmentType.CENTER}),
-    makeCell('ผู้ตรวจสอบ (Checked by)',{bg:ICE,bold:true,color:NAVY,align:AlignmentType.CENTER}),
-    makeCell('ผู้อนุมัติ (Approved by)',{bg:ICE,bold:true,color:NAVY,align:AlignmentType.CENTER})
-   ]}),
-   new TableRow({children:[
-    new TableCell({borders:bAll,margins:{top:260,bottom:140,left:100,right:100},children:[
-     pTxt('____________________________',{align:AlignmentType.CENTER,size:18,after:40}),
-     pTxt(`( ${A.issuedBy} )`,{align:AlignmentType.CENTER,size:18,bold:true,after:40}),
-     pTxt('วันที่ ........ / ........ / ........',{align:AlignmentType.CENTER,size:16,color:MUTED,after:0})
-    ]}),
-    new TableCell({borders:bAll,margins:{top:260,bottom:140,left:100,right:100},children:[
-     pTxt('____________________________',{align:AlignmentType.CENTER,size:18,after:40}),
-     pTxt('(                                        )',{align:AlignmentType.CENTER,size:18,after:40}),
-     pTxt('วันที่ ........ / ........ / ........',{align:AlignmentType.CENTER,size:16,color:MUTED,after:0})
-    ]}),
-    new TableCell({borders:bAll,margins:{top:260,bottom:140,left:100,right:100},children:[
-     pTxt('____________________________',{align:AlignmentType.CENTER,size:18,after:40}),
-     pTxt('(                                        )',{align:AlignmentType.CENTER,size:18,after:40}),
-     pTxt('วันที่ ........ / ........ / ........',{align:AlignmentType.CENTER,size:16,color:MUTED,after:0})
-    ]})
-   ]})
-  ]
- });
+  const momDeptTbl = makeTable(
+    ['Dept.', A.prevShortTag, A.curShortTag, 'เปลี่ยนแปลง', '% เปลี่ยนแปลง'],
+    [
+      ...A.momDept.map(d => [
+        { t: d.corp, bold: true, color: d.color, size: 16 },
+        { t: String(d.prev), align: AlignmentType.CENTER },
+        { t: String(d.cur), align: AlignmentType.CENTER },
+        { t: diffTxt(d.diff), align: AlignmentType.CENTER, bold: d.diff !== 0, color: d.diff > 0 ? 'C00000' : d.diff < 0 ? '008000' : INK },
+        { t: d.pct == null ? '–' : `${d.pct > 0 ? '+' : ''}${d.pct}%`, align: AlignmentType.CENTER }
+      ]),
+      [
+        { t: 'TOTAL', bold: true, bg: TOT_BG },
+        { t: String(A.momTotal.prev), bold: true, bg: TOT_BG, align: AlignmentType.CENTER },
+        { t: String(A.momTotal.cur), bold: true, bg: TOT_BG, align: AlignmentType.CENTER },
+        { t: diffTxt(A.momTotal.diff), bold: true, bg: TOT_BG, align: AlignmentType.CENTER },
+        { t: A.momTotal.pct == null ? '–' : `${A.momTotal.pct > 0 ? '+' : ''}${A.momTotal.pct}%`, bold: true, bg: TOT_BG, align: AlignmentType.CENTER }
+      ]
+    ], NAVY, bBox
+  );
 
- const doc=new Document({
-  creator:A.issuedBy,
-  title:`รายงานสรุปผลการซ่อมบำรุงเครื่องจักร (${A.label})`,
-  sections:[{
-   properties:{page:{margin:{top:900,right:900,bottom:900,left:900}}},
-   headers:{default:new Header({children:[new Paragraph({alignment:AlignmentType.RIGHT,children:[new TextRun({text:`Orbray (Thailand) Co., Ltd. · Machine Maintenance Report (${A.label})`,font:FONT,size:16,color:MUTED})]})]})},
-   footers:{default:new Footer({children:[new Paragraph({alignment:AlignmentType.RIGHT,children:[new TextRun({text:'Production Technology (Machine) · หน้า ',font:FONT,size:16,color:MUTED}),new TextRun({children:[PageNumber.CURRENT],font:FONT,size:16,color:NAVY,bold:true}),new TextRun({text:' / ',font:FONT,size:16,color:MUTED}),new TextRun({children:[PageNumber.TOTAL_PAGES],font:FONT,size:16,color:NAVY,bold:true})]})]})},
-   children:[
-    banner,
-    pTxt('',{before:0,after:80}),
-    metaTbl,
-    secHead('1. บทสรุปผู้บริหารและตัวชี้วัดหลัก (Executive Summary & KPIs)'),
-    kpiTbl,
-    pTxt('ประเด็นสำคัญจากการวิเคราะห์:',{bold:true,color:NAVY,before:140,after:40}),
-    ...A.insights.map(t=>pTxt('•  '+t,{before:20,after:40,size:19})),
-    secHead('2. การวิเคราะห์แยกตามโรงงานและประเภทงาน'),
-    imgPara(charts.deptChart,480,266),
-    imgPara(charts.catChart,480,266),
-    deptTbl,
-    secHead('3. แนวโน้มรายเดือนและระดับความเร่งด่วน'),
-    imgPara(charts.trendChart,480,266),
-    urgTbl,
-    secHead('4. เครื่องจักรที่แจ้งซ่อมบ่อยและภาระงานทีมช่าง'),
-    pTxt('4.1 เครื่องจักรที่แจ้งซ่อมบ่อย (Top 10)',{bold:true,color:NAVY,before:60,after:60}),
-    machTbl,
-    pTxt('4.2 ภาระงานทีมช่างซ่อมบำรุง',{bold:true,color:NAVY,before:140,after:60}),
-    imgPara(charts.techChart,480,266),
-    techTbl,
-    secHead('5. ข้อเสนอทบทวน TPM (TPM Review Recommendations)'),
-    tpmTbl,
-    secHead(`6. สรุปรายการใบแจ้งซ่อม (${A.jobs.length} งาน)`),
-    logTbl,
-    ...(A.jobs.length>60?[pTxt(`หมายเหตุ: แสดงรายการ 60 งานแรกในรายงาน Word (ดูรายละเอียดครบทั้ง ${A.jobs.length} งานได้ในไฟล์ Excel)`,{size:16,color:MUTED,before:60})]:[]),
-    secHead('7. การรับรองและอนุมัติรายงาน (Approval Sign-off)'),
-    signTbl
-   ]
-  }]
- });
+  // Section 4: Native Word 12-Month Cohort Matrix (Task of Finished)
+  const cohTbl = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [
+      new TableRow({
+        tableHeader: true,
+        children: ['Month', 'In', ...EN_M, 'Open'].map((h, i) =>
+          makeCell(h, {
+            bg: i === 14 ? 'FFE699' : (i - 2 === A.M0 ? 'FCE4D6' : TOT_BG),
+            color: i - 2 === A.M0 ? 'C00000' : INK, bold: true, align: AlignmentType.CENTER, size: 14, borders: bBox
+          })
+        )
+      }),
+      ...A.cohRows.map((row, ri) => new TableRow({
+        children: [
+          makeCell(EN_M[ri], { bg: ri === A.M0 ? 'FCE4D6' : 'FFFFFF', bold: ri === A.M0, color: ri === A.M0 ? 'C00000' : INK, size: 14, borders: bBox }),
+          makeCell(row.n ? String(row.n) : '', { bg: ri === A.M0 ? 'FCE4D6' : 'FFFFFF', bold: ri === A.M0, align: AlignmentType.CENTER, size: 14, borders: bBox }),
+          ...row.fin.map((v, ci) => {
+            const pre = ci < ri;
+            const bg = pre ? 'BFBFBF' : v > 0 ? 'A9F5BC' : (ci <= A.M0 && ri <= A.M0 ? 'BFBFBF' : 'FFFFFF');
+            return makeCell((!pre && v > 0) ? String(v) : '', { bg, bold: ci === A.M0 || ri === A.M0, align: AlignmentType.CENTER, size: 14, borders: bBox });
+          }),
+          makeCell((ri <= A.M0 || row.n > 0) ? String(row.open) : '', { bg: 'FFE699', bold: row.open > 0 || ri === A.M0, color: row.open > 0 ? '9C0006' : INK, align: AlignmentType.CENTER, size: 14, borders: bBox })
+        ]
+      })),
+      new TableRow({
+        children: [
+          makeCell('Total', { bg: TOT_BG, bold: true, size: 14, borders: bBox }),
+          makeCell(String(A.cohGrandInput), { bg: TOT_BG, bold: true, align: AlignmentType.CENTER, size: 14, borders: bBox }),
+          ...A.cohColTotals.map((v, ci) => makeCell(v ? String(v) : '', { bg: ci === A.M0 ? 'FCE4D6' : TOT_BG, bold: true, color: ci === A.M0 ? 'C00000' : INK, align: AlignmentType.CENTER, size: 14, borders: bBox })),
+          makeCell(String(A.cohGrandOpen), { bg: 'F4B084', bold: true, color: '9C0006', align: AlignmentType.CENTER, size: 15, borders: bBox })
+        ]
+      })
+    ]
+  });
 
- return Packer.toBlob(doc);
+  // Section 5: Bad-Actor Machines & Tech Performance
+  const badActorTbl = makeTable(
+    ['รหัสเครื่อง', 'แผนก', 'ครั้ง', 'BD', 'MTTR', 'อาการ / สาเหตุหลัก (Root Cause)', 'แนวทางแก้ไข'],
+    A.badActors.length ? A.badActors.slice(0, 12).map(m => [
+      { t: `${m.m}\n${clip(m.name, 22)}`, bold: true, size: 15 },
+      { t: m.dept, align: AlignmentType.CENTER, size: 15 },
+      { t: String(m.count), bold: true, align: AlignmentType.CENTER, color: m.count >= 2 ? 'C00000' : INK, size: 16 },
+      { t: String(m.bd), align: AlignmentType.CENTER, color: m.bd ? 'C00000' : MUTED, size: 16 },
+      { t: m.mttrH != null ? `${m.mttrH.toFixed(1)} ชม.` : '–', align: AlignmentType.CENTER, size: 15 },
+      { t: clip(m.topCause !== '–' ? `${m.topSymptom} | สาเหตุ: ${m.topCause}` : m.topSymptom, 80), size: 15 },
+      { t: clip(m.topFix, 60), size: 15 }
+    ]) : [[{ t: 'ไม่มีข้อมูลเครื่องจักรในช่วงนี้', span: 7, align: AlignmentType.CENTER, color: MUTED }]]
+  );
+
+  const techTbl = makeTable(
+    ['ชื่อช่าง', 'รับงาน', 'ปิดแล้ว', 'ค้าง', '% ปิดงาน', 'รอรับงาน (นาที)', 'ชม.ซ่อมรวม', 'MTTR (ชม.)'],
+    A.techRows.length ? A.techRows.map(t => [
+      { t: t.name, bold: true },
+      { t: String(t.total), align: AlignmentType.CENTER },
+      { t: String(t.closed), align: AlignmentType.CENTER, color: '008000' },
+      { t: String(t.open), align: AlignmentType.CENTER, color: t.open ? 'C00000' : MUTED },
+      { t: `${t.closeRate}%`, align: AlignmentType.CENTER },
+      { t: t.avgClaimM != null ? String(t.avgClaimM) : '–', align: AlignmentType.CENTER },
+      { t: t.fixH.toFixed(1), align: AlignmentType.CENTER },
+      { t: t.mttrH != null ? t.mttrH.toFixed(1) : '–', align: AlignmentType.CENTER }
+    ]) : [[{ t: 'ยังไม่มีข้อมูลช่างรับงานในช่วงนี้', span: 8, align: AlignmentType.CENTER, color: MUTED }]]
+  );
+
+  // Section 6: Open Backlog & TPM & Others
+  const openTbl = makeTable(
+    ['เลขที่', 'รหัสเครื่อง', 'แผนก', 'ขั้นตอนปัจจุบัน', 'ค้าง (วัน)', 'ทีมช่าง', 'อาการ / สาเหตุเบื้องต้น'],
+    A.openJobs.length ? A.openJobs.slice(0, 20).map(j => [
+      { t: j.id, bold: true, size: 15 },
+      { t: j.m, size: 15 },
+      { t: j.deptShort, align: AlignmentType.CENTER, size: 15 },
+      { t: j.stageLabel, size: 15, color: (j.stage === 'M3' || j.stage === 'M4') ? '9C6500' : INK },
+      { t: j.ageDays.toFixed(1), align: AlignmentType.CENTER, bold: j.ageDays >= 7, color: j.ageDays >= 7 ? 'C00000' : INK, size: 15 },
+      { t: (j.techs || []).join(', ') || 'รอรับงาน', size: 15 },
+      { t: clip((j.reqNeed || '') + (j.rcause ? ` | ${j.rcause}` : ''), 70), size: 15 }
+    ]) : [[{ t: 'ไม่มีงานคงค้างในช่วงข้อมูลนี้', span: 7, align: AlignmentType.CENTER, color: '008000' }]]
+  );
+
+  const tpmTbl = makeTable(
+    ['เลขที่', 'เครื่องจักร', 'ใบตรวจ WI-TPM', 'ข้อเสนอ TPM', 'จุดตรวจ / รายละเอียด'],
+    A.tpmRows.length ? A.tpmRows.map(x => [
+      { t: x.id, bold: true, size: 15 },
+      { t: `${x.m} (${x.dept})`, size: 15 },
+      { t: x.sheet, align: AlignmentType.CENTER, size: 15 },
+      { t: x.action, size: 15 },
+      { t: x.detail, size: 15 }
+    ]) : [[{ t: 'ไม่มีรายการเสนอทบทวน TPM ในช่วงข้อมูลนี้', span: 5, align: AlignmentType.CENTER, color: MUTED }]]
+  );
+
+  // Section 7: Approval Sign-off
+  const signTbl = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [
+      new TableRow({
+        children: ['ผู้จัดทำ (Prepared by)', 'ผู้ตรวจสอบ (Checked by)', 'ผู้อนุมัติ (Approved by)'].map(h =>
+          makeCell(h, { bg: TOT_BG, color: NAVY, bold: true, align: AlignmentType.CENTER, size: 17, borders: bBox })
+        )
+      }),
+      new TableRow({
+        children: [A.issuedBy, '', ''].map(nm => new TableCell({
+          borders: bBox, margins: { top: 240, bottom: 120, left: 100, right: 100 },
+          children: [
+            pTxt('____________________________', { align: AlignmentType.CENTER, size: 17, after: 30 }),
+            pTxt(nm ? `( ${nm} )` : '(                                        )', { align: AlignmentType.CENTER, size: 17, bold: !!nm, after: 30 }),
+            pTxt('Date: ........ / ........ / ........', { align: AlignmentType.CENTER, size: 15, color: MUTED, after: 0 })
+          ]
+        }))
+      })
+    ]
+  });
+
+  const doc = new Document({
+    creator: A.issuedBy,
+    title: `PRO.TECHNOLOGY MONTHLY REPORT - Machine Maintenance (${A.enMonYr})`,
+    sections: [{
+      properties: { page: { margin: { top: 820, right: 760, bottom: 820, left: 760 } } },
+      headers: {
+        default: new Header({
+          children: [new Paragraph({
+            alignment: AlignmentType.RIGHT,
+            children: [new TextRun({ text: `Orbray (Thailand) Co., Ltd. · PRO.TECHNOLOGY MONTHLY REPORT (${A.enMonYr})`, font: FONT, size: 15, color: MUTED })]
+          })]
+        })
+      },
+      footers: {
+        default: new Footer({
+          children: [new Paragraph({
+            alignment: AlignmentType.RIGHT,
+            children: [
+              new TextRun({ text: 'Company Confidential  |  Machine Repair & Maintenance Team  |  Page ', font: FONT, size: 15, color: MUTED }),
+              new TextRun({ children: [PageNumber.CURRENT], font: FONT, size: 15, bold: true, color: NAVY }),
+              new TextRun({ text: ' / ', font: FONT, size: 15, color: MUTED }),
+              new TextRun({ children: [PageNumber.TOTAL_PAGES], font: FONT, size: 15, bold: true, color: NAVY })
+            ]
+          })]
+        })
+      },
+      children: [
+        docHeaderTbl,
+        secHead('1. สรุปการดำเนินงานตามวงจร PDCA และตัวชี้วัดวิศวกรรมซ่อมบำรุง (PDCA & Maintenance KPIs)'),
+        pdcaTbl,
+        pTxt('', { before: 0, after: 40 }),
+        kpiTbl,
+        secHead(`2. สรุปปริมาณงาน Job Request ประจำเดือน ${A.thMonthFull} (แยกตามแผนกและประเภทงาน)`),
+        deptTbl,
+        imgPara(charts.deptPie, 430, 248),
+        pTxt('Comment. : ' + A.summaryComment, { color: '0033CC', size: 18, before: 40, after: 80 }),
+        secHead(`3. การเปรียบเทียบผลดำเนินงานกับเดือนก่อนหน้า (${A.prevShortTag} vs ${A.curShortTag})`),
+        pTxt('3.1 เปรียบเทียบตามประเภทงาน', { bold: true, color: NAVY, size: 18 }),
+        momCatTbl,
+        imgPara(charts.momCatBar, 430, 228),
+        pTxt('3.2 เปรียบเทียบตามแผนก', { bold: true, color: NAVY, size: 18, before: 80 }),
+        momDeptTbl,
+        imgPara(charts.momDeptBar, 430, 228),
+        pTxt('Comment. : ' + A.momComment, { color: '0033CC', size: 18, before: 40, after: 80 }),
+        secHead(`4. ภาพรวมงานสะสมตลอดปี ${A.Y} (Task of Finished Cohort & In-Progress Rate)`),
+        cohTbl,
+        imgPara(charts.inProgTrend, 440, 260),
+        pTxt('Comment. : ' + A.cohortComment, { color: '0033CC', size: 18, before: 40, after: 80 }),
+        secHead('5. การวิเคราะห์เครื่องจักรเสียซ้ำ (Bad-Actor Pareto) และประสิทธิภาพทีมช่าง'),
+        imgPara(charts.paretoChart, 470, 244),
+        pTxt('5.1 รายการเครื่องจักรที่แจ้งซ่อมบ่อย พร้อมสาเหตุและแนวทางแก้ไข', { bold: true, color: NAVY, size: 18 }),
+        badActorTbl,
+        pTxt('5.2 ภาระงานและ MTTR รายบุคคล', { bold: true, color: NAVY, size: 18, before: 100 }),
+        techTbl,
+        secHead('6. การติดตามงานคงค้าง (Backlog Bottleneck), ข้อเสนอ TPM และงานอื่นๆ (Others)'),
+        pTxt(`สรุปคอขวดงานคงค้าง (${A.openJobs.length} งาน): M1 รอรับงาน ${A.stageCounts.M1} · M2 กำลังตรวจสอบ ${A.stageCounts.M2} · M3 รอเสนอราคา/อนุมัติ ${A.stageCounts.M3} · M4 รออะไหล่ ${A.stageCounts.M4} · M5 กำลังซ่อม ${A.stageCounts.M5}`, { bold: true, size: 17, color: NAVY }),
+        openTbl,
+        pTxt(`6.1 ข้อเสนอทบทวนใบตรวจ TPM (${A.tpmRows.length} รายการ)`, { bold: true, color: NAVY, size: 18, before: 100 }),
+        tpmTbl,
+        pTxt('6.2 งานอื่นๆ แยกตามแผนก (Others)', { bold: true, color: NAVY, size: 18, before: 100 }),
+        ...A.othersByDept.flatMap(g => [
+          pTxt(g.title, { bold: true, size: 17, color: NAVY, before: 40, after: 15 }),
+          ...g.lines.map(ln => pTxt('   ' + ln, { size: 16, before: 0, after: 20 }))
+        ]),
+        secHead('7. ข้อเสนอแนะวิศวกรซ่อมบำรุงและการรับรองรายงาน (Recommendations & Sign-off)'),
+        ...A.engNotes.map(n => pTxt('•  ' + n, { size: 18, before: 20, after: 40 })),
+        pTxt('', { before: 40, after: 20 }),
+        signTbl
+      ]
+    }]
+  });
+
+  return Packer.toBlob(doc);
 }
 
 /* ================= Unified Export Runner & Dialog ================= */
-function triggerBlobDownload(blob,filename){
- const a=document.createElement('a');
- a.href=URL.createObjectURL(blob);a.download=filename;
- document.body.appendChild(a);a.click();
- setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+function triggerBlobDownload(blob, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
 
-async function runFormalExport(fmt,jobs,label,fileTag,periodYM){
- if(!jobs||!jobs.length)return toast('ไม่มีข้อมูลใบแจ้งซ่อมในช่วงที่เลือก');
- const names={xlsx:'Excel (.xlsx)',pptx:'PowerPoint (.pptx)',docx:'Word (.docx)'};
- toast(`กำลังสร้างรายงานทางการ ${names[fmt]||fmt} (${jobs.length} งาน)...`);
- try{
-  const tag=fileTag||now().slice(0,10);
-  if(fmt==='xlsx'){
-   await loadExcelJS();
-   const buf=await buildReport(jobs,label,periodYM);
-   triggerBlobDownload(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),`Machine-Repair-Report_${tag}.xlsx`);
-  }else if(fmt==='pptx'){
-   await loadPptxGenJS();
-   const blob=await buildPptx(jobs,label,periodYM);
-   triggerBlobDownload(blob,`Machine-Repair-Presentation_${tag}.pptx`);
-  }else if(fmt==='docx'){
-   await loadDocx();
-   const blob=await buildDocx(jobs,label,periodYM);
-   triggerBlobDownload(blob,`Machine-Repair-Report_${tag}.docx`);
+async function runFormalExport(fmt, jobs, label, fileTag, periodYM) {
+  if (!jobs || !jobs.length) return toast('ไม่มีข้อมูลใบแจ้งซ่อมในช่วงที่เลือก');
+  const names = { xlsx: 'Excel (.xlsx)', pptx: 'PowerPoint (.pptx)', docx: 'Word (.docx)' };
+  toast(`กำลังสร้างรายงาน ${names[fmt] || fmt} (${jobs.length} งาน)...`);
+  try {
+    const tag = fileTag || now().slice(0, 10);
+    if (fmt === 'xlsx') {
+      await loadExcelJS();
+      const buf = await buildReport(jobs, label, periodYM);
+      triggerBlobDownload(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Orbray_Machine_Maintenance_Report_${tag}.xlsx`);
+    } else if (fmt === 'pptx') {
+      await loadPptxGenJS();
+      const blob = await buildPptx(jobs, label, periodYM);
+      triggerBlobDownload(blob, `Orbray_Machine_Monthly_Report_${tag}.pptx`);
+    } else if (fmt === 'docx') {
+      await loadDocx();
+      const blob = await buildDocx(jobs, label, periodYM);
+      triggerBlobDownload(blob, `Orbray_Machine_Engineering_Report_${tag}.docx`);
+    }
+    toast(`ดาวน์โหลดรายงาน ${names[fmt]} สำเร็จ (${jobs.length} งาน)`);
+  } catch (err) {
+    console.error('Export failed:', err);
+    toast(`สร้างไฟล์ ${names[fmt] || fmt} ไม่สำเร็จ: ${err && err.message ? err.message : 'ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'}`);
   }
-  toast(`ดาวน์โหลดรายงาน ${names[fmt]} สำเร็จ (${jobs.length} งาน)`);
- }catch(err){
-  console.error('Export failed:',err);
-  toast(`สร้างไฟล์ ${names[fmt]||fmt} ไม่สำเร็จ: ${err&&err.message?err.message:'ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่'}`);
- }
 }
 
-async function exportDialog(defaultPeriod){
- const months=[...new Set(DB.jobs.map(j=>(j.repAt||'').slice(0,7)).filter(Boolean))].sort().reverse(),cur=now().slice(0,7);
- if(!months.includes(cur))months.unshift(cur);
- const shown=typeof filtered==='function'?filtered().length:DB.jobs.length;
- const defVal=defaultPeriod||('m:'+cur);
- const d=document.createElement('div');d.className='dlg';
- d.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-labelledby="xT">
-  <h3 id="xT" style="margin:0 0 4px">ส่งออกรายงานทางการ</h3>
-  <p class="m" style="margin:0 0 12px">เลือกระยะเวลาข้อมูล แล้วกดเลือกรูปแบบเอกสารที่ต้องการ (มีกราฟ ตารางสรุป KPI และข้อมูลครบถ้วน)</p>
-  <label>ช่วงข้อมูลที่จะส่งออก
-   <select id="xM">
-    ${months.map(k=>`<option value="m:${k}" ${defVal==='m:'+k?'selected':''}>ประจำเดือน ${mName(k)}</option>`).join('')}
-    <option value="all" ${defVal==='all'?'selected':''}>ข้อมูลทั้งหมดในระบบ (${DB.jobs.length} งาน)</option>
-    ${curView==='list'?`<option value="list" ${defVal==='list'?'selected':''}>ตามตัวกรองที่แสดงในหน้านี้ (${shown} งาน)</option>`:''}
-   </select>
-  </label>
-  <div class="exp-dlg-grid">
-   <button type="button" class="exp-fmt xl" data-fmt="xlsx">${ico('sheet')}<b>Excel (.xlsx)</b><small>5 ชีต: สรุป KPI, กราฟ 4 รูป, รายการงาน, เวลา M1–M5, TPM</small></button>
-   <button type="button" class="exp-fmt ppt" data-fmt="pptx">${ico('slides')}<b>PowerPoint (.pptx)</b><small>สไลด์ผู้บริหาร 6 หน้า พร้อมกราฟ ตาราง และช่องลงนาม</small></button>
-   <button type="button" class="exp-fmt doc" data-fmt="docx">${ico('doc')}<b>Word (.docx)</b><small>รายงานทางการขนาด A4 พร้อมกราฟ บทสรุป และช่องอนุมัติ</small></button>
-  </div>
-  <div class="actions" style="margin-top:14px"><button class="btn" data-a="0" type="button">ปิด</button></div>
- </div>`;
- document.body.appendChild(d);
- const sel=d.querySelector('#xM');sel.focus();
- const picked=await new Promise(res=>{
-  d.onclick=e=>{
-   const fb=e.target.closest('[data-fmt]');
-   if(fb)return res({fmt:fb.dataset.fmt,v:sel.value});
-   if(e.target.closest('[data-a]')||e.target===d)return res(null);
-  };
-  d.onkeydown=e=>{if(e.key==='Escape')res(null);};
- });
- d.remove();
- if(!picked)return;
- const v=picked.v;
- let jobs,label,tag,pYM=null;
- if(v==='list'){
-  jobs=filtered().slice().sort((a,b)=>(a.repAt||'').localeCompare(b.repAt||''));
-  label=`ตามรายการที่แสดง (${[LF.st&&'สถานะ',LF.z&&ZONES[LF.z],LF.c,LF.q&&'ค้นหา “'+LF.q+'”'].filter(Boolean).join(', ')||'ทั้งหมด'})`;
-  tag='filtered_'+now().slice(0,10);
- }else if(v==='all'){
-  jobs=DB.jobs.slice().sort((a,b)=>(a.repAt||'').localeCompare(b.repAt||''));
-  label=`ข้อมูลทั้งหมด (${DB.jobs.length} งาน)`;
-  tag='all_'+now().slice(0,10);
- }else{
-  pYM=v.slice(2);
-  jobs=DB.jobs.filter(j=>(j.repAt||'').startsWith(pYM)).slice().sort((a,b)=>(a.repAt||'').localeCompare(b.repAt||''));
-  label=mName(pYM);
-  tag=pYM;
- }
- await runFormalExport(picked.fmt,jobs,label,tag,pYM);
+async function exportDialog(defaultPeriod) {
+  const months = [...new Set(DB.jobs.map(j => (j.repAt || '').slice(0, 7)).filter(Boolean))].sort().reverse();
+  const cur = now().slice(0, 7);
+  if (!months.includes(cur)) months.unshift(cur);
+  const shown = typeof filtered === 'function' ? filtered().length : DB.jobs.length;
+  const defVal = defaultPeriod || ('m:' + cur);
+  const d = document.createElement('div');
+  d.className = 'dlg';
+  d.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-labelledby="xT">
+    <h3 id="xT" style="margin:0 0 4px">ส่งออกรายงานซ่อมบำรุง (Orbray Standard)</h3>
+    <p class="m" style="margin:0 0 12px">เลือกระยะเวลาข้อมูล แล้วเลือกรูปแบบรายงานวิศวกรรมซ่อมบำรุงที่ต้องการ</p>
+    <label>ช่วงข้อมูลที่จะส่งออก
+      <select id="xM">
+        ${months.map(k => `<option value="m:${k}" ${defVal === 'm:' + k ? 'selected' : ''}>ประจำเดือน ${mName(k)}</option>`).join('')}
+        <option value="all" ${defVal === 'all' ? 'selected' : ''}>ข้อมูลทั้งหมดในระบบ (${DB.jobs.length} งาน)</option>
+        ${curView === 'list' ? `<option value="list" ${defVal === 'list' ? 'selected' : ''}>ตามตัวกรองที่แสดงในหน้านี้ (${shown} งาน)</option>` : ''}
+      </select>
+    </label>
+    <div class="exp-dlg-grid">
+      <button type="button" class="exp-fmt xl" data-fmt="xlsx">${ico('sheet')}<b>Excel (.xlsx)</b><small>5 ชีตพร้อมสูตรคำนวณ: Monthly Summary, Cohort 12 เดือน, Pareto &amp; ช่าง, Master Log, Backlog &amp; TPM</small></button>
+      <button type="button" class="exp-fmt ppt" data-fmt="pptx">${ico('slides')}<b>PowerPoint (.pptx)</b><small>Template บริษัท Orbray 7 สไลด์: PDCA, Job Request, MoM, Task of Finished, Bad Actors, Others</small></button>
+      <button type="button" class="exp-fmt doc" data-fmt="docx">${ico('doc')}<b>Word (.docx)</b><small>รายงานวิศวกรรม A4 ทางการ: Document Control, PDCA, MTTR/MTTA, Pareto, Cohort และช่องลงนาม</small></button>
+    </div>
+    <div class="actions" style="margin-top:14px"><button class="btn" data-a="0" type="button">ปิด</button></div>
+  </div>`;
+  document.body.appendChild(d);
+  const sel = d.querySelector('#xM');
+  sel.focus();
+  const picked = await new Promise(res => {
+    d.onclick = e => {
+      const fb = e.target.closest('[data-fmt]');
+      if (fb) return res({ fmt: fb.dataset.fmt, v: sel.value });
+      if (e.target.closest('[data-a]') || e.target === d) return res(null);
+    };
+    d.onkeydown = e => { if (e.key === 'Escape') res(null); };
+  });
+  d.remove();
+  if (!picked) return;
+  const v = picked.v;
+  let jobs, label, tag, pYM = null;
+  if (v === 'list') {
+    jobs = filtered().slice().sort((a, b) => (a.repAt || '').localeCompare(b.repAt || ''));
+    label = `ตามรายการที่แสดง (${[LF.st && 'สถานะ', LF.z && ZONES[LF.z], LF.c, LF.q && 'ค้นหา “' + LF.q + '”'].filter(Boolean).join(', ') || 'ทั้งหมด'})`;
+    tag = 'filtered_' + now().slice(0, 10);
+  } else if (v === 'all') {
+    jobs = DB.jobs.slice().sort((a, b) => (a.repAt || '').localeCompare(b.repAt || ''));
+    label = `ข้อมูลทั้งหมด (${DB.jobs.length} งาน)`;
+    tag = 'all_' + now().slice(0, 10);
+  } else {
+    pYM = v.slice(2);
+    jobs = DB.jobs.filter(j => (j.repAt || '').startsWith(pYM)).slice().sort((a, b) => (a.repAt || '').localeCompare(b.repAt || ''));
+    label = mName(pYM);
+    tag = pYM;
+  }
+  await runFormalExport(picked.fmt, jobs, label, tag, pYM);
 }
