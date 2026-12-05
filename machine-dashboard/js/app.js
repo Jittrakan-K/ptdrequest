@@ -1196,9 +1196,11 @@ const techSel=(n,sel=[])=>[...Array(n).keys()].map(i=>techRow(i,sel[i])).join(''
 function wireTechs(f){const box=f.querySelector('.techs');if(!box)return;const add=f.querySelector('[data-addtech]'),renum=()=>{box.querySelectorAll('.trow i').forEach((e,i)=>e.textContent=i+1);add.hidden=box.children.length>=TECHS().length;};
  add.onclick=()=>{box.insertAdjacentHTML('beforeend',techRow(box.children.length));renum();box.lastElementChild.querySelector('select').focus();};
  box.onclick=e=>{const b=e.target.closest('[data-deltech]');if(b){b.closest('.trow').remove();renum();}};renum();}
-function teamSec(j){const u=meUser(),inT=j.techs.includes(tName(u)),canAdd=inT||isSup(),rest=TECHS().filter(t=>!j.techs.includes(t));
- return `<div class="sec"><h3>ทีมช่าง (${j.techs.length} คน)</h3><div class="row between"><div class="team">${j.techs.map((t,i)=>`<span class="chip ${i?'':'lead'}">${esc(t)}${i?'':' · หลัก'}</span>`).join('')}</div>
-  <div class="row">${isTech()&&!inT?`<button class="btn sm pri" data-join>ร่วมงานนี้</button>`:''}${inT&&j.techs[0]!==tName(u)?`<button class="btn sm bad" data-quit>ออกจากทีม</button>`:''}
+function teamSec(j){const u=meUser(),tn=tName(u),inT=j.techs.includes(tn),canAdd=inT||isSup(),canLead=j.techs.length>1&&(j.techs[0]===tn||isSup()),rest=TECHS().filter(t=>!j.techs.includes(t));
+ return `<div class="sec"><h3>ทีมช่าง (${j.techs.length} คน)</h3><div class="row between"><div class="team">${j.techs.map((t,i)=>i
+  ?`<span class="chip${canLead?' has-act':''}"><span>${esc(t)}</span>${canLead?`<button type="button" class="tlead-btn" data-setlead="${esc(t)}" title="โอนช่างหลักให้ ${esc(t)}">โอนหลัก</button>`:''}</span>`
+  :`<span class="chip lead">${esc(t)} · หลัก</span>`).join('')}</div>
+  <div class="row">${isTech()&&!inT?`<button class="btn sm pri" data-join>ร่วมงานนี้</button>`:''}${inT&&j.techs[0]!==tn?`<button class="btn sm bad" data-quit>ออกจากทีม</button>`:''}
   ${canAdd&&rest.length?`<select id="addM" style="width:auto"><option value="">– เพิ่มสมาชิก –</option>${rest.map(t=>`<option>${esc(t)}</option>`).join('')}</select><button class="btn sm" data-addm>เพิ่ม</button>`:''}</div></div></div>`;}
 /* admin only: correct the request details, or delete the job */
 function adminSec(j){return `<details class="sec adm"><summary>${ico('edit')}แก้ไขหรือลบงานนี้ (ผู้ดูแลระบบ)</summary>
@@ -1330,7 +1332,12 @@ function bindJob(j,k){const mb=$('#mbox');bindPhotoBox(j);bindAdmin(j);const ub=
   j.tpmChk={...rt.tp,reviewBy:meUser().name};j.log.push({t:now(),x:'ทบทวน TPM: '+tpmText(rt.tp)+' [By '+meUser().name+']'});save();renderJob();refreshView();};}
  if(mb.querySelector('[data-join]'))mb.querySelector('[data-join]').onclick=()=>teamEdit(j,'','join');
  if(mb.querySelector('[data-quit]'))mb.querySelector('[data-quit]').onclick=()=>teamEdit(j,'','quit');
- if(mb.querySelector('[data-addm]'))mb.querySelector('[data-addm]').onclick=()=>{const v=$('#addM').value;if(!v)return toast('เลือกช่างที่จะเพิ่มก่อน');teamEdit(j,v,'add');};}
+ if(mb.querySelector('[data-addm]'))mb.querySelector('[data-addm]').onclick=()=>{const v=$('#addM').value;if(!v)return toast('เลือกช่างที่จะเพิ่มก่อน');teamEdit(j,v,'add');};
+ mb.querySelectorAll('[data-setlead]').forEach(b=>b.onclick=async()=>{
+  const target=b.dataset.setlead;if(!target||j.techs[0]===target)return;
+  if(!(await askDialog(`<p>โอนช่างหลักของงาน <b>${esc(j.id)}</b> จาก <b>${esc(j.techs[0])}</b> ให้ <b>${esc(target)}</b>?</p><p class="m">${esc(j.techs[0])} จะยังคงอยู่ในทีมช่างของงานนี้ (และสามารถกดออกจากทีมได้ภายหลัง)</p>`,'โอนช่างหลัก')))return;
+  teamEdit(j,target,'lead');
+ });}
 function doAct(j,k,f){const u=meUser();if(!u)return;const fd=new FormData(f),ti=f.elements.t,err=f.querySelector('#actErr'),L0=j.log.length;err.textContent='';
  // time left as filled in when the window opened means "now", not the moment the window opened
  const keep=j.redo&&j.redo.s===k,t=!ti||!ti.value||(ti.value===ti.defaultValue&&!keep)?now():ti.value;
@@ -1389,6 +1396,7 @@ function teamEdit(j,name,act){const u=meUser();if(!u||!isOpen(j))return;const t=
  const tn=tName(u);if(act==='join'){if(j.techs.includes(tn))return;j.techs.push(tn);j.log.push({t,x:tn+' เข้าร่วมทีม'});}
  if(act==='add'){if(!name||j.techs.includes(name))return;j.techs.push(name);j.log.push({t,x:tn+' เพิ่ม '+name+' เข้าทีม'});}
  if(act==='quit'){if(j.techs[0]===tn)return;j.techs=j.techs.filter(x=>x!==tn);j.log.push({t,x:tn+' ออกจากทีม'});}
+ if(act==='lead'){if(!name||j.techs.length<2||!j.techs.includes(name)||j.techs[0]===name)return;if(j.techs[0]!==tn&&!isSup())return;const prev=j.techs[0];j.techs=[name,...j.techs.filter(x=>x!==name)];j.log.push({t,x:tn===prev?`${prev} โอนช่างหลักให้ ${name}`:`${tn} โอนช่างหลักจาก ${prev} ให้ ${name}`});toast(`โอนช่างหลักให้ ${name} แล้ว`);}
  save();renderJob();refreshView();}
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-claim]');if(c){e.stopPropagation();claim(c.dataset.claim);}});
 function refreshView(){const ae=document.activeElement;if(curView==='new'||($('#main').contains(ae)&&ae.matches('input,textarea,select'))){updateBell();return;}route();}
@@ -1399,6 +1407,7 @@ function notifs(){const u=meUser();if(!u)return [];const out=[],nw=now(),myPool=
  if(isSup()){myPool.filter(canAssign).forEach(j=>out.push({key:'over:'+j.id,icon:ico('alert'),t:`ไม่มีช่างรับ ${j.id} เกินเวลาแล้ว`,s:`รอมา ${age(hrs(j.repAt,nw))} – หัวหน้ามอบหมายได้`,id:j.id,urgent:2}));
   DB.jobs.filter(j=>!isOpen(j)&&!j.cancelled&&j.tpmChk&&j.tpmChk.rel==='unsure').forEach(j=>out.push({key:'tpm:'+j.id,icon:ico('tpm'),t:`รอทบทวน TPM ${j.id}`,s:'ช่างไม่แน่ใจว่าเกี่ยวกับ TPM หรือไม่',id:j.id}));}
  if(isTech())DB.jobs.filter(j=>isOpen(j)&&j.techs.includes(tName(u))&&j.techs[0]!==tName(u)).forEach(j=>{const l=[...j.log].reverse().find(x=>x.x.includes('เพิ่ม '+tName(u)+' เข้าทีม'));if(l)out.push({key:'add:'+j.id,icon:ico('hardhat'),t:`คุณถูกเพิ่มเข้าทีม ${j.id}`,s:l.x,id:j.id});});
+ if(isTech())DB.jobs.filter(j=>isOpen(j)&&j.techs[0]===tName(u)).forEach(j=>{const l=[...j.log].reverse().find(x=>x.x.includes('โอนช่างหลัก')&&x.x.endsWith('ให้ '+tName(u)));if(l)out.push({key:'lead:'+j.id+':'+l.t,icon:ico('hardhat'),t:`คุณได้รับโอนเป็นช่างหลัก ${j.id}`,s:l.x,id:j.id});});
  const seen=new Set(u.seen||[]);out.forEach(n=>n.unseen=!seen.has(n.key));return out.sort((a,b)=>(b.unseen-a.unseen)||((b.urgent||0)-(a.urgent||0)));}
 function updateBell(){prunePops();const b=$('#bellN');if(b){const n=notifs().filter(x=>x.unseen).length;b.textContent=n>99?'99+':n;b.hidden=!n;}
  const pb=$('#poolBadge');if(pb){const n=isTech()?pool().length:isSup()?pool().filter(canAssign).length:0;pb.textContent=n;pb.hidden=!n;}}
