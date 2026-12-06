@@ -27,6 +27,40 @@ let csIndex={}; // docId -> summary { wi, machine, year, mDone:[...], mChk:[...]
 let csSaveTimer=0;
 let csSaving=false;
 let csDirty=false;
+let mySigSvg=''; // optional custom hand-drawn SVG path for the current user
+let mySigLoadedFor='';
+
+const SIG_SWASHES=[
+ 'M3,7 Q26,2 56,5 T85,2',
+ 'M5,6 C24,9 48,2 83,5',
+ 'M4,8 Q40,2 82,6 M65,8 Q75,6 84,3',
+ 'M6,7 Q34,4 62,6 Q75,7 85,2'
+];
+const sigHash=str=>[...String(str||'')].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
+const validSvgPath=d=>typeof d==='string'&&d.length>4&&d.length<14000&&/^[MLQCHVZz0-9.,\s-]+$/.test(d);
+function renderSigMark(s,mi,kind){
+ const name=String(s.name||'').trim();
+ const dt=String(s.date||'').trim();
+ const h=sigHash(`${name}|${mi}|${kind}`);
+ const rot=(-2.5-(h%36)/10).toFixed(1)+'deg';
+ const drot=(-0.8-((h>>3)%18)/10).toFixed(1)+'deg';
+ if(validSvgPath(s.svg)){
+  return `<svg class="cs-sig-drawn" viewBox="0 0 360 140" aria-hidden="true"><path d="${s.svg}"/></svg><span class="cs-sig-date" style="--drot:${drot}">${esc(dt)}</span>`;
+ }
+ const isTh=/[ก-๙]/.test(name);
+ const len=name.length;
+ const szCls=isTh?(len>11?' th sm':' th'):(len>13?' xs':len>10?' sm':'');
+ const sw=SIG_SWASHES[sigHash(name)%SIG_SWASHES.length];
+ return `<span class="cs-sig-mark" style="--rot:${rot}"><span class="cs-sig-name${szCls}">${esc(name)}</span><svg class="cs-sig-swash" viewBox="0 0 88 10" aria-hidden="true"><path d="${sw}"/></svg></span><span class="cs-sig-date" style="--drot:${drot}">${esc(dt)}</span>`;
+}
+function loadMySignature(){
+ const u=meUser();if(!u||!u.code||!FB||!FB.db||mySigLoadedFor===u.code)return;
+ mySigLoadedFor=u.code;
+ FB.db.collection('store').doc(`md__cs_sig__${safeKey(u.code)}`).get().then(snap=>{
+  if(snap.exists){const d=snap.data()||{};mySigSvg=validSvgPath(d.svg)?d.svg:'';}
+  else mySigSvg='';
+ }).catch(()=>{});
+}
 
 function machinesForWi(wi){
  const nw=normWi(wi);
@@ -187,7 +221,7 @@ function renderSheetHtml(sh,rec){
    const allow=kind==='by'?canEditCS():canCheckSign();
    const tip=signed?`เซ็นโดย ${s.name} วันที่ ${s.date}${allow?' (คลิกเพื่อยกเลิก)':''}`:(allow?(kind==='by'?'คลิกเพื่อเซ็นชื่อช่าง (ชื่อ + วันที่)':'คลิกเพื่อเซ็นตรวจ CHECK (G6 AND UP)'):'เฉพาะระดับ G6 ขึ้นไปหรือหัวหน้างาน');
    return `<td colspan="3" class="cs-sigcell${signed?' signed':''}${allow?' can':''}" data-sig="${kind}" data-m="${mi}" title="${esc(tip)}" role="button" tabindex="${allow?0:-1}">
-    <div class="cs-sig-inner">${signed?`<span class="cs-sig-name">${esc(s.name)}</span><span class="cs-sig-date">${esc(s.date)}</span>`:`<span class="cs-sig-ph">${allow?'คลิกเซ็น':''}</span>`}</div>
+    <div class="cs-sig-inner">${signed?renderSigMark(s,mi,kind):`<span class="cs-sig-ph">${allow?'คลิกเซ็น':''}</span>`}</div>
    </td>`;
   }).join('');
   return cells;
@@ -362,7 +396,7 @@ function bindCSSheetEvents(){
    if(!ok)return;
    delete map[mi];
   }else{
-   map[mi]={name:tName(u),date:sigDateNow(),code:u.code};
+   map[mi]={name:tName(u),date:sigDateNow(),code:u.code,...(validSvgPath(mySigSvg)?{svg:mySigSvg}:{})};
   }
   paintCSSheet();
   saveCSNow();
@@ -419,6 +453,7 @@ window.vCheckSheet=function(){
    </div>
    <div class="cs-head-r">
     <span class="cs-savest" id="csSaveSt">พร้อมใช้งาน</span>
+    ${(canEditCS()||canCheckSign())?`<button type="button" class="btn sm" id="csSigPadBtn" title="วาดหรือตั้งค่าลายเซ็นส่วนตัว">ลายเซ็นของฉัน</button>`:''}
     ${canEditCS()?`<button type="button" class="btn sm pri" id="csSaveBtn">${ico('save')}บันทึก</button>`:''}
     <button type="button" class="btn sm" id="csPrintBtn">${ico('doc')}พิมพ์ / PDF</button>
    </div>
@@ -445,6 +480,7 @@ window.vCheckSheet=function(){
 };
 
 window.bindCheckSheet=function(){
+ loadMySignature();
  startCSIndex();
  const wiSel=document.getElementById('csWiSel');
  const mcSel=document.getElementById('csMcSel');
@@ -452,6 +488,7 @@ window.bindCheckSheet=function(){
  const srch=document.getElementById('csSearch');
  const saveBtn=document.getElementById('csSaveBtn');
  const prtBtn=document.getElementById('csPrintBtn');
+ const padBtn=document.getElementById('csSigPadBtn');
 
  if(srch)srch.oninput=()=>{
   csQ=srch.value;
@@ -473,10 +510,102 @@ window.bindCheckSheet=function(){
  if(yrSel)yrSel.onchange=()=>{if(csDirty)saveCSNow();csYear=yrSel.value;paintCSStatusStrip();listenCurrentSheet();};
  if(saveBtn)saveBtn.onclick=()=>saveCSNow();
  if(prtBtn)prtBtn.onclick=()=>{if(csDirty)saveCSNow();window.print();};
+ if(padBtn)padBtn.onclick=()=>openSigPad();
 
  paintCSStatusStrip();
  listenCurrentSheet();
 };
+
+function openSigPad(){
+ const u=meUser();if(!u||!u.code)return;
+ const d=document.createElement('div');d.className='dlg';
+ d.innerHTML=`<div class="box cs-pad-box">
+  <h2 style="margin:0 0 4px">ลายเซ็นของฉัน</h2>
+  <p class="m" style="margin:0 0 8px">วาดลายเซ็นด้วยเมาส์หรือนิ้วบนกรอบด้านล่าง (หากไม่วาด ระบบจะใช้ลายเซ็นตัวเขียนปากกาลูกลื่นอัตโนมัติ)</p>
+  <div class="cs-pad-canvas-wrap">
+   <canvas id="csPadCv" class="cs-pad-canvas" width="720" height="280"></canvas>
+   <div class="cs-pad-guide"><span>✕ เซ็นชื่อตรงนี้</span><span>ปากกาสีน้ำเงิน</span></div>
+  </div>
+  <div class="cs-pad-prev">
+   <div class="cs-pad-prev-lbl"><b>ตัวอย่างในช่อง Check Sheet</b><div style="font-size:11.5px;margin-top:2px">${esc(tName(u))} · ${sigDateNow()}</div></div>
+   <div class="cs-pad-prev-cell"><div class="cs-sig-inner" id="csPadPrev"></div></div>
+  </div>
+  <div class="actions" style="margin-top:14px;justify-content:space-between">
+   <div style="display:flex;gap:6px">
+    <button type="button" class="btn sm" id="csPadClr">ล้างเส้น</button>
+    <button type="button" class="btn sm" id="csPadAuto">ใช้ตัวเขียนอัตโนมัติ</button>
+   </div>
+   <div style="display:flex;gap:6px">
+    <button type="button" class="btn sm" id="csPadX">ยกเลิก</button>
+    <button type="button" class="btn sm pri" id="csPadSave">บันทึกลายเซ็น</button>
+   </div>
+  </div>
+ </div>`;
+ document.body.appendChild(d);
+ const cv=d.querySelector('#csPadCv'),ctx=cv.getContext('2d'),prev=d.querySelector('#csPadPrev');
+ let strokes=[],cur=null,drawing=false,draftSvg=mySigSvg||'';
+ const buildPath=()=>{
+  if(!strokes.length)return '';
+  return strokes.map(pts=>{
+   if(!pts.length)return '';
+   if(pts.length===1)return `M${pts[0][0]},${pts[0][1]} L${pts[0][0]+1},${pts[0][1]}`;
+   let p=`M${pts[0][0]},${pts[0][1]}`;
+   for(let i=1;i<pts.length-1;i++){
+    const mx=((pts[i][0]+pts[i+1][0])/2).toFixed(1),my=((pts[i][1]+pts[i+1][1])/2).toFixed(1);
+    p+=` Q${pts[i][0]},${pts[i][1]} ${mx},${my}`;
+   }
+   const last=pts[pts.length-1];
+   return p+` L${last[0]},${last[1]}`;
+  }).join(' ');
+ };
+ const redraw=()=>{
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.strokeStyle='#163a8a';ctx.lineWidth=6;ctx.lineCap='round';ctx.lineJoin='round';
+  strokes.forEach(pts=>{
+   if(!pts.length)return;
+   ctx.beginPath();ctx.moveTo(pts[0][0]*2,pts[0][1]*2);
+   for(let i=1;i<pts.length-1;i++){
+    const mx=(pts[i][0]+pts[i+1][0]),my=(pts[i][1]+pts[i+1][1]);
+    ctx.quadraticCurveTo(pts[i][0]*2,pts[i][1]*2,mx,my);
+   }
+   const last=pts[pts.length-1];
+   ctx.lineTo(last[0]*2,last[1]*2);ctx.stroke();
+  });
+ };
+ const paintPrev=()=>{
+  prev.innerHTML=renderSigMark({name:tName(u),date:sigDateNow(),svg:draftSvg},0,'by');
+ };
+ const ptOf=e=>{
+  const r=cv.getBoundingClientRect();
+  return [Math.round(((e.clientX-r.left)/r.width)*360),Math.round(((e.clientY-r.top)/r.height)*140)];
+ };
+ cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);drawing=true;cur=[ptOf(e)];strokes.push(cur);redraw();};
+ cv.onpointermove=e=>{
+  if(!drawing||!cur)return;
+  const pt=ptOf(e),last=cur[cur.length-1];
+  if(Math.hypot(pt[0]-last[0],pt[1]-last[1])<2)return;
+  cur.push(pt);redraw();draftSvg=buildPath();paintPrev();
+ };
+ const endDraw=()=>{if(!drawing)return;drawing=false;cur=null;draftSvg=buildPath();paintPrev();};
+ cv.onpointerup=endDraw;cv.onpointercancel=endDraw;
+ d.querySelector('#csPadClr').onclick=()=>{strokes=[];draftSvg='';redraw();paintPrev();};
+ d.querySelector('#csPadAuto').onclick=()=>{strokes=[];draftSvg='';redraw();paintPrev();toast('เปลี่ยนเป็นลายเซ็นตัวเขียนอัตโนมัติแล้ว (กดบันทึกเพื่อยืนยัน)');};
+ d.querySelector('#csPadX').onclick=()=>d.remove();
+ d.onclick=e=>{if(e.target===d)d.remove();};
+ d.querySelector('#csPadSave').onclick=async e=>{
+  const btn=e.target;btn.disabled=true;
+  const svgToSave=validSvgPath(draftSvg)?draftSvg:'';
+  try{
+   if(FB&&FB.db){
+    await FB.db.collection('store').doc(`md__cs_sig__${safeKey(u.code)}`).set({app:'cs_sig',code:u.code,name:tName(u),svg:svgToSave,updatedAt:new Date().toISOString()});
+   }
+   mySigSvg=svgToSave;
+   d.remove();
+   toast(svgToSave?'บันทึกลายเซ็นที่วาดแล้ว — กดเซ็นช่องใดก็ได้จะใช้ลายเซ็นนี้ทันที':'ตั้งค่าเป็นลายเซ็นตัวเขียนปากกาลูกลื่นอัตโนมัติแล้ว');
+  }catch(err){btn.disabled=false;toast(FB.msg(err));}
+ };
+ paintPrev();
+}
 
 window.stopCheckSheetListeners=stopCSListeners;
 })();

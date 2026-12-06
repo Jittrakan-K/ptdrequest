@@ -106,15 +106,34 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 .cs-sig-hdr{background:#ffffff!important;text-align:center;font-size:12px;font-weight:700!important;padding:3px 2px!important;height:21px}
 .cs-sig-hdr.curm{box-shadow:inset 0 2px 0 #15366f}
 .cs-sig-foot{background:#ffffff!important;text-align:center;font-size:11px;font-weight:700!important;padding:3px 1px!important;height:21px;white-space:nowrap}
-.cs-sigcell{background:#ffffff!important;padding:2px!important;height:44px;text-align:center;vertical-align:middle;user-select:none}
+.cs-sigcell{background:#ffffff!important;padding:1px 2px!important;height:46px;text-align:center;vertical-align:middle;user-select:none;overflow:hidden}
 .cs-sigcell.can{cursor:pointer;transition:background-color .14s}
 .cs-sigcell.can:hover{background:#eff6ff!important}
-.cs-sigcell.signed{background:#f8fbff!important}
-.cs-sig-inner{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:38px;line-height:1.18}
-.cs-sig-name{font-size:11px;font-weight:700;color:#15366f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:72px}
-.cs-sig-date{font-size:10px;font-weight:400;color:#000000;white-space:nowrap}
-.cs-sig-ph{font-size:10px;color:#cbd5e1;opacity:0;transition:opacity .14s}
+.cs-sigcell.signed{background:#ffffff!important}
+.cs-sigcell.signed.can:hover{background:#f5f8ff!important}
+.cs-sig-inner{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:42px;line-height:1}
+.cs-sig-mark{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;max-width:100%;transform:rotate(var(--rot,-4deg)) skewX(-5deg);transform-origin:center center}
+.cs-sig-name{font-family:"Caveat","Segoe Script","Lucida Handwriting","Brush Script MT",cursive!important;font-size:17px;font-weight:700;color:#163a8a!important;letter-spacing:.15px;line-height:.92;white-space:nowrap;max-width:74px;overflow:visible}
+.cs-sig-name.sm{font-size:14.5px}
+.cs-sig-name.xs{font-size:12.5px}
+.cs-sig-name.th{font-family:"Charm","Caveat","Tahoma",cursive!important;font-size:13.5px;line-height:1.05}
+.cs-sig-name.th.sm{font-size:11.5px}
+.cs-sig-swash{display:block;width:58px;height:7px;margin-top:-1px;overflow:visible}
+.cs-sig-swash path{fill:none;stroke:#163a8a;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;opacity:.88}
+.cs-sig-drawn{display:block;width:68px;height:25px;overflow:visible;margin-bottom:1px}
+.cs-sig-drawn path{fill:none;stroke:#163a8a;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round}
+.cs-sig-date{font-family:"Caveat","Segoe Script",cursive!important;font-size:11px;font-weight:600;color:#1d4396!important;letter-spacing:.2px;line-height:1;margin-top:1px;white-space:nowrap;transform:rotate(var(--drot,-1.5deg))}
+.cs-sig-ph{font-size:10px;color:#94a3b8;opacity:0;transition:opacity .14s;font-family:"Calibri","Tahoma",sans-serif}
 .cs-sigcell.can:hover .cs-sig-ph{opacity:1;color:#2563eb}
+
+/* Custom Signature Drawing Pad Modal */
+.cs-pad-box{max-width:460px!important;width:100%}
+.cs-pad-canvas-wrap{position:relative;border:1.5px dashed var(--line2);border-radius:12px;background:#ffffff;overflow:hidden;margin:10px 0 8px;touch-action:none}
+.cs-pad-canvas{display:block;width:100%;height:140px;cursor:crosshair;touch-action:none}
+.cs-pad-guide{position:absolute;left:18px;right:18px;bottom:28px;border-bottom:1px dashed #cbd5e1;pointer-events:none;font-size:11px;color:#94a3b8;display:flex;justify-content:space-between;padding-bottom:2px}
+.cs-pad-prev{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:10px;background:var(--hz-bg);border:1px solid var(--line);margin-top:8px}
+.cs-pad-prev-lbl{font-size:12.5px;color:var(--hz-label)}
+.cs-pad-prev-cell{width:82px;height:48px;background:#ffffff;border:1px solid #000000;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
 
 /* Footer: Abnormal Detail Table (Excel A26:V30 = 57%) + Side-by-side Remark Legend (Excel X26:AQ28) */
 .cs-foot-grid{display:grid;grid-template-columns:57% minmax(0,1fr);gap:24px;align-items:start}
