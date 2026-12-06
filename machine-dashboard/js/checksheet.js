@@ -32,54 +32,35 @@ let mySigLoadedFor='';
 
 const sigHash=str=>[...String(str||'')].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
 const validSvgPath=d=>typeof d==='string'&&d.length>4&&d.length<14000&&/^[MLQCHVZz0-9.,\s-]+$/.test(d);
-function sigNameTspans(name,isTh,seed){
+function sigNameTspans(name,isTh){
  if(isTh)return esc(name);
- // Natural ballpoint signature: expressive tall capitals + subtle per-letter organic baseline movement
- let idx=0;
  return name.split(/(\s+)/).map(tok=>{
   if(!tok||/^\s+$/.test(tok))return tok;
-  return [...tok].map(ch=>{
-   idx++;
-   const isCap=/[A-Z]/.test(ch);
-   const dy=((((seed+idx*13)%5)-2)*0.3).toFixed(1);
-   return isCap
-    ?`<tspan class="cs-sig-cap" dy="${dy}">${esc(ch)}</tspan>`
-    :`<tspan dy="${dy}">${esc(ch)}</tspan>`;
-  }).join('');
- }).join('');
-}
-function sigDateTspans(dt,seed){
- return [...dt].map((ch,i)=>{
-  const dy=((((seed*7+i*17+ch.charCodeAt(0))%5)-2)*0.35).toFixed(1);
-  return `<tspan dy="${dy}">${esc(ch)}</tspan>`;
+  if(/^[A-Z]\.?$/.test(tok))return `<tspan class="cs-sig-cap">${esc(tok)}</tspan>`;
+  if(/^[A-Z]/.test(tok))return `<tspan class="cs-sig-cap">${esc(tok[0])}</tspan>${esc(tok.slice(1))}`;
+  return esc(tok);
  }).join('');
 }
 function renderSigMark(s,mi,kind){
  const name=String(s.name||'').trim();
  const dt=String(s.date||'').trim();
  const h=sigHash(`${name}|${mi}|${kind}`);
- const rot=(-1.1+((h%23)/10)).toFixed(1);
- const drot=(-0.7+(((h>>3)%15)/10)).toFixed(1);
- const fid=`csInk_${kind}_${mi}_${h%997}`;
- const inkDef=`<defs><filter id="${fid}" x="-6%" y="-12%" width="112%" height="124%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="${(h%89)+3}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="0.55" xChannelSelector="R" yChannelSelector="G"/></filter></defs>`;
+ const rot=(-1.0+((h%21)/10)).toFixed(1);
+ const drot=(-0.5+(((h>>3)%11)/10)).toFixed(1);
  if(validSvgPath(s.svg)){
-  return `<svg class="cs-sig-svg" viewBox="0 0 116 58" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">${inkDef}
-   <g filter="url(#${fid})">
-    <g transform="translate(7,2) scale(0.283,0.24)"><path class="cs-sig-drawn-p" d="${s.svg}"/></g>
-    <text class="cs-sig-dt" x="58" y="52" text-anchor="middle" textLength="94" lengthAdjust="spacingAndGlyphs" transform="rotate(${drot} 58 52)">${sigDateTspans(dt,h)}</text>
-   </g>
+  return `<svg class="cs-sig-svg" viewBox="0 0 116 58" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
+   <g transform="translate(7,2) scale(0.283,0.24)"><path class="cs-sig-drawn-p" d="${s.svg}"/></g>
+   <text class="cs-sig-dt" x="58" y="52" text-anchor="middle" textLength="90" lengthAdjust="spacingAndGlyphs" transform="rotate(${drot} 58 52)">${esc(dt)}</text>
   </svg>`;
  }
  const isTh=/[ก-๙]/.test(name);
  const len=name.length;
- const fs=isTh?(len>11?15:len>8?17.5:19.5):(len>14?18.5:len>11?20.5:len>8?22.5:24);
- const spanW=len<=6?76:len<=9?88:96;
- const dtW=Math.min(96,Math.max(82,spanW));
- return `<svg class="cs-sig-svg" viewBox="0 0 116 58" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">${inkDef}
-  <g filter="url(#${fid})">
-   <text class="cs-sig-nm${isTh?' th':''}" x="58" y="30" text-anchor="middle" font-size="${fs}" textLength="${spanW}" lengthAdjust="spacingAndGlyphs" transform="rotate(${rot} 58 27)">${sigNameTspans(name,isTh,h)}</text>
-   <text class="cs-sig-dt" x="58" y="52" text-anchor="middle" textLength="${dtW}" lengthAdjust="spacingAndGlyphs" transform="rotate(${drot} 58 52)">${sigDateTspans(dt,h)}</text>
-  </g>
+ const fs=isTh?(len>11?15:len>8?17.5:19.5):(len>14?17.5:len>11?19.5:len>8?21.5:23);
+ const spanW=len<=6?74:len<=9?88:96;
+ const dtW=Math.min(94,Math.max(82,spanW-2));
+ return `<svg class="cs-sig-svg" viewBox="0 0 116 58" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
+  <text class="cs-sig-nm${isTh?' th':''}" x="58" y="31" text-anchor="middle" font-size="${fs}" textLength="${spanW}" lengthAdjust="spacingAndGlyphs" transform="rotate(${rot} 58 28)">${sigNameTspans(name,isTh)}</text>
+  <text class="cs-sig-dt" x="58" y="52" text-anchor="middle" textLength="${dtW}" lengthAdjust="spacingAndGlyphs" transform="rotate(${drot} 58 52)">${esc(dt)}</text>
  </svg>`;
 }
 function loadMySignature(){
