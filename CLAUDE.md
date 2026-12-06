@@ -1,0 +1,74 @@
+# CLAUDE.md — Multi-Agent Sync & Project Guide (Production Technology)
+
+This repository (`Jittrakan-K/ptdrequest`) is worked on continuously across **multiple machines and multiple AI agents (Claude Code and Antigravity)**. Both GitHub Pages and Firebase Hosting (`pt-job-request`) serve the live site, and all deployments share one live Firestore database (`pt-job-request`).
+
+---
+
+## 1. Mandatory Pre-Work Sync (ALWAYS run first!)
+
+Before inspecting code to make changes or editing any file in a new session:
+
+1. Check working tree status: `git status --short`
+2. Pull the latest commits from other machines/agents:
+   - `git pull --rebase origin main`
+   - On Windows, if `schannel` TLS fails because `GIT_SSL_CAINFO` is set, use:
+     `git -c http.sslBackend=openssl pull --rebase origin main`
+3. If there are local uncommitted edits, review `git diff --stat` and never discard work from another session without asking the user.
+
+**CRITICAL RULE:** Never run `firebase deploy` from an outdated local branch. Always ensure local `main` is synced with and pushed to `origin/main` **before** deploying to Firebase so newer changes from another machine/agent are never overwritten.
+
+---
+
+## 2. Project Architecture Quick Reference
+
+- **Live URLs:**
+  - Firebase Hosting: `https://pt-job-request.web.app` (Firebase project: `pt-job-request`)
+  - GitHub Pages: `https://jittrakan-k.github.io/ptdrequest/`
+  - GitHub Remote: `https://github.com/Jittrakan-K/ptdrequest.git` (`main` branch)
+- **Root Launcher:**
+  - `index.html`, `shared/launcher.css`, `shared/launcher.js` — Main Menu linking to **Machine** (`machine-dashboard/`) and **Design** (`pt-workspace/`).
+- **Machine System (`machine-dashboard/`):**
+  - `index.html`, `js/app.js`, `js/data.js`, `js/export.js`, `css/style.css`, `css/dash.css`
+  - Public repair request form (`MR{YY}-0001`), live camera + unlimited photo uploads, Overview Dashboard (KPIs, 4-state soft pastel open-job queue with PNG snapshot, 3-factory Donut/Pie charts, TV Full-Screen fit mode), Teams/Email webhooks, Excel report export, User Management (shared `ROLES`: `admin`, `supervisor`, `tech`, `design`, `tooling`, `viewer`).
+  - **TPM Check Sheet (`QR-PT-046-D`):** `js/checksheets-data.js` (35 Ferrule Technician sheets), `js/checksheet.js`, `css/checksheet.css`. Faithful 43-column Excel layout (`Calibri` + `Tahoma`, `#D9D9D9` fills with `print-color-adjust: exact`, crisp `#000000` borders), 1-click blue ballpoint handwritten signatures (`Caveat`/`Charm` + SVG flourish) + optional custom hand-drawn SVG signature pad stored in `store/md__cs_sig__{code}`.
+  - **Note:** The legacy `cmms/` module was intentionally removed at the user's request — do **not** re-add `machine-dashboard/cmms/`.
+- **Design System (`pt-workspace/`):**
+  - `index.html`, `js/app.js`, `js/data.js` (743 `ASSET_LIST` + 375 historical `IMPORT` records), `css/style.css`, `css/hz.css`.
+  - Dedicated Design & Fabrication Job Request app sharing Auth/Users (`users`, `logins`, `config/app`) with Machine.
+  - Live jobs live in `store/ds__jobs__y{YY}_{0..7}` with atomic `counters/{PRE}-J{YY}`; Viewer Step `03`/`06` approvals & comments write to `/designActions/{id}`; live camera + gallery photos + SharePoint/OneDrive links.
+- **Shared Layer (`shared/`):**
+  - `firebase-config.js`, `fb.js` (`FB.Store`, `FB.photos` with `delByApp('md'|'ds')`), `chrome.js`, `icons.js`, `tokens.css`, `theme.css`, `chrome.css`, `loader.css`.
+  - Note: `shared/theme.css` sets `th { color: var(--muted) !important }` globally, so formal paper print views (like `checksheet.css`) explicitly override `color: #000000 !important`.
+- **Security Rules:**
+  - `firestore.rules` — protects `users`, `logins`, `config`, `counters`, `store` (`md__*` = `isStaff()`, `ds__*` = `isDesignStaff()`, `ws__*` = `isAdmin()`), `designActions`, and `photos`.
+
+---
+
+## 3. Mandatory Post-Change Verification & Auto-Deploy Workflow
+
+Whenever you finish implementing a requested change (unless the user explicitly asks to keep it local):
+
+1. **Verify before committing:**
+   - Run `node --check <modified.js>` on every edited JavaScript file.
+   - Bump static cache-busting query strings (`?v=YYYYMMDDx`) consistently in any HTML file referencing modified CSS/JS files.
+   - Check `git status --short` and `git diff --stat`. **Never** stage or commit `.firebase/`, `*.zip`, `.env`, credentials, or temporary files.
+2. **Sync, Commit & Push to GitHub (`origin main`) FIRST:**
+   - Stage only intended project files (avoid blind `git add -A` when untracked local files like `*.zip` exist).
+   - Commit with a clear, concise summary message.
+   - Push to `origin main` (use `git -c http.sslBackend=openssl push origin main` on Windows if `schannel` fails). If rejected because another machine pushed first, `git pull --rebase origin main`, re-verify, then push.
+3. **Deploy to Firebase (`pt-job-request`) AFTER pushing to GitHub:**
+   - On Windows PowerShell, call `firebase.cmd` explicitly (not bare `firebase`, which hits `firebase.ps1` ExecutionPolicy).
+   - If `firestore.rules` changed → run `firebase.cmd deploy` (deploys both Firestore rules and Hosting).
+   - Otherwise, if hosted web files changed (`index.html`, `machine-dashboard/`, `pt-workspace/`, `shared/`, `firebase.json`) → run `firebase.cmd deploy --only hosting`.
+   - If only `CLAUDE.md`, `.agents/`, `docs/`, or `README.md` changed → skip Hosting deploy (all ignored by `firebase.json`).
+   - If Firebase CLI reports `No authorized accounts`, notify the user to run `firebase.cmd login` — never silently skip deployment.
+4. **Report status clearly:**
+   - Always include the short Git commit hash pushed to GitHub (`https://github.com/Jittrakan-K/ptdrequest`) and the Firebase deploy result (`https://pt-job-request.web.app`).
+
+---
+
+## 4. Windows Environment Notes
+
+- Shell may be Windows PowerShell 5.1: avoid `&&` / `||` chaining (use `;` and check `$LASTEXITCODE`).
+- Always invoke Firebase CLI via `firebase.cmd` (fallback: `"$env:LocalAppData\Programs\node\firebase.cmd"`).
+- Keep responses concise and in Thai when the user writes in Thai.
