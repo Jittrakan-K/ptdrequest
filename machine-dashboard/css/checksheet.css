@@ -106,23 +106,18 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 .cs-sig-hdr{background:#ffffff!important;text-align:center;font-size:12px;font-weight:700!important;padding:3px 2px!important;height:21px}
 .cs-sig-hdr.curm{box-shadow:inset 0 2px 0 #15366f}
 .cs-sig-foot{background:#ffffff!important;text-align:center;font-size:11px;font-weight:700!important;padding:3px 1px!important;height:21px;white-space:nowrap}
-.cs-sigcell{background:#ffffff!important;padding:1px 2px!important;height:46px;text-align:center;vertical-align:middle;user-select:none;overflow:hidden}
+.cs-sigcell{background:#ffffff!important;padding:2px 3px!important;height:46px;text-align:center;vertical-align:middle;user-select:none;overflow:hidden}
 .cs-sigcell.can{cursor:pointer;transition:background-color .14s}
 .cs-sigcell.can:hover{background:#eff6ff!important}
 .cs-sigcell.signed{background:#ffffff!important}
 .cs-sigcell.signed.can:hover{background:#f5f8ff!important}
-.cs-sig-inner{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:42px;line-height:1}
-.cs-sig-mark{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;max-width:100%;transform:rotate(var(--rot,-4deg)) skewX(-5deg);transform-origin:center center}
-.cs-sig-name{font-family:"Caveat","Segoe Script","Lucida Handwriting","Brush Script MT",cursive!important;font-size:17px;font-weight:700;color:#163a8a!important;letter-spacing:.15px;line-height:.92;white-space:nowrap;max-width:74px;overflow:visible}
-.cs-sig-name.sm{font-size:14.5px}
-.cs-sig-name.xs{font-size:12.5px}
-.cs-sig-name.th{font-family:"Charm","Caveat","Tahoma",cursive!important;font-size:13.5px;line-height:1.05}
-.cs-sig-name.th.sm{font-size:11.5px}
-.cs-sig-swash{display:block;width:58px;height:7px;margin-top:-1px;overflow:visible}
-.cs-sig-swash path{fill:none;stroke:#163a8a;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;opacity:.88}
-.cs-sig-drawn{display:block;width:68px;height:25px;overflow:visible;margin-bottom:1px}
-.cs-sig-drawn path{fill:none;stroke:#163a8a;stroke-width:4.4;stroke-linecap:round;stroke-linejoin:round}
-.cs-sig-date{font-family:"Caveat","Segoe Script",cursive!important;font-size:11px;font-weight:600;color:#1d4396!important;letter-spacing:.2px;line-height:1;margin-top:1px;white-space:nowrap;transform:rotate(var(--drot,-1.5deg))}
+.cs-sig-inner{display:flex;align-items:center;justify-content:center;width:100%;height:42px;overflow:hidden}
+.cs-sig-svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden}
+.cs-sig-nm{font-family:"Caveat","Segoe Script","Lucida Handwriting",cursive!important;font-weight:700;fill:#1b3d8f;letter-spacing:.2px}
+.cs-sig-nm .cs-sig-cap{font-size:1.34em;font-weight:700}
+.cs-sig-nm.th{font-family:"Charm","Caveat","Tahoma",cursive!important;font-weight:700;letter-spacing:0}
+.cs-sig-dt{font-family:"Caveat","Segoe Script",cursive!important;font-size:15.5px;font-weight:600;fill:#1b3d8f;letter-spacing:.3px}
+.cs-sig-drawn-p{fill:none;stroke:#1b3d8f;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 .cs-sig-ph{font-size:10px;color:#94a3b8;opacity:0;transition:opacity .14s;font-family:"Calibri","Tahoma",sans-serif}
 .cs-sigcell.can:hover .cs-sig-ph{opacity:1;color:#2563eb}
 

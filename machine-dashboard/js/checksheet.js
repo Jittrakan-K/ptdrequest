@@ -30,28 +30,39 @@ let csDirty=false;
 let mySigSvg=''; // optional custom hand-drawn SVG path for the current user
 let mySigLoadedFor='';
 
-const SIG_SWASHES=[
- 'M3,7 Q26,2 56,5 T85,2',
- 'M5,6 C24,9 48,2 83,5',
- 'M4,8 Q40,2 82,6 M65,8 Q75,6 84,3',
- 'M6,7 Q34,4 62,6 Q75,7 85,2'
-];
 const sigHash=str=>[...String(str||'')].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
 const validSvgPath=d=>typeof d==='string'&&d.length>4&&d.length<14000&&/^[MLQCHVZz0-9.,\s-]+$/.test(d);
+function sigNameTspans(name,isTh){
+ if(isTh)return esc(name);
+ // Emphasize leading capital initials (e.g. "S" and "S." in "Suparat S.") like a real hand-signed signature
+ return name.split(/(\s+)/).map(tok=>{
+  if(!tok||/^\s+$/.test(tok))return tok;
+  if(/^[A-Z]\.?$/.test(tok))return `<tspan class="cs-sig-cap">${esc(tok)}</tspan>`;
+  if(/^[A-Z]/.test(tok))return `<tspan class="cs-sig-cap">${esc(tok[0])}</tspan>${esc(tok.slice(1))}`;
+  return esc(tok);
+ }).join('');
+}
 function renderSigMark(s,mi,kind){
  const name=String(s.name||'').trim();
  const dt=String(s.date||'').trim();
  const h=sigHash(`${name}|${mi}|${kind}`);
- const rot=(-2.5-(h%36)/10).toFixed(1)+'deg';
- const drot=(-0.8-((h>>3)%18)/10).toFixed(1)+'deg';
+ const rot=(-1.2+((h%25)/10)).toFixed(1);
+ const drot=(-0.8+(((h>>3)%17)/10)).toFixed(1);
  if(validSvgPath(s.svg)){
-  return `<svg class="cs-sig-drawn" viewBox="0 0 360 140" aria-hidden="true"><path d="${s.svg}"/></svg><span class="cs-sig-date" style="--drot:${drot}">${esc(dt)}</span>`;
+  return `<svg class="cs-sig-svg" viewBox="0 0 116 58" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
+   <g transform="translate(7,2) scale(0.283,0.25)"><path class="cs-sig-drawn-p" d="${s.svg}"/></g>
+   <text class="cs-sig-dt" x="58" y="51" text-anchor="middle" transform="rotate(${drot} 58 51)">${esc(dt)}</text>
+  </svg>`;
  }
  const isTh=/[ก-๙]/.test(name);
  const len=name.length;
- const szCls=isTh?(len>11?' th sm':' th'):(len>13?' xs':len>10?' sm':'');
- const sw=SIG_SWASHES[sigHash(name)%SIG_SWASHES.length];
- return `<span class="cs-sig-mark" style="--rot:${rot}"><span class="cs-sig-name${szCls}">${esc(name)}</span><svg class="cs-sig-swash" viewBox="0 0 88 10" aria-hidden="true"><path d="${sw}"/></svg></span><span class="cs-sig-date" style="--drot:${drot}">${esc(dt)}</span>`;
+ const fs=isTh?(len>11?14.5:len>8?17:19):(len>14?16:len>11?18.5:len>8?21.5:24);
+ const estW=len*fs*(isTh?0.56:0.53);
+ const fitAttr=estW>100?` textLength="100" lengthAdjust="spacingAndGlyphs"`:'';
+ return `<svg class="cs-sig-svg" viewBox="0 0 116 58" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
+  <text class="cs-sig-nm${isTh?' th':''}" x="58" y="31" text-anchor="middle" font-size="${fs}"${fitAttr} transform="rotate(${rot} 58 27)">${sigNameTspans(name,isTh)}</text>
+  <text class="cs-sig-dt" x="58" y="52" text-anchor="middle" transform="rotate(${drot} 58 52)">${esc(dt)}</text>
+ </svg>`;
 }
 function loadMySignature(){
  const u=meUser();if(!u||!u.code||!FB||!FB.db||mySigLoadedFor===u.code)return;
