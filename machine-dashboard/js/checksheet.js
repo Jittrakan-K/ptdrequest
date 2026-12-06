@@ -465,6 +465,7 @@ window.vCheckSheet=function(){
    <div class="cs-head-r">
     <span class="cs-savest" id="csSaveSt">พร้อมใช้งาน</span>
     ${(canEditCS()||canCheckSign())?`<button type="button" class="btn sm" id="csSigPadBtn" title="วาดหรือตั้งค่าลายเซ็นส่วนตัว">ลายเซ็นของฉัน</button>`:''}
+    ${canEditCS()?`<button type="button" class="btn sm bad" id="csResetBtn" title="รีเซ็ตข้อมูล Check Sheet กลับเป็นค่าว่าง">${ico('trash')}รีเซ็ตข้อมูล</button>`:''}
     ${canEditCS()?`<button type="button" class="btn sm pri" id="csSaveBtn">${ico('save')}บันทึก</button>`:''}
     <button type="button" class="btn sm" id="csPrintBtn">${ico('doc')}พิมพ์ / PDF</button>
    </div>
@@ -500,6 +501,7 @@ window.bindCheckSheet=function(){
  const saveBtn=document.getElementById('csSaveBtn');
  const prtBtn=document.getElementById('csPrintBtn');
  const padBtn=document.getElementById('csSigPadBtn');
+ const rstBtn=document.getElementById('csResetBtn');
 
  if(srch)srch.oninput=()=>{
   csQ=srch.value;
@@ -522,10 +524,67 @@ window.bindCheckSheet=function(){
  if(saveBtn)saveBtn.onclick=()=>saveCSNow();
  if(prtBtn)prtBtn.onclick=()=>{if(csDirty)saveCSNow();window.print();};
  if(padBtn)padBtn.onclick=()=>openSigPad();
+ if(rstBtn)rstBtn.onclick=()=>openResetCSDialog();
 
  paintCSStatusStrip();
  listenCurrentSheet();
 };
+
+function openResetCSDialog(){
+ const sh=sheetOf(csWi);if(!sh||!canEditCS())return;
+ const isAdm=typeof has==='function'&&has('admin');
+ const d=document.createElement('div');d.className='dlg';
+ d.innerHTML=`<div class="box" style="max-width:440px">
+  <h2 style="margin:0 0 6px">รีเซ็ตข้อมูล Check Sheet</h2>
+  <p class="m" style="margin:0 0 10px">ล้างติ๊กตรวจ (PASS / FAIL / Not Operate), ลายเซ็น (By / CHECK) และบันทึกอาการผิดปกติทั้งหมดของแผ่นนี้กลับเป็นค่าว่าง:<br><b>${esc(sh.wi)} · ${esc(csMachine)} · ปี ${esc(csYear)}</b></p>
+  <div class="actions" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+   ${isAdm?`<button type="button" class="btn sm bad" id="csRstAll" title="ล้างข้อมูล Check Sheet ทุกเครื่องทุกปี (ไม่กระทบงานซ่อมและลายเซ็นส่วนตัว)">ล้างทุกแผ่นทั้งหมด</button>`:'<span></span>'}
+   <div style="display:flex;gap:6px">
+    <button type="button" class="btn sm" id="csRstX">ยกเลิก</button>
+    <button type="button" class="btn sm pri" id="csRstOne">รีเซ็ตแผ่นนี้</button>
+   </div>
+  </div>
+ </div>`;
+ document.body.appendChild(d);
+ d.onclick=e=>{if(e.target===d)d.remove();};
+ d.querySelector('#csRstX').onclick=()=>d.remove();
+ d.querySelector('#csRstOne').onclick=async e=>{
+  const btn=e.target;btn.disabled=true;
+  clearTimeout(csSaveTimer);csSaveTimer=0;csDirty=false;
+  const id=docIdOf(sh.wi,csMachine,csYear);
+  try{
+   if(FB&&FB.db)await FB.db.collection('store').doc(id).delete();
+   csRec=blankRec(sh,csMachine,csYear);
+   delete csIndex[id];
+   paintCSSheet();
+   paintCSStatusStrip();
+   setSaveBadge('รีเซ็ตแล้ว','ok');
+   d.remove();
+   toast(`รีเซ็ตข้อมูล ${sh.wi} (${csMachine}) เรียบร้อยแล้ว`);
+  }catch(err){btn.disabled=false;toast(FB.msg(err));}
+ };
+ const allBtn=d.querySelector('#csRstAll');
+ if(allBtn)allBtn.onclick=async e=>{
+  if(!allBtn.dataset.ok){allBtn.dataset.ok='1';allBtn.textContent='กดอีกครั้งเพื่อยืนยันล้างทุกแผ่น';return;}
+  allBtn.disabled=true;
+  clearTimeout(csSaveTimer);csSaveTimer=0;csDirty=false;
+  try{
+   let n=0;
+   if(FB&&FB.db){
+    const snap=await FB.db.collection('store').where('app','==','cs').get();
+    const refs=snap.docs.map(x=>x.ref);n=refs.length;
+    for(let i=0;i<refs.length;i+=400){const b=FB.db.batch();refs.slice(i,i+400).forEach(r=>b.delete(r));await b.commit();}
+   }
+   csIndex={};
+   csRec=blankRec(sh,csMachine,csYear);
+   paintCSSheet();
+   paintCSStatusStrip();
+   setSaveBadge('รีเซ็ตทั้งหมดแล้ว','ok');
+   d.remove();
+   toast(`ล้างข้อมูล Check Sheet ทั้งหมดแล้ว (${n} แผ่น)`);
+  }catch(err){allBtn.disabled=false;toast(FB.msg(err));}
+ };
+}
 
 function openSigPad(){
  const u=meUser();if(!u||!u.code)return;
