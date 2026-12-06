@@ -37,7 +37,8 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 
 /* Paper Sheet Wrapper — Exact 1:1 QR-PT-046-D (TECHNICIAN) Excel proportions, Calibri+Tahoma typography, #D9D9D9 fills & crisp black borders */
 .cs-stage{width:100%;overflow-x:auto;padding-bottom:8px}
-.cs-paper{width:100%;min-width:1420px;background:#ffffff;color:#000000;border:1px solid #cbd5e1;border-radius:10px;padding:18px 22px 16px;box-shadow:0 12px 32px -18px rgba(15,23,42,.16);font-family:"Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif;line-height:1.28}
+.cs-paper{width:100%;min-width:1420px;background:#ffffff;color:#000000;border:1px solid #cbd5e1;border-radius:10px;padding:18px 22px 16px;box-shadow:0 12px 32px -18px rgba(15,23,42,.16);font-family:"Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif;line-height:1.28;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.cs-paper *{ -webkit-print-color-adjust:exact;print-color-adjust:exact }
 .cs-paper table{font-family:inherit;color:#000000}
 .cs-paper th,.cs-paper td{color:#000000!important;font-family:"Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif}
 .cs-docno{text-align:right;font-size:11px;font-weight:400;color:#000000;line-height:1.2;margin-bottom:2px}
@@ -152,10 +153,13 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
   body.v-checksheet .app{display:block!important;height:auto!important}
   body.v-checksheet main#main{padding:0!important;margin:0!important;max-width:none!important;zoom:1!important}
   body.v-checksheet .cs-stage{overflow:visible!important;padding:0!important}
+  body.v-checksheet .cs-paper,body.v-checksheet .cs-paper *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
   body.v-checksheet .cs-paper{min-width:0!important;width:100%!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;zoom:.86}
+  body.v-checksheet .cs-meta-l th,body.v-checksheet .cs-meta-l td,body.v-checksheet .cs-meta-r th,body.v-checksheet .cs-mhead th,body.v-checksheet .cs-shead th.cs-sub,body.v-checksheet .cs-secrow td,body.v-checksheet .cs-ab-tbl th{background-color:#d9d9d9!important;background:#d9d9d9!important;color:#000000!important}
+  body.v-checksheet .cs-mhead th.curm,body.v-checksheet .cs-sig-hdr.curm{box-shadow:none!important}
+  body.v-checksheet .cs-sig-hdr.curm{background-color:#ffffff!important;background:#ffffff!important;color:#000000!important}
   body.v-checksheet .cs-sig-ph{display:none!important}
-  body.v-checksheet .cs-mhead th.curm,body.v-checksheet .cs-shead th.curm,body.v-checksheet .cs-sig-hdr.curm{background:#d9dde4!important;color:#0f172a!important}
-  body.v-checksheet .cs-chk.p.on{background:#dcfce7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  body.v-checksheet .cs-chk.f.on{background:#fee2e2!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  body.v-checksheet .cs-chk.n.on{background:#e2e8f0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.v-checksheet .cs-chk.p.on{background:#dcfce7!important;color:#15803d!important}
+  body.v-checksheet .cs-chk.f.on{background:#fee2e2!important;color:#b91c1c!important}
+  body.v-checksheet .cs-chk.n.on{background:#e2e8f0!important;color:#334155!important}
 }
