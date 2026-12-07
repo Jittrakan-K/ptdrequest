@@ -33,31 +33,18 @@ let mySigLabel=''; // optional custom display signature text (e.g. 'Jittrakan K.
 let mySigLoadedFor='';
 
 const SIG_STYLES=[
- {id:'fine',  label:'Fine Cursive',     desc:'เส้นบางเรียบหรู (แบบ Jittrakan K., Sarawut I.)', w:0.42},
- {id:'brush', label:'Bold Brush',       desc:'พู่กันหนาชัด (แบบ Voravit C., Nawapon M., Naruebodee)', w:0.50},
- {id:'flow',  label:'Flowing Script',   desc:'ตัวเขียนพลิ้วต่อเนื่อง (แบบ sutthinan k., Sutthipong M.)', w:0.44},
- {id:'casual',label:'Classic Script',   desc:'ลายมือสุภาพอ่านง่าย (แบบ Nanthapong S.)', w:0.45},
- {id:'italic',label:'Executive Italic', desc:'ตัวเอียงคมชัดเป็นทางการ', w:0.50}
+ {id:'brush', label:'Bold Brush',       desc:'พู่กันหนาชัด (แบบ Voravit C., Nawapon M.)', w:0.46},
+ {id:'flow',  label:'Flowing Script',   desc:'ตัวเขียนพลิ้วต่อเนื่อง', w:0.44},
+ {id:'casual',label:'Classic Script',   desc:'ลายมือสุภาพอ่านง่าย', w:0.45},
+ {id:'italic',label:'Executive Italic', desc:'ตัวเอียงคมชัดเป็นทางการ', w:0.50},
+ {id:'fine',  label:'Fine Cursive',     desc:'เส้นบางเรียบหรู', w:0.42}
 ];
 const SIG_STYLE_MAP=Object.fromEntries(SIG_STYLES.map(s=>[s.id,s]));
 const SIG_PRESET_BY_NAME={
- jittrakan:{style:'fine'},
- sarawut:{style:'fine'},
- voravit:{style:'brush'},
- nawapon:{style:'brush'},
- naruebodee:{style:'brush'},
- sutthinan:{style:'flow',label:'sutthinan k.'},
- sutthipong:{style:'flow'},
- nanthapong:{style:'casual'}
+ sutthinan:{style:'brush',label:'sutthinan k.'}
 };
-const sigHash=str=>[...String(str||'')].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
 const validSvgPath=d=>typeof d==='string'&&d.length>4&&d.length<14000&&/^[MLQCHVZz0-9.,\s-]+$/.test(d);
-function defaultSigStyle(name){
- const first=String(name||'').trim().toLowerCase().split(/\s+/)[0];
- if(SIG_PRESET_BY_NAME[first])return SIG_PRESET_BY_NAME[first].style;
- const pool=['fine','brush','flow','casual'];
- return pool[sigHash(name)%pool.length];
-}
+function defaultSigStyle(){return 'brush';}
 function defaultSigLabel(name){
  const raw=String(name||'').trim();
  const first=raw.toLowerCase().split(/\s+/)[0];
@@ -69,47 +56,50 @@ function renderSigMark(s,mi,kind){
  const name=String(s.name||'').trim();
  const dt=String(s.date||'').trim();
  if(validSvgPath(s.svg)){
-  return `<svg class="cs-sig-svg" viewBox="0 0 120 60" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
+  return `<svg class="cs-sig-svg" viewBox="0 0 120 62" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
    <g transform="translate(8,1) scale(0.289,0.23)"><path class="cs-sig-drawn-p" d="${s.svg}"/></g>
-   <text class="cs-sig-dt" x="60" y="54" text-anchor="middle" font-size="16">${esc(dt)}</text>
+   <text class="cs-sig-dt" x="60" y="56" text-anchor="middle" font-size="20">${esc(dt)}</text>
   </svg>`;
  }
  const isTh=/[ก-๙]/.test(name);
- const stId=SIG_STYLE_MAP[s.style]?s.style:defaultSigStyle(name);
+ const stId=(s.styleV>=2&&SIG_STYLE_MAP[s.style])?s.style:defaultSigStyle(name);
  const st=SIG_STYLE_MAP[stId]||SIG_STYLES[0];
  const len=Math.max(4,name.length);
  const wFactor=isTh?0.48:st.w;
- const fs=Math.max(13,Math.min(25,Math.round(110/(len*wFactor))));
- return `<svg class="cs-sig-svg" viewBox="0 0 120 60" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
-  <text class="cs-sig-nm st-${stId}${isTh?' th':''}" x="60" y="29" text-anchor="middle" font-size="${fs}" data-fit="112">${esc(name)}</text>
-  <text class="cs-sig-dt" x="60" y="54" text-anchor="middle" font-size="16">${esc(dt)}</text>
+ const fs=Math.max(14,Math.min(26,Math.round(112/(len*wFactor))));
+ const xScale=stId==='brush'&&!isTh?0.92:1;
+ const tf=xScale!==1?` transform="translate(60,0) scale(${xScale},1) translate(-60,0)"`:'';
+ return `<svg class="cs-sig-svg" viewBox="0 0 120 62" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
+  <text class="cs-sig-nm st-${stId}${isTh?' th':''}" x="60" y="28" text-anchor="middle" font-size="${fs}" data-fit="112" data-sx="${xScale}"${tf}>${esc(name)}</text>
+  <text class="cs-sig-dt" x="60" y="56" text-anchor="middle" font-size="20">${esc(dt)}</text>
  </svg>`;
 }
 function fitSigTexts(root){
  if(!root)return;
  root.querySelectorAll('svg.cs-sig-svg').forEach(svg=>{
-  let targetW=94;
+  let targetW=98;
   const nmEl=svg.querySelector('text.cs-sig-nm[data-fit]');
   if(nmEl){
    const maxW=parseFloat(nmEl.getAttribute('data-fit'))||112;
-   const baseFs=parseFloat(nmEl.dataset.baseFs||nmEl.getAttribute('font-size'))||20;
+   const sx=parseFloat(nmEl.dataset.sx)||1;
+   const baseFs=parseFloat(nmEl.dataset.baseFs||nmEl.getAttribute('font-size'))||21;
    nmEl.dataset.baseFs=String(baseFs);
    nmEl.setAttribute('font-size',String(baseFs));
    try{
-    let w=nmEl.getComputedTextLength();
+    let w=nmEl.getComputedTextLength()*sx;
     if(w>maxW&&w>0){
-     const next=Math.max(11,+(baseFs*(maxW/w)).toFixed(1));
+     const next=Math.max(12,+(baseFs*(maxW/w)).toFixed(1));
      nmEl.setAttribute('font-size',String(next));
-     w=nmEl.getComputedTextLength();
+     w=nmEl.getComputedTextLength()*sx;
     }
-    if(w>0)targetW=Math.min(maxW,Math.max(54,w));
+    if(w>0)targetW=Math.min(maxW,Math.max(60,w));
    }catch(e){}
   }else{
    const p=svg.querySelector('path.cs-sig-drawn-p');
    if(p){
     try{
      const bw=p.getBBox().width*0.289;
-     if(bw>0)targetW=Math.min(110,Math.max(66,bw));
+     if(bw>0)targetW=Math.min(110,Math.max(68,bw));
     }catch(e){}
    }
   }
@@ -117,16 +107,15 @@ function fitSigTexts(root){
   if(dtEl){
    dtEl.removeAttribute('textLength');
    dtEl.removeAttribute('lengthAdjust');
-   dtEl.setAttribute('font-size','16');
+   dtEl.setAttribute('font-size','20');
    try{
     const curW=dtEl.getComputedTextLength();
     if(curW>0){
-     const idealFs=Math.max(11.5,Math.min(18.5,+(16*(targetW/curW)).toFixed(1)));
+     const idealFs=Math.max(12,Math.min(22.5,+(20*(targetW/curW)).toFixed(1)));
      dtEl.setAttribute('font-size',String(idealFs));
      const afterW=dtEl.getComputedTextLength();
-     if(afterW>0&&Math.abs(afterW-targetW)>1){
-      dtEl.setAttribute('textLength',targetW.toFixed(1));
-      dtEl.setAttribute('lengthAdjust',afterW>targetW?'spacingAndGlyphs':'spacing');
+     if(afterW>112){
+      dtEl.setAttribute('font-size',String(Math.max(12,+(idealFs*(112/afterW)).toFixed(1))));
      }
     }
    }catch(e){}
@@ -141,7 +130,7 @@ function loadMySignature(){
   if(snap.exists){
    const d=snap.data()||{};
    mySigSvg=validSvgPath(d.svg)?d.svg:'';
-   mySigStyle=SIG_STYLE_MAP[d.style]?d.style:'';
+   mySigStyle=(d.styleV>=2&&SIG_STYLE_MAP[d.style])?d.style:'';
    mySigLabel=typeof d.label==='string'?d.label.trim():'';
   }else{
    mySigSvg='';mySigStyle='';mySigLabel='';
@@ -488,7 +477,7 @@ function bindCSSheetEvents(){
    const baseName=tName(u);
    const sigName=mySigLabel||defaultSigLabel(baseName);
    const sigStyle=mySigStyle||defaultSigStyle(sigName);
-   map[mi]={name:sigName,date:sigDateNow(),code:u.code,style:sigStyle,...(validSvgPath(mySigSvg)?{svg:mySigSvg}:{})};
+   map[mi]={name:sigName,date:sigDateNow(),code:u.code,style:sigStyle,styleV:2,...(validSvgPath(mySigSvg)?{svg:mySigSvg}:{})};
   }
   paintCSSheet();
   saveCSNow();
@@ -744,7 +733,7 @@ function openSigPad(){
  const paintPrev=()=>{
   const nm=(draftLabel||baseName).trim()||baseName;
   const useSvg=mode==='draw'&&validSvgPath(draftSvg)?draftSvg:'';
-  prev.innerHTML=renderSigMark({name:nm,date:sigDateNow(),style:draftStyle,svg:useSvg},0,'by');
+  prev.innerHTML=renderSigMark({name:nm,date:sigDateNow(),style:draftStyle,styleV:2,svg:useSvg},0,'by');
   fitSigTexts(prev);
   if(prevSub)prevSub.textContent=`${nm} · ${sigDateNow()}`;
   d.querySelectorAll('[data-sample]').forEach(el=>{el.textContent=nm;});
@@ -786,7 +775,7 @@ function openSigPad(){
   try{
    if(FB&&FB.db){
     await FB.db.collection('store').doc(`md__cs_sig__${safeKey(u.code)}`).set({
-     app:'cs_sig',code:u.code,name:baseName,label:cleanLabel,style:draftStyle,svg:svgToSave,updatedAt:new Date().toISOString()
+     app:'cs_sig',code:u.code,name:baseName,label:cleanLabel,style:draftStyle,styleV:2,svg:svgToSave,updatedAt:new Date().toISOString()
     });
    }
    mySigLabel=cleanLabel;
