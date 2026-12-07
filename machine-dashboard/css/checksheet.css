@@ -113,14 +113,14 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 .cs-sigcell.signed.can:hover{background:#f5f8ff!important}
 .cs-sig-inner{display:flex;align-items:center;justify-content:center;width:100%;height:42px;overflow:hidden}
 .cs-sig-svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;overflow:hidden}
-.cs-sig-nm{font-family:"Parisienne","Segoe Script","Brush Script MT",cursive!important;font-weight:400;fill:#111111;letter-spacing:0}
-.cs-sig-nm.st-fine{font-family:"Parisienne","Segoe Script",cursive!important;font-weight:400}
-.cs-sig-nm.st-brush{font-family:"Kaushan Script","Brush Script MT",cursive!important;font-weight:400}
-.cs-sig-nm.st-flow{font-family:"Satisfy","Segoe Script",cursive!important;font-weight:400}
-.cs-sig-nm.st-casual{font-family:"Dancing Script","Segoe Script",cursive!important;font-weight:700}
-.cs-sig-nm.st-italic{font-family:"Courgette","Segoe Script",cursive!important;font-weight:400}
-.cs-sig-nm.th{font-family:"Charm","Tahoma",cursive!important;font-weight:700;letter-spacing:0}
-.cs-sig-dt{font-family:"Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif!important;font-size:11.5px;font-weight:400;fill:#222222;letter-spacing:.1px}
+.cs-sig-nm{font-family:"Parisienne","Segoe Script","Brush Script MT",cursive!important;font-weight:700;fill:#111111;stroke:#111111;stroke-width:.45px;stroke-linejoin:round;paint-order:stroke fill;letter-spacing:0}
+.cs-sig-nm.st-fine{font-family:"Parisienne","Segoe Script",cursive!important;font-weight:700;stroke-width:.6px}
+.cs-sig-nm.st-brush{font-family:"Kaushan Script","Brush Script MT",cursive!important;font-weight:700;stroke-width:.35px}
+.cs-sig-nm.st-flow{font-family:"Satisfy","Segoe Script",cursive!important;font-weight:700;stroke-width:.45px}
+.cs-sig-nm.st-casual{font-family:"Dancing Script","Segoe Script",cursive!important;font-weight:700;stroke-width:.25px}
+.cs-sig-nm.st-italic{font-family:"Courgette","Segoe Script",cursive!important;font-weight:700;stroke-width:.35px}
+.cs-sig-nm.th{font-family:"Charm","Tahoma",cursive!important;font-weight:700;stroke-width:.25px;letter-spacing:0}
+.cs-sig-dt{font-family:"Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif!important;font-size:16px;font-weight:700!important;fill:#111111;letter-spacing:0}
 .cs-sig-drawn-p{fill:none;stroke:#111111;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
 .cs-sig-ph{font-size:10px;color:#94a3b8;opacity:0;transition:opacity .14s;font-family:"Calibri","Tahoma",sans-serif}
 .cs-sigcell.can:hover .cs-sig-ph{opacity:1;color:#2563eb}
@@ -137,7 +137,7 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 .cs-sig-opt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 8px 8px;border-radius:10px;border:1.5px solid var(--line2);background:#ffffff;color:#111111;cursor:pointer;text-align:center;transition:border-color .14s,box-shadow .14s}
 .cs-sig-opt:hover{border-color:var(--accent-line)}
 .cs-sig-opt.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
-.cs-sig-opt-sample{display:block;width:100%;font-size:22px;line-height:1.25;color:#111111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.cs-sig-opt-sample{display:block;width:100%;font-size:22px;font-weight:700;line-height:1.25;color:#111111;-webkit-text-stroke:.3px #111111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
 .cs-sig-opt-sample.st-fine{font-family:"Parisienne","Segoe Script",cursive;font-size:24px}
 .cs-sig-opt-sample.st-brush{font-family:"Kaushan Script","Brush Script MT",cursive;font-size:20px}
 .cs-sig-opt-sample.st-flow{font-family:"Satisfy","Segoe Script",cursive;font-size:21px}
