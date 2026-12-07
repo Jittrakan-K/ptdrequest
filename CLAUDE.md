@@ -72,3 +72,9 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 - Shell may be Windows PowerShell 5.1: avoid `&&` / `||` chaining (use `;` and check `$LASTEXITCODE`).
 - Always invoke Firebase CLI via `firebase.cmd` (fallback: `"$env:LocalAppData\Programs\node\firebase.cmd"`).
 - Keep responses concise and in Thai when the user writes in Thai.
+
+---
+
+## Latest Status
+
+- **2026-12-07:** Redesigned Machine email notification card (`closeEmailHtml` and `eventEmailHtml` in `machine-dashboard/js/app.js`) into the clean corporate Orbray (Thailand) Power Automate/Outlook template — centered Orbray logo + `(Thailand) Co., Ltd.` header, centered bold document title (`ID Machine Repair MACHINE DEPT : Completed`), blue `Machine Maintenance | Production Technology` subtitle, `Requested by` + `Date Created`, bold-italic key-value metadata/repair sections separated by crisp thin dividers, and bottom sign-off/timestamp log (`Requester`, `Accepted (M1)`, `Started Repair (M2)`, `Completed (M5)` with wait/repair durations). Cleaned up stray `</script>` tags in `machine-dashboard/index.html` and polished `.eprev` preview modal in `machine-dashboard/css/dash.css`.

@@ -1943,42 +1943,161 @@ function closeJobDetails(j){
  const timeRows=timeCards.map(f=>[f.l,f.v+(f.sub?' ('+f.sub+')':'')]);
  return {a,dept,urg,cat,infoRows,m2Rows,m5Rows,timeRows,timeCards};
 }
+const EMAIL_DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const EMAIL_MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function emailLogoUrl(){
+ try{
+  const base=location.protocol==='https:'?location.href:'https://pt-job-request.web.app/machine-dashboard/';
+  return new URL('assets/logo.png',base).href;
+ }catch(e){return 'https://pt-job-request.web.app/machine-dashboard/assets/logo.png';}
+}
+function emailDateLong(s){
+ if(!validT(s))return '–';
+ const d=new Date(s);
+ let h=d.getHours(),ampm=h>=12?'PM':'AM';h=h%12||12;
+ return `${EMAIL_DAYS[d.getDay()]}, ${EMAIL_MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} ${h}:${pad(d.getMinutes())} ${ampm}`;
+}
+function emailDateShort(s){
+ if(!validT(s))return '–';
+ const d=new Date(s);
+ return `${pad(d.getDate())}-${EN_M[d.getMonth()]}-${d.getFullYear()}`;
+}
+function emailDateTime(s){
+ if(!validT(s))return '–';
+ const d=new Date(s);
+ return `${pad(d.getDate())}-${EN_M[d.getMonth()]}-${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+function emailReqMail(name){
+ if(!name||!DB||!Array.isArray(DB.users))return '';
+ const q=String(name).trim().toLowerCase();
+ const u=DB.users.find(x=>x&&x.teams&&(String(x.name||'').trim().toLowerCase()===q||tName(x).toLowerCase()===q));
+ return u?u.teams.trim():'';
+}
+function orbrayEmailShell({docTitle,subtitle,reqName,reqEmail,createdAt,sections,link,linkLabel}){
+ const logoUrl=emailLogoUrl();
+ const kv=(lbl,val)=>`<div style="font-size:13.5px;line-height:1.72;color:#201f1e;margin:0"><strong style="font-style:italic;color:#111111;font-weight:700">${esc(lbl)} :</strong> ${esc(val)}</div>`;
+ const sigRow=r=>`<div style="font-size:13.5px;line-height:1.72;color:#201f1e;margin:0"><strong style="font-style:italic;color:#111111;font-weight:700">${esc(r.role)} :</strong> ${esc(r.name)}${r.date?` <strong style="font-style:italic;color:#111111;font-weight:700">Date :</strong> ${esc(r.date)}`:''}${r.note?` <span style="color:#605e5c;font-size:12.5px">(${esc(r.note)})</span>`:''}</div>`;
+ const renderSec=sec=>{
+  const lines=(sec||[]).filter(Boolean);if(!lines.length)return '';
+  return lines.map(item=>item.role?sigRow(item):kv(item[0],item[1])).join('');
+ };
+ const bodySecs=(sections||[]).map(renderSec).filter(Boolean).join('<div style="height:1px;background:#d2d2d2;margin:16px 0;font-size:0;line-height:0">&nbsp;</div>');
+ const reqHtml=reqName?`<div style="font-size:13.5px;line-height:1.62;color:#201f1e;margin:0 0 2px">Requested by <strong style="color:#111111;font-weight:700">${esc(reqName)}</strong>${reqEmail?` &lt;<a href="mailto:${esc(reqEmail)}" style="color:#0000ee;text-decoration:underline">${esc(reqEmail)}</a>&gt;`:''}</div>`:'';
+ const dtHtml=createdAt?`<div style="font-size:13.5px;line-height:1.62;margin:0 0 8px"><span style="color:#767676;display:inline-block;margin-right:10px">Date Created</span><span style="color:#201f1e">${esc(emailDateLong(createdAt))}</span></div>`:'';
+ return `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f6f8;border-collapse:collapse;font-family:'Segoe UI','IBM Plex Sans Thai',Tahoma,Arial,sans-serif;color:#201f1e">
+ <tr><td align="center" style="padding:10px 8px;border:0">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:640px;width:100%;background:#ffffff;border:1px solid #e6e6e6;border-collapse:collapse">
+   <tr>
+    <td align="center" style="padding:14px 28px 12px;background:#ffffff;border:0;border-bottom:1px solid #ececec;text-align:center">
+     <img src="${esc(logoUrl)}" alt="Orbray" height="26" style="display:block;height:26px;width:auto;margin:0 auto;border:0">
+     <div style="font-size:9px;color:#1d3b6e;margin-top:2px;letter-spacing:.15px;font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.2">(Thailand) Co., Ltd.</div>
+    </td>
+   </tr>
+   <tr>
+    <td align="left" style="padding:24px 28px 22px;background:#ffffff;border:0;text-align:left">
+     <div style="text-align:center;font-size:21px;font-weight:700;color:#323130;line-height:1.35;margin:0 0 22px;letter-spacing:-.2px">${esc(docTitle)}</div>
+     <div style="font-size:18px;font-weight:400;color:#0078d4;line-height:1.35;margin:0 0 8px">${esc(subtitle||'Machine Maintenance | Production Technology')}</div>
+     ${reqHtml}
+     ${dtHtml}
+     ${bodySecs}
+     <div style="border-top:1px solid #ececec;margin-top:18px;padding-top:12px;font-size:12.5px;color:#605e5c;line-height:1.5">
+      <a href="${esc(link)}" style="color:#0078d4;text-decoration:underline;font-weight:600">${esc(linkLabel||'Open Job Request')} &rarr;</a>
+      <span style="color:#c8c6c4;margin:0 8px">|</span>
+      <span>Orbray (Thailand) Co., Ltd. · Production Technology (Machine)</span>
+     </div>
+    </td>
+   </tr>
+  </table>
+ </td></tr>
+</table>`;
+}
 function closeEmailHtml(j,det,link){
- const shortK={'หมวดงาน / ความเร่งด่วน':'หมวด / ระดับ','ผู้แจ้ง / แผนก':'ผู้แจ้ง','วันเวลาที่แจ้ง':'เวลาแจ้ง','สภาพและอาการที่แจ้ง':'อาการที่แจ้ง','รายละเอียดอาการ':'รายละเอียด','ผลการตรวจสอบ':'ผลตรวจ','บันทึกการตรวจสอบ':'หมายเหตุ'};
- const rowTbl=rows=>`<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-size:13px;line-height:1.5">${rows.map(([k,v],idx)=>{const hi=k==='สาเหตุที่พบ'||k==='วิธีแก้ไข',lbl=shortK[k]||k,bd=idx<rows.length-1?'border-bottom:1px solid #f1f5f9;':'';return `<tr><td width="92" valign="top" style="padding:7px 10px 7px 0;color:#64748b;font-size:12.5px;white-space:nowrap;${bd}">${esc(lbl)}</td><td valign="top" style="padding:7px 0;color:${hi?'#15264a':'#17191c'};font-weight:${hi?'600':'500'};word-break:break-word;${bd}">${esc(v)}</td></tr>`;}).join('')}</table>`;
- const sec=(title,rows)=>rows.length?`<div style="margin-top:16px;padding-top:14px;border-top:1px solid #edf1f7"><div style="font-size:12.5px;font-weight:700;color:#15366f;margin:0 0 6px;padding-left:8px;border-left:3px solid #2456a4;line-height:1.3">${esc(title)}</div>${rowTbl(rows)}</div>`:'';
- const badge=(t,bg,fg,dot)=>`<span style="display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:600;background:${bg};color:${fg};margin:0 5px 4px 0;border:1px solid rgba(21,54,111,.08);white-space:nowrap">${dot?`<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${dot};margin-right:5px;vertical-align:middle"></span>`:''}${esc(t)}</span>`;
- const isHi=j.iurg==='S'||j.iurg==='Q';
- const timeLbl=l=>l==='รอช่างกดรับงาน'?'รอช่างรับงาน':l==='รอเริ่มซ่อม (หลังรับงาน)'?'รอเริ่มซ่อม':l;
- const timeStrip=(det.timeCards&&det.timeCards.length)?`<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;background:#f6f8fc;border:1px solid #e6ebf4;border-radius:10px;border-collapse:separate">${det.timeCards.map((f,i)=>{const bd=i<det.timeCards.length-1?'border-bottom:1px solid #e9eef6;':'';return `<tr><td valign="middle" style="padding:8px 8px 8px 12px;${bd}"><div style="font-size:12.5px;font-weight:600;color:#334155;line-height:1.3">${esc(timeLbl(f.l))}</div>${f.sub?`<div style="font-size:11px;color:#64748b;margin-top:2px;line-height:1.35">${esc(f.sub)}</div>`:''}</td><td align="right" valign="middle" style="padding:8px 12px 8px 6px;white-space:nowrap;font-size:15px;font-weight:700;color:${i===2?'#15803d':'#15366f'};${bd}">${esc(f.v)}</td></tr>`;}).join('')}</table>`:'';
- const subLine=[det.a.name,det.dept&&det.dept!=='–'?det.dept:''].filter(Boolean).join(' · ');
- return `<div style="background:#f4f6fb;padding:10px 6px;font-family:'IBM Plex Sans Thai','Segoe UI',Tahoma,sans-serif;color:#17191c">
-  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden">
-   <div style="height:4px;background:#15366f;font-size:0;line-height:0">&nbsp;</div>
-   <div style="padding:16px 16px 14px;border-bottom:1px solid #edf1f7;background:#ffffff">
-    <div style="font-size:10.5px;font-weight:600;letter-spacing:.35px;color:#64748b;text-transform:uppercase">Orbray (Thailand) · Production Technology</div>
-    <div style="font-size:19px;font-weight:700;color:#15264a;margin-top:4px;line-height:1.25">${esc(j.id)} <span style="color:#94a3b8;font-weight:400">·</span> ${esc(j.m)}</div>
-    ${subLine?`<div style="font-size:12.5px;color:#475569;margin-top:3px;line-height:1.4">${esc(subLine)}</div>`:''}
-    <div style="margin-top:10px">
-     ${badge('ปิดงานสำเร็จ','#e6f4ec','#15803d','#22a55a')}
-     ${badge(det.urg,isHi?'#fdeeee':'#eef2f9',isHi?'#c62828':'#2456a4')}
-     ${badge(det.cat,'#eef2f9','#15366f')}
-    </div>
-    ${timeStrip}
-   </div>
-   <div style="padding:2px 16px 18px">
-    ${sec('ข้อมูลใบแจ้งซ่อม',det.infoRows.slice(2))}
-    ${sec('M2 ตรวจสอบหาสาเหตุ',det.m2Rows)}
-    ${sec('M5 ซ่อมและปิดงาน',det.m5Rows)}
-    <div style="margin-top:18px;padding-top:14px;border-top:1px solid #edf1f7">
-     <a href="${esc(link)}" style="display:block;text-align:center;padding:11px 16px;background:#15366f;color:#ffffff;text-decoration:none;border-radius:9px;font-size:13.5px;font-weight:600">เปิดดูใบแจ้งซ่อม ${esc(j.id)} &rarr;</a>
-    </div>
-   </div>
-   <div style="background:#f8fafc;border-top:1px solid #edf1f7;padding:11px 16px;font-size:11px;color:#64748b;line-height:1.5">
-    แจ้งเตือนอัตโนมัติจากระบบ <b>Production Technology (Machine)</b> · Orbray (Thailand) Co., Ltd.
-   </div>
-  </div>
- </div>`;
+ const m1=j.done&&j.done.M1&&validT(j.done.M1.t)?j.done.M1:null;
+ const m2=j.done&&j.done.M2&&validT(j.done.M2.t)?j.done.M2:null;
+ const arr=j.arrive&&validT(j.arrive.t)?j.arrive:null;
+ const m5=j.done&&j.done.M5&&validT(j.done.M5.t)?j.done.M5:null;
+ const shortDept=(ZSHORT[j.z]||det.dept||'').replace(/\s*Production$/i,'').trim().toUpperCase();
+ const docTitle=`${j.id} Machine Repair ${j.m}${shortDept?' '+shortDept:''} : Completed`;
+ const mcLabel=`${j.m}${det.a.name?' — '+det.a.name:''}`;
+ const deptLabel=(det.dept&&det.dept!=='–'?det.dept:ZONES[j.z]||'–').toUpperCase();
+ const syms=(j.syms||[]).map(s=>SYM[s]||s).join(', ');
+ const routeTxt=j.route==='buy'?'ต้องซื้ออะไหล่ / ส่งใบเสนอราคา':'แก้ไขได้ทันที';
+ const inspParts=[syms,j.need&&j.need!==j.reqNeed?j.need:''].filter(Boolean);
+ const inspTxt=m2?(inspParts.length?`${inspParts.join(' — ')} (${routeTxt})`:routeTxt):'';
+ const tp=j.tpmChk;
+ const tpmTxt=!tp?'':tp.rel==='no'?'ไม่เกี่ยวข้องกับ TPM':tp.rel==='unsure'?'ไม่แน่ใจ – รอหัวหน้าทบทวน':
+  tp.rel==='item'?`เกี่ยวข้อง – มีจุดตรวจอยู่แล้ว (${tp.part} – ${tp.chk}, ${whoT(tp.who)} ทุก ${tp.cur} วัน${tp.review?', ควรทบทวนรอบตรวจ':''})`:
+  `เกี่ยวข้อง – เสนอเพิ่มจุดตรวจใหม่ (${tp.part}, ${whoT(tp.who)} ทุก ${tp.freq} วัน)`;
+ const wait1=det.timeCards&&det.timeCards[0]&&det.timeCards[0].v!=='–'?`รอช่างรับงาน ${det.timeCards[0].v}`:'';
+ const wait2=det.timeCards&&det.timeCards[1]&&det.timeCards[1].v!=='–'?`รอเริ่มซ่อม ${det.timeCards[1].v}`:'';
+ const repT=det.timeCards&&det.timeCards[2]&&det.timeCards[2].v!=='–'?`เวลาซ่อม ${det.timeCards[2].v}`:'';
+ const sec1=[
+  ['ID',j.id],
+  ['Dept',deptLabel],
+  ['Machine',mcLabel],
+  det.a.model?['Model',det.a.model]:null,
+  ['Category',`${det.cat} · ${det.urg}`],
+  ['IssueDate',emailDateShort(j.repAt)],
+  m5?['CompleteDate',emailDateShort(m5.t)]:null
+ ];
+ const sec2=[
+  ['Symptom',j.reqNeed||'–'],
+  inspTxt?['Inspection (M2)',inspTxt]:null,
+  m2&&m2.note?['M2 Note',m2.note]:null,
+  ['Root Cause',j.rcause||'–'],
+  ['Action',j.fix||'–'],
+  tpmTxt?['TPM Review',tpmTxt]:null
+ ];
+ const startRec=arr||m2;
+ const sec3=[
+  ['Technician',j.techs&&j.techs.length?j.techs.join(', '):'–'],
+  {role:'Requester',name:j.reqName||'–',date:emailDateTime(j.repAt)},
+  m1?{role:'Accepted (M1)',name:m1.by||'–',date:emailDateTime(m1.t),note:wait1}:null,
+  startRec?{role:'Started Repair (M2)',name:startRec.by||'–',date:emailDateTime(startRec.t),note:wait2}:null,
+  m5?{role:'Completed (M5)',name:m5.by||'–',date:emailDateTime(m5.t),note:repT}:null
+ ];
+ return orbrayEmailShell({
+  docTitle,
+  subtitle:'Machine Maintenance | Production Technology',
+  reqName:j.reqName||'–',
+  reqEmail:emailReqMail(j.reqName),
+  createdAt:j.repAt,
+  sections:[sec1,sec2,sec3],
+  link,
+  linkLabel:`Open Job Request ${j.id}`
+ });
+}
+function eventEmailHtml(ev,j,link){
+ const a=AMAP[j.m]||{},dept=deptName(j.dept||ZDEPT[j.z])||'–',urg=(IURG[j.iurg]||[])[1]||'–';
+ const cat=j.cat?CSHORT[catOf(j)]+(isDown(j)?' (Breakdown)':''):'–';
+ const shortDept=(ZSHORT[j.z]||dept||'').replace(/\s*Production$/i,'').trim().toUpperCase();
+ const st=ev==='assign'?'Assigned':ev==='test'?'Test Notification':'New Request';
+ const docTitle=`${j.id} Machine Repair ${j.m}${shortDept?' '+shortDept:''} : ${st}`;
+ const sec1=[
+  ['ID',j.id],
+  ['Dept',dept.toUpperCase()],
+  ['Machine',`${j.m}${a.name?' — '+a.name:''}`],
+  a.model?['Model',a.model]:null,
+  ['Category',`${cat} · ${urg}`],
+  ['IssueDate',emailDateShort(j.repAt)]
+ ];
+ const sec2=[
+  ['Symptom',j.reqNeed||'–'],
+  j.techs&&j.techs.length?['Technician',j.techs.join(', ')]:null
+ ];
+ const sec3=[
+  {role:'Requester',name:j.reqName||'–',date:emailDateTime(j.repAt)}
+ ];
+ return orbrayEmailShell({
+  docTitle,
+  subtitle:'Machine Maintenance | Production Technology',
+  reqName:j.reqName||'–',
+  reqEmail:emailReqMail(j.reqName),
+  createdAt:j.repAt,
+  sections:[sec1,sec2,sec3],
+  link,
+  linkLabel:`Open Job Request ${j.id}`
+ });
 }
 function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pathname+'#j='+encodeURIComponent(j.id);
  if(ev==='close'||ev==='testClose'){
@@ -2029,7 +2148,7 @@ function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pat
   line('เวลาแจ้ง',enDT(j.repAt))+
   line('เลขที่',j.id)+
   `<br><a href="${esc(link)}">เปิดใบแจ้งซ่อม ${esc(j.id)} →</a>`;
- return {title,link,facts,card,html,emailHtml:html,text:facts.map(([t,v])=>t+': '+v).join('\n')};}
+ return {title,link,facts,card,html,emailHtml:eventEmailHtml(ev,j,link),text:facts.map(([t,v])=>t+': '+v).join('\n')};}
 function teamsSend(ev,j,to){const c=DB.cfg,url=(c.teamsUrl||'').trim(),mUrl=(c.mailUrl||'').trim();
  const isTest=ev==='test'||ev==='testClose',isClose=ev==='close'||ev==='testClose';
  if(!isTest&&!(c.teamsOn||{})[ev])return false;
