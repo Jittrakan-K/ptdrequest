@@ -162,6 +162,7 @@ function blankRec(sh,mc,yr){
   sigBy:{},
   sigChk:{},
   abnormals:[{date:'',detail:'',action:'',by:''},{date:'',detail:'',action:'',by:''},{date:'',detail:'',action:'',by:''},{date:'',detail:'',action:'',by:''}],
+  abNA:false,
   updatedAt:'', updatedBy:''
  };
 }
@@ -169,6 +170,17 @@ function blankRec(sh,mc,yr){
 function ensureAbnormals(rec){
  if(!Array.isArray(rec.abnormals))rec.abnormals=[];
  while(rec.abnormals.length<4)rec.abnormals.push({date:'',detail:'',action:'',by:''});
+}
+function abNAGeom(rec){
+ const list=Array.isArray(rec&&rec.abnormals)?rec.abnormals:[];
+ const total=list.length;if(!total)return null;
+ let lastFilled=-1;
+ list.forEach((r,i)=>{if(r&&[r.date,r.detail,r.action,r.by].some(v=>String(v||'').trim()))lastFilled=i;});
+ const start=lastFilled+1;
+ if(start>=total)return null;
+ const rows=total-start;
+ const totalWithHead=total+1;
+ return {start,rows,topPct:((1+start)/totalWithHead*100).toFixed(4),hPct:(rows/totalWithHead*100).toFixed(4)};
 }
 
 function ensureSelection(){
@@ -219,7 +231,8 @@ function listenCurrentSheet(){
     checks:{...(d.checks||{})},
     sigBy:{...(d.sigBy||{})},
     sigChk:{...(d.sigChk||{})},
-    abnormals:Array.isArray(d.abnormals)&&d.abnormals.length?d.abnormals.map(r=>({date:r.date||'',detail:r.detail||'',action:r.action||'',by:r.by||''})):base.abnormals
+    abnormals:Array.isArray(d.abnormals)&&d.abnormals.length?d.abnormals.map(r=>({date:r.date||'',detail:r.detail||'',action:r.action||'',by:r.by||''})):base.abnormals,
+    abNA:!!d.abNA
    };
    ensureAbnormals(csRec);
   }else{
@@ -379,12 +392,15 @@ function renderSheetHtml(sh,rec){
 
   <div class="cs-foot-grid">
    <div class="cs-ab-wrap">
-    <table class="cs-ab-tbl cs-tbl">
-     <colgroup><col style="width:14%"><col style="width:38%"><col style="width:32%"><col style="width:16%"></colgroup>
-     <thead><tr><th>Date</th><th>Abnormal detail (FAIL)</th><th>Action</th><th>By</th></tr></thead>
-     <tbody>${abRows}</tbody>
-    </table>
-    ${ro?'':`<div class="cs-ab-tools noprint"><button type="button" class="btn sm" id="csAddAb">+ เพิ่มแถวบันทึกอาการผิดปกติ</button></div>`}
+    <div class="cs-ab-box">
+     <table class="cs-ab-tbl cs-tbl">
+      <colgroup><col style="width:14%"><col style="width:38%"><col style="width:32%"><col style="width:16%"></colgroup>
+      <thead><tr><th>Date</th><th>Abnormal detail (FAIL)</th><th>Action</th><th>By</th></tr></thead>
+      <tbody>${abRows}</tbody>
+     </table>
+     ${(()=>{const g=rec.abNA?abNAGeom(rec):null;return `<div class="cs-ab-na${g&&g.rows===1?' r1':''}" id="csAbNA"${g?` style="top:${g.topPct}%;height:${g.hPct}%"`:' hidden'} aria-label="N/A"><svg class="cs-ab-na-svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><line x1="4" y1="96" x2="996" y2="4" stroke="#111111" stroke-width="1.8" vector-effect="non-scaling-stroke"/></svg><span class="cs-ab-na-txt">N/A</span></div>`;})()}
+    </div>
+    ${ro?'':`<div class="cs-ab-tools noprint"><button type="button" class="btn sm" id="csAddAb">+ เพิ่มแถวบันทึกอาการผิดปกติ</button><button type="button" class="btn sm${rec.abNA?' pri':''}" id="csToggleNA" aria-pressed="${!!rec.abNA}">${rec.abNA?'✓ ใส่ N/A แล้ว (คลิกเพื่อยกเลิก)':'ขีดฆ่า N/A ช่องว่าง'}</button></div>`}
    </div>
    <div class="cs-remark">
     <div class="cs-rk-lbl">Remark :</div>
@@ -493,7 +509,28 @@ function bindCSSheetEvents(){
   td.onclick=()=>toggleSig(td);
   td.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleSig(td);}};
  });
- // 4. Editable Abnormal / Action rows (Image 6)
+ // 4. Editable Abnormal / Action rows (Image 6) + Diagonal N/A overlay for empty rows
+ const syncAbNAOverlay=()=>{
+  const el=document.getElementById('csAbNA');
+  const btn=document.getElementById('csToggleNA');
+  const g=csRec&&csRec.abNA?abNAGeom(csRec):null;
+  if(el){
+   if(g){
+    el.hidden=false;
+    el.style.top=g.topPct+'%';
+    el.style.height=g.hPct+'%';
+    el.classList.toggle('r1',g.rows===1);
+   }else{
+    el.hidden=true;
+   }
+  }
+  if(btn){
+   const on=!!(csRec&&csRec.abNA&&g);
+   btn.classList.toggle('pri',on);
+   btn.setAttribute('aria-pressed',String(on));
+   btn.textContent=on?'✓ ใส่ N/A แล้ว (คลิกเพื่อยกเลิก)':'ขีดฆ่า N/A ช่องว่าง';
+  }
+ };
  paper.querySelectorAll('[data-ab]').forEach(inp=>{
   inp.addEventListener('input',()=>{
    if(!canEditCS()||!csRec)return;
@@ -511,6 +548,7 @@ function bindCSSheetEvents(){
      const bIn=paper.querySelector(`[data-ab="${idx}"][data-k="by"]`);if(bIn)bIn.value=csRec.abnormals[idx].by;
     }
    }
+   syncAbNAOverlay();
    scheduleCSSave();
   });
  });
@@ -520,6 +558,19 @@ function bindCSSheetEvents(){
   csRec.abnormals.push({date:'',detail:'',action:'',by:''});
   paintCSSheet();
   scheduleCSSave();
+ };
+ const naBtn=document.getElementById('csToggleNA');
+ if(naBtn)naBtn.onclick=()=>{
+  if(!canEditCS()||!csRec)return;
+  if(!csRec.abNA){
+   const g=abNAGeom(csRec);
+   if(!g){toast('ทุกแถวมีข้อมูลแล้ว — ไม่มีช่องว่างให้ขีดฆ่า N/A');return;}
+   csRec.abNA=true;
+  }else{
+   csRec.abNA=false;
+  }
+  syncAbNAOverlay();
+  saveCSNow();
  };
 }
 

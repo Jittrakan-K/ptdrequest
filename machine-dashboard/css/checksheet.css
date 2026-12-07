@@ -153,17 +153,23 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 
 /* Footer: Abnormal Detail Table (Excel A26:V30 = 57%) + Side-by-side Remark Legend (Excel X26:AQ28) */
 .cs-foot-grid{display:grid;grid-template-columns:57% minmax(0,1fr);gap:24px;align-items:start}
+.cs-ab-box{position:relative}
 .cs-ab-tbl{width:100%;border-collapse:collapse;table-layout:fixed}
 .cs-ab-tbl th,.cs-ab-tbl td{border:1px solid #000000!important;color:#000000!important}
 .cs-ab-tbl thead tr{height:28px}
 .cs-ab-tbl th{background:#d9d9d9!important;font-size:12.5px;font-weight:400!important;text-align:center;padding:4px 6px;white-space:nowrap}
 .cs-ab-tbl tbody tr{height:28px}
 .cs-ab-tbl td{background:#ffffff!important;padding:1px}
+.cs-ab-na{position:absolute;left:0;right:0;pointer-events:none;z-index:2;overflow:hidden}
+.cs-ab-na[hidden]{display:none!important}
+.cs-ab-na-svg{display:block;width:100%;height:100%}
+.cs-ab-na-txt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#ffffff;color:#111111;font:700 20px/1.05 "Calibri","Tahoma",Arial,sans-serif;padding:1px 12px;letter-spacing:.6px;white-space:nowrap}
+.cs-ab-na.r1 .cs-ab-na-txt{font-size:15px;padding:0 8px}
 .cs-in{width:100%;height:100%;border:0!important;border-radius:0!important;background:transparent!important;color:#000000!important;font:400 12px/1.25 "Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif;padding:3px 6px!important;outline:none}
 .cs-in-c{text-align:center}
 .cs-in:hover{background:#f8fafc!important}
 .cs-in:focus{background:#eff6ff!important;box-shadow:inset 0 0 0 1.5px #1d4ed8!important}
-.cs-ab-tools{margin-top:8px}
+.cs-ab-tools{margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
 .cs-remark{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:start;font-size:12px;color:#000000;padding-top:2px}
 .cs-rk-lbl{font-weight:700;line-height:28px;white-space:nowrap}
