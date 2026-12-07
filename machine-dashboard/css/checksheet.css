@@ -163,8 +163,8 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 .cs-ab-na{position:absolute;left:0;right:0;pointer-events:none;z-index:2;overflow:hidden}
 .cs-ab-na[hidden]{display:none!important}
 .cs-ab-na-svg{display:block;width:100%;height:100%}
-.cs-ab-na-txt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#ffffff;color:#111111;font:700 20px/1.05 "Calibri","Tahoma",Arial,sans-serif;padding:1px 12px;letter-spacing:.6px;white-space:nowrap}
-.cs-ab-na.r1 .cs-ab-na-txt{font-size:15px;padding:0 8px}
+.cs-ab-na-txt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#ffffff;color:#111111;font:700 23px/1.1 "Kaushan Script","Brush Script MT","Segoe Script",cursive!important;-webkit-text-stroke:.25px #111111;padding:1px 14px;letter-spacing:.5px;white-space:nowrap}
+.cs-ab-na.r1 .cs-ab-na-txt{font-size:17px!important;padding:0 10px}
 .cs-in{width:100%;height:100%;border:0!important;border-radius:0!important;background:transparent!important;color:#000000!important;font:400 12px/1.25 "Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif;padding:3px 6px!important;outline:none}
 .cs-in-c{text-align:center}
 .cs-in:hover{background:#f8fafc!important}

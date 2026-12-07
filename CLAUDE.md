@@ -77,6 +77,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-07:** Styled the diagonal `N/A` label (`.cs-ab-na-txt`) in the TPM Check Sheet Abnormal table using the same bold handwritten signature script font (`Kaushan Script`) as the technician signatures (`machine-dashboard/css/checksheet.css`, `index.html`).
 - **2026-12-07:** Added diagonal `N/A` strike-through toggle (`#csToggleNA` / `csRec.abNA`) for trailing empty rows in the TPM Check Sheet Abnormal detail table (`machine-dashboard/js/checksheet.js`, `css/checksheet.css`, `index.html`) — draws a crisp bottom-left to top-right diagonal line with centered `N/A` cutout across empty rows, dynamically adjusts when rows are typed or added, persists in Firestore, and prints cleanly on A4 Landscape.
 - **2026-12-07:** Enlarged Check Sheet digital signatures (`viewBox="0 0 100 58"`, bidirectional auto-fit filling ~94% of cell width/height) and switched the date line (`DD-MMM-YY`) to the exact same bold handwritten script font as the name (`machine-dashboard/js/checksheet.js`, `css/checksheet.css`, `index.html`).
 - **2026-12-07:** Switched default Check Sheet digital signature font to condensed Bold Brush (`Kaushan Script` matching *Voravit C.* / *Nawapon M.* style, auto-upgrading pre-v2 auto-default signatures) and tightened bold date typography (`07-Dec-26`) by sizing naturally via `font-size` without stretched `lengthAdjust="spacing"` gaps (`machine-dashboard/js/checksheet.js`, `css/checksheet.css`, `index.html`).
