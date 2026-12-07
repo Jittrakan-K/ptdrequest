@@ -28,47 +28,92 @@ let csSaveTimer=0;
 let csSaving=false;
 let csDirty=false;
 let mySigSvg=''; // optional custom hand-drawn SVG path for the current user
+let mySigStyle=''; // chosen script font preset ('fine'|'brush'|'flow'|'casual'|'italic')
+let mySigLabel=''; // optional custom display signature text (e.g. 'Jittrakan K.', 'sutthinan k.', 'Naruebodee')
 let mySigLoadedFor='';
 
+const SIG_STYLES=[
+ {id:'fine',  label:'Fine Cursive',     desc:'เส้นบางเรียบหรู (แบบ Jittrakan K., Sarawut I.)', w:0.42},
+ {id:'brush', label:'Bold Brush',       desc:'พู่กันหนาชัด (แบบ Voravit C., Nawapon M., Naruebodee)', w:0.50},
+ {id:'flow',  label:'Flowing Script',   desc:'ตัวเขียนพลิ้วต่อเนื่อง (แบบ sutthinan k., Sutthipong M.)', w:0.44},
+ {id:'casual',label:'Classic Script',   desc:'ลายมือสุภาพอ่านง่าย (แบบ Nanthapong S.)', w:0.45},
+ {id:'italic',label:'Executive Italic', desc:'ตัวเอียงคมชัดเป็นทางการ', w:0.50}
+];
+const SIG_STYLE_MAP=Object.fromEntries(SIG_STYLES.map(s=>[s.id,s]));
+const SIG_PRESET_BY_NAME={
+ jittrakan:{style:'fine'},
+ sarawut:{style:'fine'},
+ voravit:{style:'brush'},
+ nawapon:{style:'brush'},
+ naruebodee:{style:'brush'},
+ sutthinan:{style:'flow',label:'sutthinan k.'},
+ sutthipong:{style:'flow'},
+ nanthapong:{style:'casual'}
+};
 const sigHash=str=>[...String(str||'')].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
 const validSvgPath=d=>typeof d==='string'&&d.length>4&&d.length<14000&&/^[MLQCHVZz0-9.,\s-]+$/.test(d);
-function sigNameTspans(name,isTh){
- if(isTh)return esc(name);
- return name.split(/(\s+)/).map(tok=>{
-  if(!tok||/^\s+$/.test(tok))return tok;
-  if(/^[A-Z]\.?$/.test(tok))return `<tspan class="cs-sig-cap">${esc(tok)}</tspan>`;
-  if(/^[A-Z]/.test(tok))return `<tspan class="cs-sig-cap">${esc(tok[0])}</tspan>${esc(tok.slice(1))}`;
-  return esc(tok);
- }).join('');
+function defaultSigStyle(name){
+ const first=String(name||'').trim().toLowerCase().split(/\s+/)[0];
+ if(SIG_PRESET_BY_NAME[first])return SIG_PRESET_BY_NAME[first].style;
+ const pool=['fine','brush','flow','casual'];
+ return pool[sigHash(name)%pool.length];
+}
+function defaultSigLabel(name){
+ const raw=String(name||'').trim();
+ const first=raw.toLowerCase().split(/\s+/)[0];
+ const pre=SIG_PRESET_BY_NAME[first];
+ if(pre&&pre.label&&raw.toLowerCase().startsWith(first))return pre.label;
+ return raw;
 }
 function renderSigMark(s,mi,kind){
  const name=String(s.name||'').trim();
  const dt=String(s.date||'').trim();
- const h=sigHash(`${name}|${mi}|${kind}`);
- const rot=(-1.0+((h%21)/10)).toFixed(1);
- const drot=(-0.5+(((h>>3)%11)/10)).toFixed(1);
  if(validSvgPath(s.svg)){
-  return `<svg class="cs-sig-svg" viewBox="0 0 116 58" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
-   <g transform="translate(7,2) scale(0.283,0.24)"><path class="cs-sig-drawn-p" d="${s.svg}"/></g>
-   <text class="cs-sig-dt" x="58" y="52" text-anchor="middle" textLength="90" lengthAdjust="spacingAndGlyphs" transform="rotate(${drot} 58 52)">${esc(dt)}</text>
+  return `<svg class="cs-sig-svg" viewBox="0 0 120 60" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
+   <g transform="translate(8,2) scale(0.289,0.25)"><path class="cs-sig-drawn-p" d="${s.svg}"/></g>
+   <text class="cs-sig-dt" x="60" y="54" text-anchor="middle">${esc(dt)}</text>
   </svg>`;
  }
  const isTh=/[ก-๙]/.test(name);
- const len=name.length;
- const fs=isTh?(len>11?15:len>8?17.5:19.5):(len>14?17.5:len>11?19.5:len>8?21.5:23);
- const spanW=len<=6?74:len<=9?88:96;
- const dtW=Math.min(94,Math.max(82,spanW-2));
- return `<svg class="cs-sig-svg" viewBox="0 0 116 58" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
-  <text class="cs-sig-nm${isTh?' th':''}" x="58" y="31" text-anchor="middle" font-size="${fs}" textLength="${spanW}" lengthAdjust="spacingAndGlyphs" transform="rotate(${rot} 58 28)">${sigNameTspans(name,isTh)}</text>
-  <text class="cs-sig-dt" x="58" y="52" text-anchor="middle" textLength="${dtW}" lengthAdjust="spacingAndGlyphs" transform="rotate(${drot} 58 52)">${esc(dt)}</text>
+ const stId=SIG_STYLE_MAP[s.style]?s.style:defaultSigStyle(name);
+ const st=SIG_STYLE_MAP[stId]||SIG_STYLES[0];
+ const len=Math.max(4,name.length);
+ const wFactor=isTh?0.48:st.w;
+ const fs=Math.max(13,Math.min(25,Math.round(110/(len*wFactor))));
+ return `<svg class="cs-sig-svg" viewBox="0 0 120 60" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
+  <text class="cs-sig-nm st-${stId}${isTh?' th':''}" x="60" y="33" text-anchor="middle" font-size="${fs}" data-fit="112">${esc(name)}</text>
+  <text class="cs-sig-dt" x="60" y="54" text-anchor="middle">${esc(dt)}</text>
  </svg>`;
+}
+function fitSigTexts(root){
+ if(!root)return;
+ root.querySelectorAll('text.cs-sig-nm[data-fit]').forEach(el=>{
+  const maxW=parseFloat(el.getAttribute('data-fit'))||112;
+  const baseFs=parseFloat(el.dataset.baseFs||el.getAttribute('font-size'))||20;
+  el.dataset.baseFs=String(baseFs);
+  el.setAttribute('font-size',String(baseFs));
+  try{
+   const w=el.getComputedTextLength();
+   if(w>maxW&&w>0){
+    const next=Math.max(11,+(baseFs*(maxW/w)).toFixed(1));
+    el.setAttribute('font-size',String(next));
+   }
+  }catch(e){}
+ });
 }
 function loadMySignature(){
  const u=meUser();if(!u||!u.code||!FB||!FB.db||mySigLoadedFor===u.code)return;
  mySigLoadedFor=u.code;
+ mySigSvg='';mySigStyle='';mySigLabel='';
  FB.db.collection('store').doc(`md__cs_sig__${safeKey(u.code)}`).get().then(snap=>{
-  if(snap.exists){const d=snap.data()||{};mySigSvg=validSvgPath(d.svg)?d.svg:'';}
-  else mySigSvg='';
+  if(snap.exists){
+   const d=snap.data()||{};
+   mySigSvg=validSvgPath(d.svg)?d.svg:'';
+   mySigStyle=SIG_STYLE_MAP[d.style]?d.style:'';
+   mySigLabel=typeof d.label==='string'?d.label.trim():'';
+  }else{
+   mySigSvg='';mySigStyle='';mySigLabel='';
+  }
  }).catch(()=>{});
 }
 
@@ -358,6 +403,8 @@ function paintCSSheet(){
  const sh=sheetOf(csWi);if(!sh||!csRec)return;
  host.innerHTML=renderSheetHtml(sh,csRec);
  bindCSSheetEvents();
+ fitSigTexts(host);
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitSigTexts(host));
 }
 
 function bindCSSheetEvents(){
@@ -406,7 +453,10 @@ function bindCSSheetEvents(){
    if(!ok)return;
    delete map[mi];
   }else{
-   map[mi]={name:tName(u),date:sigDateNow(),code:u.code,...(validSvgPath(mySigSvg)?{svg:mySigSvg}:{})};
+   const baseName=tName(u);
+   const sigName=mySigLabel||defaultSigLabel(baseName);
+   const sigStyle=mySigStyle||defaultSigStyle(sigName);
+   map[mi]={name:sigName,date:sigDateNow(),code:u.code,style:sigStyle,...(validSvgPath(mySigSvg)?{svg:mySigSvg}:{})};
   }
   paintCSSheet();
   saveCSNow();
@@ -587,32 +637,50 @@ function openResetCSDialog(){
 
 function openSigPad(){
  const u=meUser();if(!u||!u.code)return;
+ const baseName=tName(u);
+ let draftLabel=mySigLabel||defaultSigLabel(baseName);
+ let draftStyle=mySigStyle||defaultSigStyle(draftLabel);
+ let draftSvg=mySigSvg||'';
+ let mode=validSvgPath(draftSvg)?'draw':'font';
  const d=document.createElement('div');d.className='dlg';
  d.innerHTML=`<div class="box cs-pad-box">
   <h2 style="margin:0 0 4px">ลายเซ็นของฉัน</h2>
-  <p class="m" style="margin:0 0 8px">วาดลายเซ็นด้วยเมาส์หรือนิ้วบนกรอบด้านล่าง (หากไม่วาด ระบบจะใช้ลายเซ็นตัวเขียนปากกาลูกลื่นอัตโนมัติ)</p>
-  <div class="cs-pad-canvas-wrap">
-   <canvas id="csPadCv" class="cs-pad-canvas" width="720" height="280"></canvas>
-   <div class="cs-pad-guide"><span>✕ เซ็นชื่อตรงนี้</span><span>ปากกาสีน้ำเงิน</span></div>
+  <p class="m" style="margin:0 0 10px">เลือกรูปแบบตัวเขียนดิจิทัลสำหรับกดเซ็นในช่อง By / CHECK หรือสลับไปวาดลายเซ็นเองได้</p>
+  <label class="cs-pad-field"><span>ชื่อที่แสดงบนลายเซ็น (เช่น Jittrakan K., Voravit C., Naruebodee)</span><input type="text" id="csSigNameIn" maxlength="28" value="${esc(draftLabel)}"></label>
+  <div class="cs-pad-tabs" role="tablist">
+   <button type="button" class="cs-pad-tab${mode==='font'?' on':''}" data-mode="font" role="tab">เลือกแบบตัวเขียน</button>
+   <button type="button" class="cs-pad-tab${mode==='draw'?' on':''}" data-mode="draw" role="tab">วาดลายเซ็นเอง</button>
+  </div>
+  <div id="csPadFontPane"${mode==='font'?'':' hidden'}>
+   <div class="cs-sig-styles" id="csSigStyleList">
+    ${SIG_STYLES.map(st=>`<button type="button" class="cs-sig-opt${st.id===draftStyle?' on':''}" data-st="${st.id}">
+     <span class="cs-sig-opt-sample st-${st.id}" data-sample="${st.id}">${esc(draftLabel)}</span>
+     <span class="cs-sig-opt-meta">${esc(st.label)}</span>
+    </button>`).join('')}
+   </div>
+  </div>
+  <div id="csPadDrawPane"${mode==='draw'?'':' hidden'}>
+   <div class="cs-pad-canvas-wrap">
+    <canvas id="csPadCv" class="cs-pad-canvas" width="720" height="280"></canvas>
+    <div class="cs-pad-guide"><span>✕ เซ็นชื่อตรงนี้</span><span>หมึกสีดำ</span></div>
+   </div>
+   <div style="display:flex;justify-content:flex-end"><button type="button" class="btn sm" id="csPadClr">ล้างเส้นที่วาด</button></div>
   </div>
   <div class="cs-pad-prev">
-   <div class="cs-pad-prev-lbl"><b>ตัวอย่างในช่อง Check Sheet</b><div style="font-size:11.5px;margin-top:2px">${esc(tName(u))} · ${sigDateNow()}</div></div>
+   <div class="cs-pad-prev-lbl"><b>ตัวอย่างในช่อง Check Sheet</b><div style="font-size:11.5px;margin-top:2px" id="csPadPrevSub">${esc(draftLabel)} · ${sigDateNow()}</div></div>
    <div class="cs-pad-prev-cell"><div class="cs-sig-inner" id="csPadPrev"></div></div>
   </div>
-  <div class="actions" style="margin-top:14px;justify-content:space-between">
-   <div style="display:flex;gap:6px">
-    <button type="button" class="btn sm" id="csPadClr">ล้างเส้น</button>
-    <button type="button" class="btn sm" id="csPadAuto">ใช้ตัวเขียนอัตโนมัติ</button>
-   </div>
-   <div style="display:flex;gap:6px">
-    <button type="button" class="btn sm" id="csPadX">ยกเลิก</button>
-    <button type="button" class="btn sm pri" id="csPadSave">บันทึกลายเซ็น</button>
-   </div>
+  <div class="actions" style="margin-top:14px;justify-content:flex-end;gap:6px">
+   <button type="button" class="btn sm" id="csPadX">ยกเลิก</button>
+   <button type="button" class="btn sm pri" id="csPadSave">บันทึกลายเซ็น</button>
   </div>
  </div>`;
  document.body.appendChild(d);
- const cv=d.querySelector('#csPadCv'),ctx=cv.getContext('2d'),prev=d.querySelector('#csPadPrev');
- let strokes=[],cur=null,drawing=false,draftSvg=mySigSvg||'';
+ const nameIn=d.querySelector('#csSigNameIn');
+ const fontPane=d.querySelector('#csPadFontPane');
+ const drawPane=d.querySelector('#csPadDrawPane');
+ const cv=d.querySelector('#csPadCv'),ctx=cv.getContext('2d'),prev=d.querySelector('#csPadPrev'),prevSub=d.querySelector('#csPadPrevSub');
+ let strokes=[],cur=null,drawing=false;
  const buildPath=()=>{
   if(!strokes.length)return '';
   return strokes.map(pts=>{
@@ -629,7 +697,7 @@ function openSigPad(){
  };
  const redraw=()=>{
   ctx.clearRect(0,0,cv.width,cv.height);
-  ctx.strokeStyle='#163a8a';ctx.lineWidth=6;ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.strokeStyle='#111111';ctx.lineWidth=6;ctx.lineCap='round';ctx.lineJoin='round';
   strokes.forEach(pts=>{
    if(!pts.length)return;
    ctx.beginPath();ctx.moveTo(pts[0][0]*2,pts[0][1]*2);
@@ -642,8 +710,27 @@ function openSigPad(){
   });
  };
  const paintPrev=()=>{
-  prev.innerHTML=renderSigMark({name:tName(u),date:sigDateNow(),svg:draftSvg},0,'by');
+  const nm=(draftLabel||baseName).trim()||baseName;
+  const useSvg=mode==='draw'&&validSvgPath(draftSvg)?draftSvg:'';
+  prev.innerHTML=renderSigMark({name:nm,date:sigDateNow(),style:draftStyle,svg:useSvg},0,'by');
+  fitSigTexts(prev);
+  if(prevSub)prevSub.textContent=`${nm} · ${sigDateNow()}`;
+  d.querySelectorAll('[data-sample]').forEach(el=>{el.textContent=nm;});
  };
+ d.querySelectorAll('.cs-pad-tab').forEach(tab=>tab.onclick=()=>{
+  mode=tab.dataset.mode;
+  d.querySelectorAll('.cs-pad-tab').forEach(t=>t.classList.toggle('on',t.dataset.mode===mode));
+  fontPane.hidden=mode!=='font';
+  drawPane.hidden=mode!=='draw';
+  paintPrev();
+ });
+ d.querySelectorAll('[data-st]').forEach(btn=>btn.onclick=()=>{
+  draftStyle=btn.dataset.st;
+  mode='font';
+  d.querySelectorAll('[data-st]').forEach(b=>b.classList.toggle('on',b.dataset.st===draftStyle));
+  paintPrev();
+ });
+ nameIn.oninput=()=>{draftLabel=nameIn.value;paintPrev();};
  const ptOf=e=>{
   const r=cv.getBoundingClientRect();
   return [Math.round(((e.clientX-r.left)/r.width)*360),Math.round(((e.clientY-r.top)/r.height)*140)];
@@ -658,22 +745,27 @@ function openSigPad(){
  const endDraw=()=>{if(!drawing)return;drawing=false;cur=null;draftSvg=buildPath();paintPrev();};
  cv.onpointerup=endDraw;cv.onpointercancel=endDraw;
  d.querySelector('#csPadClr').onclick=()=>{strokes=[];draftSvg='';redraw();paintPrev();};
- d.querySelector('#csPadAuto').onclick=()=>{strokes=[];draftSvg='';redraw();paintPrev();toast('เปลี่ยนเป็นลายเซ็นตัวเขียนอัตโนมัติแล้ว (กดบันทึกเพื่อยืนยัน)');};
  d.querySelector('#csPadX').onclick=()=>d.remove();
  d.onclick=e=>{if(e.target===d)d.remove();};
  d.querySelector('#csPadSave').onclick=async e=>{
   const btn=e.target;btn.disabled=true;
-  const svgToSave=validSvgPath(draftSvg)?draftSvg:'';
+  const cleanLabel=(draftLabel||'').trim()||baseName;
+  const svgToSave=mode==='draw'&&validSvgPath(draftSvg)?draftSvg:'';
   try{
    if(FB&&FB.db){
-    await FB.db.collection('store').doc(`md__cs_sig__${safeKey(u.code)}`).set({app:'cs_sig',code:u.code,name:tName(u),svg:svgToSave,updatedAt:new Date().toISOString()});
+    await FB.db.collection('store').doc(`md__cs_sig__${safeKey(u.code)}`).set({
+     app:'cs_sig',code:u.code,name:baseName,label:cleanLabel,style:draftStyle,svg:svgToSave,updatedAt:new Date().toISOString()
+    });
    }
+   mySigLabel=cleanLabel;
+   mySigStyle=draftStyle;
    mySigSvg=svgToSave;
    d.remove();
-   toast(svgToSave?'บันทึกลายเซ็นที่วาดแล้ว — กดเซ็นช่องใดก็ได้จะใช้ลายเซ็นนี้ทันที':'ตั้งค่าเป็นลายเซ็นตัวเขียนปากกาลูกลื่นอัตโนมัติแล้ว');
+   toast(svgToSave?'บันทึกลายเซ็นที่วาดแล้ว — กดเซ็นช่องใดก็ได้จะใช้ลายเซ็นนี้ทันที':`บันทึกลายเซ็นแบบ ${(SIG_STYLE_MAP[draftStyle]||{}).label||draftStyle} แล้ว`);
   }catch(err){btn.disabled=false;toast(FB.msg(err));}
  };
  paintPrev();
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitSigTexts(prev));
 }
 
 window.stopCheckSheetListeners=stopCSListeners;
