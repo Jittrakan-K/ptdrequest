@@ -358,6 +358,7 @@ function fitZoom(){
   root.style.setProperty('--fh','auto');
   root.style.setProperty('--nz','1');
   root.style.setProperty('--pz','1');
+  if(typeof window.fitCheckSheet==='function')window.fitCheckSheet();
   return;
  }
  // Exact pixel Fit-Screen for Overview (.dash): virtual canvas is always >= 1520x860, scaled uniformly so vw*fz === avW and vh*fz === avH on EVERY monitor/DPI
@@ -377,12 +378,25 @@ function fitZoom(){
   }
  }
  root.style.setProperty('--nz',nz.toFixed(3));
+ if(typeof window.fitCheckSheet==='function')window.fitCheckSheet();
 }
 function reqFitZoom(){if(fitRaf)cancelAnimationFrame(fitRaf);fitRaf=requestAnimationFrame(()=>{fitRaf=0;fitZoom();});}
 addEventListener('resize',reqFitZoom);
 addEventListener('orientationchange',reqFitZoom);
 if(window.visualViewport)window.visualViewport.addEventListener('resize',reqFitZoom);
 if(window.ResizeObserver){const _m=document.getElementById('main');if(_m)new ResizeObserver(reqFitZoom).observe(_m);}
+/* Re-fit immediately when dragging window across monitors with different DPI/scaling */
+(function watchDpr(){
+ if(!window.matchMedia)return;
+ let mq=null;
+ const bind=()=>{
+  if(mq&&mq.removeEventListener)mq.removeEventListener('change',onChg);
+  mq=matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+  if(mq.addEventListener)mq.addEventListener('change',onChg,{once:true});
+ };
+ const onChg=()=>{reqFitZoom();setTimeout(reqFitZoom,120);bind();};
+ bind();
+})();
 function route(){document.body.classList.toggle('v-home',curView==='home');document.body.classList.toggle('v-new',curView==='new');document.body.classList.toggle('v-users',curView==='users');document.body.classList.toggle('v-checksheet',curView==='checksheet');if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());syncNavActive();
  if(ME&&!dataReady&&curView!=='new'&&curView!=='checksheet'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';reqFitZoom();return;}
  $('#main').innerHTML=(curView==='home'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();reqFitZoom();

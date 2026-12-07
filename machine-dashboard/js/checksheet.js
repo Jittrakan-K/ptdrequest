@@ -71,25 +71,25 @@ function renderSigMark(s,mi,kind){
  const xScale=stId==='brush'&&!isTh?0.88:1;
  const fs=Math.max(15,Math.min(27,Math.round(95/(len*wFactor*xScale))));
  const tf=xScale!==1?` transform="translate(50,0) scale(${xScale},1) translate(-50,0)"`:'';
- return `<svg class="cs-sig-svg" viewBox="0 0 100 58" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
-  <text class="cs-sig-nm st-${stId}${isTh?' th':''}" x="50" y="24" text-anchor="middle" font-size="${fs}" data-fit="94" data-sx="${xScale}"${tf}>${esc(name)}</text>
-  <text class="cs-sig-dt st-${stId}" x="50" y="51" text-anchor="middle" font-size="22" data-sx="${dtScale}"${dtTf}>${esc(dt)}</text>
+  return `<svg class="cs-sig-svg" viewBox="0 0 100 58" preserveAspectRatio="xMidYMid meet" aria-label="${esc(name)} ${esc(dt)}">
+  <text class="cs-sig-nm st-${stId}${isTh?' th':''}" x="50" y="24" text-anchor="middle" font-size="${fs}" data-fit="86" data-sx="${xScale}"${tf}>${esc(name)}</text>
+  <text class="cs-sig-dt st-${stId}" x="50" y="51" text-anchor="middle" font-size="21" data-sx="${dtScale}"${dtTf}>${esc(dt)}</text>
  </svg>`;
 }
 function fitSigTexts(root){
  if(!root)return;
  root.querySelectorAll('svg.cs-sig-svg').forEach(svg=>{
-  let targetW=92;
+  let targetW=86;
   const nmEl=svg.querySelector('text.cs-sig-nm[data-fit]');
   if(nmEl){
-   const maxW=parseFloat(nmEl.getAttribute('data-fit'))||94;
+   const maxW=parseFloat(nmEl.getAttribute('data-fit'))||86;
    const sx=parseFloat(nmEl.dataset.sx)||1;
    const probeFs=20;
    nmEl.setAttribute('font-size',String(probeFs));
    try{
     const w0=nmEl.getComputedTextLength()*sx;
     if(w0>0){
-     const idealFs=Math.max(13,Math.min(27,+(probeFs*(maxW/w0)).toFixed(1)));
+     const idealFs=Math.max(13,Math.min(25,+(probeFs*(maxW/w0)).toFixed(1)));
      nmEl.setAttribute('font-size',String(idealFs));
      let w=nmEl.getComputedTextLength()*sx;
      if(w>maxW){
@@ -105,7 +105,7 @@ function fitSigTexts(root){
    if(p){
     try{
      const bw=p.getBBox().width*0.26;
-     if(bw>0)targetW=Math.min(94,Math.max(72,bw));
+     if(bw>0)targetW=Math.min(88,Math.max(70,bw));
     }catch(e){}
    }
   }
@@ -118,11 +118,11 @@ function fitSigTexts(root){
    try{
     const curW=dtEl.getComputedTextLength()*dsx;
     if(curW>0){
-     const idealFs=Math.max(14,Math.min(24.5,+(20*(targetW/curW)).toFixed(1)));
+     const idealFs=Math.max(14,Math.min(23,+(20*(targetW/curW)).toFixed(1)));
      dtEl.setAttribute('font-size',String(idealFs));
      const afterW=dtEl.getComputedTextLength()*dsx;
-     if(afterW>95){
-      dtEl.setAttribute('font-size',String(Math.max(13,+(idealFs*(95/afterW)).toFixed(1))));
+     if(afterW>88){
+      dtEl.setAttribute('font-size',String(Math.max(13,+(idealFs*(88/afterW)).toFixed(1))));
      }
     }
    }catch(e){}
@@ -334,7 +334,7 @@ function renderSheetHtml(sh,rec){
   <td><input type="text" class="cs-in cs-in-c" data-ab="${i}" data-k="by" value="${esc(ab.by||'')}" ${ro?'readonly':''}></td>
  </tr>`).join('');
 
- return `<div class="cs-paper" id="csPaper">
+ return `<div class="cs-paper-shell" id="csPaperShell"><div class="cs-paper" id="csPaper">
   <div class="cs-docno">${esc(sh.doc||'QR-PT-046-D')}</div>
   <div class="cs-title">TPM OPERATION STANDARD CHECK SHEET (TECHNICIAN)</div>
   <div class="cs-hdr-grid">
@@ -412,7 +412,7 @@ function renderSheetHtml(sh,rec){
    </div>
   </div>
   <div class="cs-pagefoot">PAGE 2 / 2</div>
- </div>`;
+ </div></div>`;
 }
 
 function paintCSStatusStrip(){
@@ -441,6 +441,39 @@ function paintCSStatusStrip(){
  });
 }
 
+let csFitRO=null;
+function fitCheckSheet(){
+ const stage=document.getElementById('csSheetHost');
+ const shell=document.getElementById('csPaperShell');
+ const paper=document.getElementById('csPaper');
+ if(!stage||!shell||!paper)return;
+ const BASE_W=1420;
+ const avW=stage.clientWidth;
+ if(window.innerWidth>760&&avW>0&&avW<BASE_W){
+  const s=Math.max(0.50,avW/BASE_W);
+  paper.style.width=BASE_W+'px';
+  paper.style.transform=`scale(${s.toFixed(5)})`;
+  shell.style.width=avW+'px';
+  shell.style.height=Math.ceil(paper.offsetHeight*s)+'px';
+  stage.classList.add('is-scaled');
+ }else{
+  paper.style.transform='';
+  paper.style.width='';
+  shell.style.width='';
+  shell.style.height='';
+  stage.classList.remove('is-scaled');
+ }
+}
+function ensureCSFitObserver(){
+ if(csFitRO){try{csFitRO.disconnect();}catch(e){}csFitRO=null;}
+ const stage=document.getElementById('csSheetHost');
+ const paper=document.getElementById('csPaper');
+ if(stage&&window.ResizeObserver){
+  csFitRO=new ResizeObserver(()=>fitCheckSheet());
+  csFitRO.observe(stage);
+  if(paper)csFitRO.observe(paper);
+ }
+}
 function paintCSSheet(){
  const host=document.getElementById('csSheetHost');
  if(!host)return;
@@ -448,7 +481,9 @@ function paintCSSheet(){
  host.innerHTML=renderSheetHtml(sh,csRec);
  bindCSSheetEvents();
  fitSigTexts(host);
- if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitSigTexts(host));
+ fitCheckSheet();
+ ensureCSFitObserver();
+ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{fitSigTexts(host);fitCheckSheet();});
 }
 
 function bindCSSheetEvents(){
@@ -847,5 +882,6 @@ function openSigPad(){
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitSigTexts(prev));
 }
 
+window.fitCheckSheet=fitCheckSheet;
 window.stopCheckSheetListeners=stopCSListeners;
 })();

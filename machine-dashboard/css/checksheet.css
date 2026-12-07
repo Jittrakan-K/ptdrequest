@@ -1,21 +1,21 @@
 /* TPM Operation Standard Check Sheet (QR-PT-046-D) — Faithful Digital Paper Layout + A4 Landscape Print */
 
-body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
-.cs-page{display:flex;flex-direction:column;gap:14px}
-.cs-topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.cs-head-l h1{margin:0;font-size:24px;line-height:1.25}
-.cs-head-l .sub{margin:3px 0 0;font-size:13.5px;color:var(--hz-label)}
-.cs-head-r{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+body.v-checksheet main#main{max-width:1540px;width:100%;margin:0 auto;padding:14px 20px 36px;zoom:1!important}
+.cs-page{display:flex;flex-direction:column;gap:10px}
+.cs-topbar{display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap}
+.cs-head-l h1{margin:0;font-size:22px;line-height:1.22}
+.cs-head-l .sub{margin:2px 0 0;font-size:13px;color:var(--hz-label)}
+.cs-head-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cs-savest{font-size:12.5px;font-weight:500;padding:4px 11px;border-radius:999px;background:var(--hz-bg);color:var(--hz-label);border:1px solid var(--line)}
 .cs-savest.ok{background:var(--ok-soft);color:var(--ok);border-color:color-mix(in srgb,var(--ok) 30%,transparent)}
 .cs-savest.busy{background:var(--warn-soft);color:var(--warn);border-color:color-mix(in srgb,var(--warn) 30%,transparent)}
 .cs-savest.bad{background:var(--bad-soft);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 30%,transparent)}
 
-.cs-ctrl{padding:14px 18px!important;display:flex;flex-direction:column;gap:10px}
-.cs-ctrl-row{display:grid;grid-template-columns:minmax(180px,1.2fr) minmax(260px,2.2fr) minmax(130px,.85fr) minmax(96px,.5fr);gap:10px;align-items:end}
+.cs-ctrl{padding:12px 16px!important;display:flex;flex-direction:column;gap:8px}
+.cs-ctrl-row{display:grid;grid-template-columns:minmax(160px,1.15fr) minmax(240px,2.2fr) minmax(120px,.8fr) minmax(88px,.48fr);gap:10px;align-items:end}
 .cs-ctrl-row label{margin:0;gap:4px}
 .cs-ctrl-row label span{font-size:12px;font-weight:600;color:var(--hz-label)}
-.cs-ctrl-row input,.cs-ctrl-row select{height:38px;margin:0;padding:0 12px;border-radius:10px;border:1px solid var(--line2);background:var(--hz-bg);color:var(--hz-ink);font-size:13.5px}
+.cs-ctrl-row input,.cs-ctrl-row select{height:36px;margin:0;padding:0 11px;border-radius:10px;border:1px solid var(--line2);background:var(--hz-bg);color:var(--hz-ink);font-size:13.5px}
 
 .cs-mchips{display:flex;flex-wrap:wrap;gap:6px;padding-top:2px;max-height:84px;overflow-y:auto}
 .cs-mchip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);font:500 12.5px/1 var(--mono);cursor:pointer;transition:border-color .15s,background-color .15s,color .15s}
@@ -35,18 +35,20 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 .cs-dot.bad{background:#dc2626}
 .cs-leg-r{margin-left:auto}
 
-/* Paper Sheet Wrapper — Exact 1:1 QR-PT-046-D (TECHNICIAN) Excel proportions, Calibri+Tahoma typography, #D9D9D9 fills & crisp black borders */
+/* Paper Sheet Wrapper — Exact 1:1 QR-PT-046-D (TECHNICIAN) Excel proportions + automatic Fit-Width scaling across monitors */
 .cs-stage{width:100%;overflow-x:auto;padding-bottom:8px}
-.cs-paper{width:100%;min-width:1420px;background:#ffffff;color:#000000;border:1px solid #cbd5e1;border-radius:10px;padding:18px 22px 16px;box-shadow:0 12px 32px -18px rgba(15,23,42,.16);font-family:"Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif;line-height:1.28;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.cs-stage.is-scaled{overflow-x:hidden}
+.cs-paper-shell{position:relative;width:100%}
+.cs-paper{width:100%;min-width:1420px;transform-origin:top left;background:#ffffff;color:#000000;border:1px solid #cbd5e1;border-radius:10px;padding:18px 22px 16px;box-shadow:0 12px 32px -18px rgba(15,23,42,.16);font-family:"Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif;line-height:1.28;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .cs-paper *{ -webkit-print-color-adjust:exact;print-color-adjust:exact }
 .cs-paper table{font-family:inherit;color:#000000}
 .cs-paper th,.cs-paper td{color:#000000!important;font-family:"Calibri","Tahoma","IBM Plex Sans Thai",Arial,sans-serif}
 .cs-docno{text-align:right;font-size:11px;font-weight:400;color:#000000;line-height:1.2;margin-bottom:2px}
-.cs-title{text-align:center;font-size:28px;font-weight:700;color:#000000;letter-spacing:.1px;line-height:1.2;padding:8px 0 14px;margin:0}
+.cs-title{text-align:center;font-size:28px;font-weight:700;color:#000000;letter-spacing:.1px;line-height:1.2;padding:6px 0 12px;margin:0}
 
 /* Header Metadata Grid — Exact Excel 43-column alignment: A:F (32.6%) | gap G (4.3%) | H:AA (35.1%) | open AB:AQ (28.0%) */
 .cs-hdr-grid{display:grid;grid-template-columns:32.6% 4.3% 35.1% 28.0%;align-items:stretch;margin-bottom:12px}
-.cs-meta-l,.cs-meta-r{width:100%;border-collapse:collapse;table-layout:fixed}
+.cs-meta-l,.cs-meta-r{width:100%;height:100%;border-collapse:collapse;table-layout:fixed}
 .cs-meta-l th,.cs-meta-l td,.cs-meta-r th,.cs-meta-r td{border:1px solid #000000!important;padding:4px 8px;font-size:12px;line-height:1.25;color:#000000!important;font-weight:400!important;white-space:normal}
 .cs-meta-l tr{height:27px}
 .cs-meta-l th{background:#d9d9d9!important;text-align:left;white-space:nowrap}
@@ -73,7 +75,7 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 .cs-mhead th.cs-mon{font-size:12px;font-weight:700!important;padding:4px 1px;white-space:nowrap}
 .cs-mhead th.curm{box-shadow:inset 0 2.5px 0 #15366f}
 .cs-shead{height:28px}
-.cs-shead th.cs-sub{background:#d9d9d9!important;font-size:8px;font-weight:400!important;text-align:center;padding:2px 0;line-height:1.12;white-space:normal;letter-spacing:0}
+.cs-shead th.cs-sub{background:#d9d9d9!important;font-size:8px;font-weight:400!important;text-align:center;vertical-align:middle;padding:2px 0;line-height:1.06;white-space:normal;letter-spacing:0}
 .cs-shead th.cs-sub-n{font-size:7px;letter-spacing:-.15px}
 
 /* Section Divider Rows (<<จุดตรวจเช็ค >> — Excel R9/R13/R15: 12pt Bold, #D9D9D9, h=30pt) */
@@ -105,7 +107,7 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 .cs-pm-lbl{background:#ffffff!important;text-align:center;font-size:12.5px;font-weight:400!important}
 .cs-sig-hdr{background:#ffffff!important;text-align:center;font-size:12px;font-weight:700!important;padding:3px 2px!important;height:21px}
 .cs-sig-hdr.curm{box-shadow:inset 0 2px 0 #15366f}
-.cs-sig-foot{background:#ffffff!important;text-align:center;font-size:11px;font-weight:700!important;padding:3px 1px!important;height:21px;white-space:nowrap}
+.cs-sig-foot{background:#ffffff!important;text-align:center;font-size:10.5px;font-weight:700!important;padding:3px 1px!important;height:21px;letter-spacing:-.1px;white-space:nowrap}
 .cs-sigcell{background:#ffffff!important;padding:1px 2px!important;height:46px;text-align:center;vertical-align:middle;user-select:none;overflow:hidden}
 .cs-sigcell.can{cursor:pointer;transition:background-color .14s}
 .cs-sigcell.can:hover{background:#eff6ff!important}
@@ -179,6 +181,13 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
 .cs-rk-no{font-weight:700;color:#000000}
 .cs-pagefoot{margin-top:14px;text-align:right;font-size:12px;font-weight:400;color:#000000}
 
+@media (max-width:1360px){
+  .cs-legend-bar{gap:6px 12px;font-size:11.5px}
+}
+@media (max-width:1180px){
+  body.v-checksheet main#main{padding:12px 14px 32px}
+  .cs-ctrl-row{grid-template-columns:minmax(140px,1fr) minmax(200px,1.8fr) minmax(110px,.75fr) minmax(82px,.48fr);gap:8px}
+}
 @media (max-width:960px){
   .cs-ctrl-row{grid-template-columns:1fr 1fr}
   .cs-leg-r{margin-left:0}
@@ -193,9 +202,10 @@ body.v-checksheet main#main{max-width:1540px;padding:18px 24px 48px}
   body.v-checksheet{background:#ffffff!important;height:auto!important;overflow:visible!important}
   body.v-checksheet .app{display:block!important;height:auto!important}
   body.v-checksheet main#main{padding:0!important;margin:0!important;max-width:none!important;zoom:1!important}
-  body.v-checksheet .cs-stage{overflow:visible!important;padding:0!important}
+  body.v-checksheet .cs-stage,body.v-checksheet .cs-stage.is-scaled{overflow:visible!important;padding:0!important}
+  body.v-checksheet .cs-paper-shell{width:auto!important;height:auto!important}
   body.v-checksheet .cs-paper,body.v-checksheet .cs-paper *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
-  body.v-checksheet .cs-paper{min-width:0!important;width:100%!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;zoom:.86}
+  body.v-checksheet .cs-paper{min-width:0!important;width:100%!important;transform:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0!important;zoom:.86}
   body.v-checksheet .cs-meta-l th,body.v-checksheet .cs-meta-l td,body.v-checksheet .cs-meta-r th,body.v-checksheet .cs-mhead th,body.v-checksheet .cs-shead th.cs-sub,body.v-checksheet .cs-secrow td,body.v-checksheet .cs-ab-tbl th{background-color:#d9d9d9!important;background:#d9d9d9!important;color:#000000!important}
   body.v-checksheet .cs-mhead th.curm,body.v-checksheet .cs-sig-hdr.curm{box-shadow:none!important}
   body.v-checksheet .cs-sig-hdr.curm{background-color:#ffffff!important;background:#ffffff!important;color:#000000!important}
