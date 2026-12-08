@@ -3,7 +3,7 @@
   "hosting": {
     "public": ".",
     "ignore": ["firebase.json", "firestore.rules", ".firebaserc", "**/.*", "**/node_modules/**", "docs/**", "README.md", "CLAUDE.md", "AGENTS.md", ".agents/**", "**/*.zip", "gha-creds-*.json"],
-    "headers": [{ "source": "**/*.@(js|css)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+    "headers": [{ "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
   },
   "emulators": { "auth": { "port": 9099 }, "firestore": { "port": 8080 }, "ui": { "enabled": false } }
 }
