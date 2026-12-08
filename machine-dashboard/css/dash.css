@@ -102,7 +102,7 @@ span.ust{cursor:default}
 .hz .cols2{gap:20px}
 
 .hz .kgrid{grid-template-columns:minmax(0,1fr);gap:16px}
-@media (min-width:1900px){.hz .kgrid{grid-template-columns:minmax(0,3fr) minmax(0,4fr)}}
+@media (min-width:1900px){.hz .kgrid{grid-template-columns:minmax(0,3fr) minmax(0,5fr)}}
 /* KPI strip: one card per group, cells split by hairlines (the 1px grid gap shows the track colour) */
 .hz .kgrp{display:flex;flex-direction:column;min-width:0;overflow:hidden}
 .hz .kgrp header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 18px 10px;border-bottom:1px solid var(--hz-track)}
@@ -199,7 +199,7 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .dash h1{font-size:24px}
   .dash .hzhead .sub{margin:0}
   .dash>.note{margin:0}
-  .dash .kgrid{margin:0;grid-template-columns:minmax(0,3fr) minmax(0,4fr);gap:14px}
+  .dash .kgrid{margin:0;grid-template-columns:minmax(0,3fr) minmax(0,5fr);gap:14px}
   .dash>:not(.dgrid){flex-shrink:0}
   .dash .kgrp header{padding:9px 16px 7px}
   .dash .kt{padding:10px 15px 12px}
@@ -209,9 +209,7 @@ td .tmr{font-weight:600;color:var(--hz-ink)}
   .dash .dgrid>.card{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:16px 18px}
   body.v-home .dash .dgrid>:nth-child(1){grid-area:1/1/3/3}
   body.v-home .dash .dgrid>:nth-child(2){grid-area:1/3/2/5}
-  body.v-home .dash .dgrid>:nth-child(3){grid-area:2/3}
-  body.v-home .dash .dgrid>:nth-child(4){grid-area:2/4}
-  .dash .fcard .feed{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow:auto}
+  body.v-home .dash .dgrid>:nth-child(3){grid-area:2/3/3/5}
   .dash .chd{margin-bottom:6px}
   .dash .chd h2,.dash .tpmc h2{font-size:16px}
   .dash .chd p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -360,8 +358,6 @@ html.dark .fc.overdue,:root[data-theme="dark"] .fc.overdue{background:#241515;bo
 .fc-meta{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:14px}
 .fc .popa{display:flex;gap:6px;margin-top:4px;padding-left:14px}
 .fc .popa .btn.sm{min-height:26px;height:26px;padding:0 10px;font-size:12px;border-radius:7px}
-.fcard h2{display:flex;align-items:center;gap:8px}
-.fcard h2 .adot{width:10px;height:10px;border-radius:50%;background:var(--dot-bad);flex:none}
 .qempty.sm{padding:18px 12px}
 .fc small .tmr{font-size:inherit;font-weight:600;color:inherit}
 .dash .mchart text{font-family:"IBM Plex Sans Thai",system-ui,sans-serif}
@@ -586,7 +582,6 @@ html.dark .fc.overdue,:root[data-theme="dark"] .fc.overdue{background:#241515;bo
   body.v-home .dash>*{order:0}
   body.v-home .dash>.dgrid{order:1;margin-top:14px}
   body.v-home .dash>.kgrid{order:2;margin-top:14px}
-  body.v-home .dgrid>.fcard{order:-1}
 }
 
 /* new-request form: balanced 2-column desktop sheet, clean 1-column mobile stack */
@@ -861,7 +856,7 @@ html.tv-mode body.v-home .dash .hzhead{margin:0!important;align-items:center!imp
 html.tv-mode body.v-home .dash h1{font-size:24px!important}
 html.tv-mode body.v-home .dash .hzhead .sub{margin:0!important}
 html.tv-mode body.v-home .dash>.note{margin:0!important}
-html.tv-mode body.v-home .dash .kgrid{margin:0!important;grid-template-columns:minmax(0,3fr) minmax(0,4fr)!important;gap:14px!important}
+html.tv-mode body.v-home .dash .kgrid{margin:0!important;grid-template-columns:minmax(0,3fr) minmax(0,5fr)!important;gap:14px!important}
 html.tv-mode body.v-home .dash>:not(.dgrid){flex-shrink:0!important}
 html.tv-mode body.v-home .dash .kgrp header{padding:9px 16px 7px!important}
 html.tv-mode body.v-home .dash .kt{padding:10px 15px 12px!important}
@@ -871,13 +866,11 @@ html.tv-mode body.v-home .dash .dgrid{flex:1!important;min-height:0!important;ma
 html.tv-mode body.v-home .dash .dgrid>.card{display:flex!important;flex-direction:column!important;min-height:0!important;overflow:hidden!important;padding:16px 18px!important}
 html.tv-mode body.v-home .dash .dgrid>:nth-child(1){grid-area:1/1/3/3!important;order:0!important}
 html.tv-mode body.v-home .dash .dgrid>:nth-child(2){grid-area:1/3/2/5!important;order:0!important}
-html.tv-mode body.v-home .dash .dgrid>:nth-child(3){grid-area:2/3!important;order:0!important}
-html.tv-mode body.v-home .dash .dgrid>:nth-child(4){grid-area:2/4!important;order:0!important}
+html.tv-mode body.v-home .dash .dgrid>:nth-child(3){grid-area:2/3/3/5!important;order:0!important}
 html.tv-mode body.v-home .dash .dcard .pie-grid{flex:1!important;min-height:0!important;align-items:stretch!important;padding:0!important;gap:14px!important}
 html.tv-mode body.v-home .dash .dcard .pie-item{height:100%!important;min-height:0!important;justify-content:center!important;padding:12px 10px!important;gap:4px!important}
 html.tv-mode body.v-home .dash .dcard .pie-svg{width:106px!important;height:106px!important;max-height:calc(100% - 44px)!important}
 html.tv-mode body.v-home .dash .qcard>.q,html.tv-mode body.v-home .dash .qcard>.qempty{flex:1 1 0!important;min-height:0!important}
-html.tv-mode body.v-home .dash .fcard .feed{display:flex!important;flex-direction:column!important;gap:8px!important;flex:1!important;min-height:0!important;overflow:auto!important}
 html.tv-mode body.v-home .dash .hrows{flex:1!important;min-height:0!important;display:flex!important;flex-direction:column!important;justify-content:space-evenly!important}
 html.tv-mode body.v-home .dash .hrows .hbar{margin:0!important}
 .tv-exit{position:fixed;top:12px;right:14px;z-index:180;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 10px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 86%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:var(--ink);font:500 12.5px/1 "IBM Plex Sans Thai",system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 24px -8px var(--hz-shadow);opacity:.42;transition:opacity .18s var(--ease),background-color .18s var(--ease),border-color .18s var(--ease),color .18s var(--ease)}
@@ -909,3 +902,25 @@ html.tv-mode body.v-home .dash .hrows .hbar{margin:0!important}
 .tpf li{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
 .tpf li .m{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:640px){.tpa li{grid-template-columns:minmax(0,1fr) auto}.tpa .chip{grid-column:1/-1;justify-self:start}}
+
+/* overview queue card: jobs waiting for a technician on top; when nothing is open, a short all-clear line and the latest closed jobs */
+.qcard h2{display:flex;align-items:center;gap:8px}
+.qcard h2 .adot{width:10px;height:10px;border-radius:50%;background:var(--dot-bad);flex:none}
+.qwait{flex:none;margin:2px 0 12px;padding-bottom:12px;border-bottom:1px solid var(--hz-track)}
+.qwait h3,.qcard .rch{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--hz-ink)}
+.qwait .feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.qok{flex:none;display:flex;align-items:center;gap:12px;padding:12px 14px;margin:2px 0 14px;border-radius:12px;background:var(--ok-soft)}
+.qok svg.i{width:26px;height:26px;color:var(--ok);flex:none}
+.qok b{display:block;font-size:15px;color:var(--hz-ink)}
+.qok span{font-size:13px;color:var(--hz-label)}
+.rc{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto}
+.rcr{display:grid;grid-template-columns:104px minmax(0,1.6fr) minmax(0,1.2fr) 96px;align-items:start;gap:10px;width:100%;padding:9px 12px;
+  font:inherit;text-align:left;color:inherit;background:var(--hz-card);border:1px solid var(--line);border-radius:11px;cursor:pointer}
+.rcr:hover{border-color:var(--line2)}
+.rcr:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rcr .qid,.rcr .qm,.rcr .qt{display:flex;flex-direction:column;min-width:0}
+.rcr b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rcr small{font-size:12px;color:var(--q-label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rcr .qtech{font-size:12.5px;color:var(--hz-label);min-width:0}
+.rcr .qt{text-align:right}
+@media (max-width:700px){.rcr{grid-template-columns:minmax(0,1fr) auto}.rcr .qm,.rcr .qtech{grid-column:1}}

@@ -778,8 +778,16 @@ function vHome(){
  const nw=now(),base=DB.jobs.filter(j=>(!HF.z||j.z===HF.z)&&(!HF.c||catOf(j)===HF.c));
  const open=base.filter(isOpen),inP=base.filter(j=>inPeriod(j.repAt)),clP=base.filter(j=>!isOpen(j)&&inPeriod(closedAt(j)));
  const bdOpen=open.filter(isDown),wait=open.filter(j=>curStep(j)==='M1'),waitOver=wait.filter(canAssign);
- const arrP=base.filter(j=>arrived(j)&&inPeriod(j.arrive.t)),respT=arrP.reduce((x,j)=>x+(safeHrs(j.repAt,j.arrive.t)||0),0);
- const fixC=clP.filter(j=>arrived(j)&&!j.cancelled&&j.done.M5),fixT=fixC.reduce((x,j)=>x+(safeHrs(j.arrive.t,j.done.M5.t)||0),0);
+ /* averages, not totals: a total grows with the number of jobs even when the team gets faster */
+ const avg=(L,f)=>L.length?L.reduce((x,j)=>x+(f(j)||0),0)/L.length:NaN;
+ const respH=j=>safeHrs(j.repAt,j.arrive.t),fixH=j=>safeHrs(j.arrive.t,j.done.M5.t);
+ const arrP=base.filter(j=>arrived(j)&&inPeriod(j.arrive.t)),respA=avg(arrP,respH),respPrev=avg(base.filter(j=>arrived(j)&&inPrev(j.arrive.t)),respH);
+ const fixOk=j=>arrived(j)&&!j.cancelled&&j.done.M5,fixC=clP.filter(fixOk),fixA=avg(fixC,fixH);
+ const fixPrev=avg(base.filter(j=>!isOpen(j)&&fixOk(j)&&inPrev(closedAt(j))),fixH);
+ const bdC=clP.filter(j=>isDown(j)&&!j.cancelled&&j.done.M5),downT=bdC.reduce((x,j)=>x+(safeHrs(j.repAt,j.done.M5.t)||0),0);
+ const vsPrev=(cur,prev)=>{const L=PREVL[HF.p];if(!L||!Number.isFinite(cur)||!Number.isFinite(prev))return null;const d=Math.round((cur-prev)*60);
+  return {slow:d>0,t:d===0?`เท่ากับ${L}`:`${d<0?'เร็วขึ้น':'ช้าลง'} ${dur(Math.abs(d)/60)} จาก${L}`};};
+ const respV=vsPrev(respA,respPrev),fixV=vsPrev(fixA,fixPrev);
  // KPI cell: value in large type, its unit set small beside it; caption turns the alert colour when al>0
  // live queue: only jobs already claimed/assigned (unclaimed M1 jobs stay in "การแจ้งเตือน"), longest running timer first
  const claimedOpen=open.filter(j=>curStep(j)!=='M1');
@@ -793,6 +801,12 @@ function vHome(){
    <span class="qt">${tmr(sg.from)}<small>${sg.lbl}</small></span></button>`;};
  const P=pool().filter(j=>userGetsJob(meUser(),j)).sort((a,b)=>b.repAt.localeCompare(a.repAt));
  const feed=j=>{const a=AMAP[j.m]||{},late=hrs(j.repAt,nw)>=1;return `<div class="fc ${late?'overdue':''} ${freshIds.has(j.id)?'flash':''}" data-fcrep="${esc(j.repAt)}"><div class="fc-hd"><span class="adot"></span><b>${esc(j.id)} ${esc(j.m)}</b><small>รอช่าง ${tmr(j.repAt)}</small></div><div class="fc-meta">${esc(a.name||'')}${j.reqNeed?' · '+esc(j.reqNeed):''}</div><div class="popa"><button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</div></div>`;};
+ const recent=base.filter(j=>!isOpen(j)&&!j.cancelled&&j.done.M5).sort((a,b)=>closedAt(b).localeCompare(closedAt(a))).slice(0,6);
+ const rcRow=j=>{const a=AMAP[j.m]||{},fx=arrived(j)?safeHrs(j.arrive.t,j.done.M5.t):NaN;return `<button type="button" class="rcr" data-open="${esc(j.id)}">
+   <span class="qid"><b>${esc(j.id)}</b><small>ปิด ${shortDT(closedAt(j))}</small></span>
+   <span class="qm"><b>${esc(j.m)}</b><small>${esc(a.name||'')}</small></span>
+   <span class="qtech">${j.techs.length?teamL(j.techs):'–'}</span>
+   <span class="qt"><b>${Number.isFinite(fx)?dur(fx):'–'}</b><small>เวลาซ่อม</small></span></button>`;};
  const cnt={};inP.forEach(j=>cnt[j.m]=(cnt[j.m]||0)+1);
  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
  return `<div class="hz dash"><div class="hzhead"><div><p class="crumb">ติดตามงาน / ภาพรวม</p><h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร – ${thDT(nw)}</p></div>
@@ -805,15 +819,18 @@ function vHome(){
   <section class="kgrp" aria-label="สรุปผล${pSep()}"><header><h2>สรุปผล${pSep()}</h2><span>${esc(HF.z?ZONES[HF.z]:'ทุกพื้นที่')} / ${esc(HF.c||'ทุกหมวดงาน')}</span></header><div class="krow">
    ${T(inP.length,'งาน','งานแจ้งซ่อมทั้งหมด',delta(inP.length,base.filter(j=>inPrev(j.repAt)).length)||`Breakdown ${inP.filter(isDown).length} งาน`,'var(--chart-1)',{st:''},0)}
    ${T(clP.length,'งาน','งานที่ปิดแล้ว',inP.length?`คิดเป็น ${Math.round(inP.filter(j=>!isOpen(j)).length/inP.length*100)}% ของงานแจ้งซ่อม`:'ยังไม่มีงานแจ้งซ่อม','var(--ok)',{st:'closed'},0)}
-   ${T(arrP.length?dur(respT):'–','','เวลารอช่างรวม',arrP.length?`จาก ${arrP.length} งานที่ช่างเริ่มซ่อม`:'ยังไม่มีงานที่เริ่มซ่อม','var(--chart-1)',null,0)}
-   ${T(fixC.length?dur(fixT):'–','','เวลาซ่อมรวม',fixC.length?`จาก ${fixC.length} งานที่ปิดแล้ว`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0)}</div></section></div>
+   ${T(arrP.length?dur(respA):'–','','เวลาตอบสนองเฉลี่ย',respV?respV.t:arrP.length?`แจ้งซ่อม → ช่างมาถึง · ${arrP.length} งาน`:'ยังไม่มีงานที่ช่างมาถึง','var(--chart-1)',null,respV&&respV.slow?1:0)}
+   ${T(fixC.length?dur(fixA):'–','','เวลาซ่อมเฉลี่ย (MTTR)',fixV?fixV.t:fixC.length?`ช่างมาถึง → ปิดงาน · ${fixC.length} งาน`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,fixV&&fixV.slow?1:0)}
+   ${T(bdC.length?dur(downT):'0 นาที','','Downtime เครื่องหยุด',bdC.length?`รวม ${bdC.length} งาน Breakdown ที่ปิดแล้ว`:'ไม่มีงาน Breakdown ที่ปิดในช่วงนี้','var(--bad)',{st:'bd'},0)}</div></section></div>
  <div class="cols2 mt dgrid">
-  <div class="card qcard"><div class="chd"><div><h2>งานที่ยังเปิด (${QA.length})</h2><p class="m">เรียงจากเวลานานที่สุด นับเวลาสดทุก 20 วินาที</p></div><div class="row qtools"><button type="button" class="btn sm qcap" id="qCap" title="แคปภาพเฉพาะส่วนงานที่ยังเปิด (PNG)" aria-label="แคปภาพเฉพาะส่วนงานที่ยังเปิด (PNG)">${PH_ICO.cam}</button><select id="hU" aria-label="ระดับความเร่งด่วน"><option value="">ทุกระดับ</option>${opt(Object.entries(IURG).map(([k,v])=>[k,v[1]]),HF.u)}</select>${QA.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div></div>
-   <div class="legend qleg"><span><b style="background:var(--q-wait-dot)"></b>รอเริ่มซ่อม &lt; 1 ชม.</span><span><b style="background:var(--q-late-dot)"></b>รอนาน ≥ 1 ชม.</span><span><b style="background:var(--q-on-dot)"></b>กำลังซ่อม</span></div>
-   ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${QA.length>QN?`<p class="m qmore">และอีก ${QA.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>${HF.u?'ไม่มีงานค้างในระดับนี้':wait.length?'ยังไม่มีงานที่ช่างรับแล้ว':'ไม่มีงานค้าง'}</b><span>${HF.u?`ไม่มีงานระดับ ${IURG[HF.u][1]} ที่เปิดอยู่`:wait.length?`มีงานใหม่รอช่างกดรับอยู่ ${wait.length} งาน ในช่อง "การแจ้งเตือน"`:'เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่'}</span></div>`}</div>
+  <div class="card qcard"><div class="chd"><div><h2>${P.length?'<span class="adot"></span>':''}งานที่ยังเปิด (${QA.length+P.length})</h2><p class="m">${P.length?'งานที่รอช่างรับขึ้นก่อน · ':''}เรียงจากเวลานานที่สุด นับเวลาสดทุก 20 วินาที</p></div><div class="row qtools"><button type="button" class="btn sm qcap" id="qCap" title="แคปภาพเฉพาะส่วนงานที่ยังเปิด (PNG)" aria-label="แคปภาพเฉพาะส่วนงานที่ยังเปิด (PNG)">${PH_ICO.cam}</button><select id="hU" aria-label="ระดับความเร่งด่วน"><option value="">ทุกระดับ</option>${opt(Object.entries(IURG).map(([k,v])=>[k,v[1]]),HF.u)}</select>${QA.length>QN?`<button class="btn sm" data-golist='{"st":"open"}'>ดูทั้งหมด</button>`:''}</div></div>
+   ${P.length?`<div class="qwait" aria-live="polite"><h3>รอช่างรับงาน (${P.length})</h3><div class="feed">${P.slice(0,3).map(feed).join('')}</div>${P.length>3?`<p class="m qmore">และอีก ${P.length-3} งานที่รอช่างรับ</p>`:''}</div>`:''}
+   ${Q.length?`<div class="legend qleg"><span><b style="background:var(--q-wait-dot)"></b>รอเริ่มซ่อม &lt; 1 ชม.</span><span><b style="background:var(--q-late-dot)"></b>รอนาน ≥ 1 ชม.</span><span><b style="background:var(--q-on-dot)"></b>กำลังซ่อม</span></div>
+   <div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${QA.length>QN?`<p class="m qmore">และอีก ${QA.length-QN} งาน</p>`:''}`
+   :P.length?'':HF.u?`<div class="qempty sm">${ico('done')}<b>ไม่มีงานค้างในระดับนี้</b></div>`
+   :`<div class="qok">${ico('done')}<div><b>ไม่มีงานค้าง</b><span>เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่</span></div></div>
+   <h3 class="rch">งานที่ปิดล่าสุด</h3>${recent.length?`<div class="rc">${recent.map(rcRow).join('')}</div>`:'<p class="m">ยังไม่มีงานที่ปิด</p>'}`}</div>
   <div class="card dcard"><div class="chd"><div><h2>ประเภทงาน</h2><p class="m">${pLabel()} แยกตามโรงงาน</p></div></div>${deptPies(inP)}</div>
-  <div class="card fcard ${P.length?'on':''}" aria-live="polite"><div class="chd"><div><h2>${P.length?'<span class="adot"></span>':''}การแจ้งเตือน (${P.length})</h2><p class="m">งานที่ยังไม่มีช่างรับ ใหม่สุดขึ้นก่อน</p></div></div>
-   ${P.length?`<div class="feed">${P.slice(0,4).map(feed).join('')}</div>${P.length>4?`<p class="m qmore">และอีก ${P.length-4} งาน ดูได้ในงานที่ยังเปิด</p>`:''}`:`<div class="qempty sm">${ico('done')}<b>ไม่มีงานรอช่างรับ</b></div>`}</div>
   <div class="card duo"><div><div class="chd"><div><h2>เครื่องที่แจ้งซ่อมบ่อย</h2><p class="m">5 อันดับ ${pLabel()}</p></div></div><div class="hrows">${hbars(top,0,'ยังไม่มีการแจ้งซ่อมในช่วงนี้')}</div></div></div>
  </div></div>`;}
 function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onclick=()=>{HF.p=b.dataset.p;route();});
