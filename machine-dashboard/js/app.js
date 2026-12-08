@@ -1959,12 +1959,6 @@ function closeJobDetails(j){
 }
 const EMAIL_DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const EMAIL_MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
-function emailLogoUrl(){
- try{
-  const base=location.protocol==='https:'?location.href:'https://pt-job-request.web.app/machine-dashboard/';
-  return new URL('assets/logo.png',base).href;
- }catch(e){return 'https://pt-job-request.web.app/machine-dashboard/assets/logo.png';}
-}
 function emailDateLong(s){
  if(!validT(s))return '–';
  const d=new Date(s);
@@ -1988,7 +1982,6 @@ function emailReqMail(name){
  return u?u.teams.trim():'';
 }
 function orbrayEmailShell({docTitle,subtitle,reqName,reqEmail,createdAt,sections,link,linkLabel}){
- const logoUrl=emailLogoUrl();
  const kv=(lbl,val)=>`<div style="font-size:13.5px;line-height:1.72;color:#201f1e;margin:0"><strong style="font-style:italic;color:#111111;font-weight:700">${esc(lbl)} :</strong> ${esc(val)}</div>`;
  const sigRow=r=>`<div style="font-size:13.5px;line-height:1.72;color:#201f1e;margin:0"><strong style="font-style:italic;color:#111111;font-weight:700">${esc(r.role)} :</strong> ${esc(r.name)}${r.date?` <strong style="font-style:italic;color:#111111;font-weight:700">Date :</strong> ${esc(r.date)}`:''}${r.note?` <span style="color:#605e5c;font-size:12.5px">(${esc(r.note)})</span>`:''}</div>`;
  const renderSec=sec=>{
@@ -2003,7 +1996,7 @@ function orbrayEmailShell({docTitle,subtitle,reqName,reqEmail,createdAt,sections
   <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:640px;width:100%;background:#ffffff;border:1px solid #e6e6e6;border-collapse:collapse">
    <tr>
     <td align="center" style="padding:14px 28px 12px;background:#ffffff;border:0;border-bottom:1px solid #ececec;text-align:center">
-     <img src="${esc(logoUrl)}" alt="Orbray" height="26" style="display:block;height:26px;width:auto;margin:0 auto;border:0">
+     <div style="font-family:Georgia,'Times New Roman',Times,serif;font-size:28px;line-height:1;color:#15366f;letter-spacing:.2px">Orbray</div>
      <div style="font-size:9px;color:#1d3b6e;margin-top:2px;letter-spacing:.15px;font-family:'Segoe UI',Tahoma,Arial,sans-serif;line-height:1.2">(Thailand) Co., Ltd.</div>
     </td>
    </tr>

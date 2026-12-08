@@ -78,6 +78,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-08:** Email notification header: replaced the remote `<img>` logo (blocked by Outlook's default "don't download external pictures", showing a broken image) with a text wordmark `Orbray` in Georgia serif `#15366f`; removed `emailLogoUrl()` (`machine-dashboard/js/app.js?v=20261208c`).
 - **2026-12-08:** GitHub Action now also deploys `firestore.rules` (`--only hosting,firestore:rules`; `github-deploy` SA got `roles/firebaserules.admin`). Live rules were verified identical to the repo before enabling. Project is on the Spark plan (no billing), so there are no Cloud Functions.
 - **2026-12-08:** Check Sheet `N/A` label now uses the signature font at normal weight (`400 24px Kaushan Script`, no text-stroke) so it reads as pen handwriting instead of a heavy cartoon brush (`checksheet.css?v=20261208b`).
 - **2026-12-08:** `shared/fb.js` `FB.Store.save()` now writes only the changed fields of an existing record (nested objects diffed key by key, append-only arrays like `log` written with `arrayUnion`, removed fields with `FieldValue.delete()`), so two people editing the same job or a phone syncing after being offline no longer overwrite each other's steps/log. New records are still written whole. `fb.js?v=20261208a` in both apps.
