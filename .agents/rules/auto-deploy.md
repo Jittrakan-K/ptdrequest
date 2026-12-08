@@ -19,6 +19,7 @@ Whenever you finish modifying project files (unless the user explicitly asks NOT
    - Stage only intended project files and run `git commit -m "<clear concise summary of changes>"`
    - Run `git push origin main` (use `-c http.sslBackend=openssl` on Windows if `schannel` fails). If another machine/agent (e.g. Claude Code) pushed in the meantime, run `git pull --rebase origin main`, re-verify, then push before deploying.
 3. **Deploy to Firebase (`pt-job-request`) AFTER pushing**:
+   - Hosting auto-deploys via GitHub Actions (`.github/workflows/firebase-hosting-merge.yml`) on every push to `main`; check `https://github.com/Jittrakan-K/ptdrequest/actions`. Run the manual hosting deploy below only if that run fails. `firestore.rules` changes still need `firebase.cmd deploy --only firestore:rules`.
    - Never deploy to Firebase from an outdated branch behind `origin/main`.
    - On Windows PowerShell, call `firebase.cmd` explicitly (not bare `firebase`, which resolves to `firebase.ps1` and may be blocked by PowerShell ExecutionPolicy): e.g. `& "$env:LocalAppData\Programs\node\firebase.cmd" deploy --only hosting`.
    - If `firestore.rules` was modified, run `firebase.cmd deploy` (deploys both Firestore rules and Hosting).

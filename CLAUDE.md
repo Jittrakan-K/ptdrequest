@@ -57,6 +57,8 @@ Whenever you finish implementing a requested change (unless the user explicitly 
    - Commit with a clear, concise summary message.
    - Push to `origin main` (use `git -c http.sslBackend=openssl push origin main` on Windows if `schannel` fails). If rejected because another machine pushed first, `git pull --rebase origin main`, re-verify, then push.
 3. **Deploy to Firebase (`pt-job-request`) AFTER pushing to GitHub:**
+   - **Hosting auto-deploys:** `.github/workflows/firebase-hosting-merge.yml` deploys Hosting on every push to `main` (needs repo secret `FIREBASE_SERVICE_ACCOUNT_PT_JOB_REQUEST`). Check the run at `https://github.com/Jittrakan-K/ptdrequest/actions`. A manual `firebase.cmd deploy --only hosting` is only a fallback if the Action fails.
+   - `firestore.rules` is NOT deployed by the Action — after changing it, run `firebase.cmd deploy --only firestore:rules` locally.
    - On Windows PowerShell, call `firebase.cmd` explicitly (not bare `firebase`, which hits `firebase.ps1` ExecutionPolicy).
    - If `firestore.rules` changed → run `firebase.cmd deploy` (deploys both Firestore rules and Hosting).
    - Otherwise, if hosted web files changed (`index.html`, `machine-dashboard/`, `pt-workspace/`, `shared/`, `firebase.json`) → run `firebase.cmd deploy --only hosting`.
@@ -77,6 +79,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-08:** Added GitHub Actions auto-deploy for Firebase Hosting (`.github/workflows/firebase-hosting-merge.yml`): every push to `main` deploys `pt-job-request` live, so work pushed from Claude Code (cloud) or any machine reaches Firebase without a local `firebase deploy`. Requires one-time secret `FIREBASE_SERVICE_ACCOUNT_PT_JOB_REQUEST` (via `firebase.cmd init hosting:github`). Firestore rules still deploy manually.
 - **2026-12-07:** Fixed TPM Check Sheet window/text alignment and added automatic cross-monitor Fit-Width scaling (`machine-dashboard/css/checksheet.css`, `js/checksheet.js`, `js/app.js`, `index.html?v=20261207j`): centered `main#main` (`max-width: 1540px; zoom: 1 !important`), tightened topbar/filter/legend density and signature inner margins (`data-fit="86"`), wrapped `.cs-paper` in `.cs-paper-shell` with `fitCheckSheet()` + `ResizeObserver` so laptop screens (`1280px` / high DPI) scale the 1420px form cleanly with zero horizontal clipping while preserving full A4 Landscape print layout, and added `watchDpr()` in `app.js` to re-fit automatically when dragging the browser window across monitors with different DPI scaling.
 - **2026-12-07:** Normalized period spacing in `machine-dashboard/js/checksheets-data.js` (`24เดือน` → `24 เดือน` and `12เดือน` → `12 เดือน`) for consistent formatting across all 35 Check Sheets.
 - **2026-12-07:** Styled the diagonal `N/A` label (`.cs-ab-na-txt`) in the TPM Check Sheet Abnormal table using the same bold handwritten signature script font (`Kaushan Script`) as the technician signatures (`machine-dashboard/css/checksheet.css`, `index.html`).

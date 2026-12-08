@@ -1,0 +1,22 @@
+# Deploys Firebase Hosting (pt-job-request) on every push to main, from any machine or AI agent.
+# Needs repo secret FIREBASE_SERVICE_ACCOUNT_PT_JOB_REQUEST (created by `firebase.cmd init hosting:github`).
+# Firestore rules are NOT deployed here: after changing firestore.rules, run `firebase.cmd deploy --only firestore:rules` locally.
+name: Deploy to Firebase Hosting
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: firebase-hosting-live
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PT_JOB_REQUEST }}
+          channelId: live
+          projectId: pt-job-request
