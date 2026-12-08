@@ -771,6 +771,9 @@ function monthChart(ins,outs,W=640,H=230,yr=new Date().getFullYear()){const l=30
   <rect x="${cx-bw-1}" y="${Y(ins[i])}" width="${bw}" height="${H-b-Y(ins[i])}" rx="${Math.min(5,bw/2)}" style="fill:var(--chart-2)"/><rect x="${cx+1}" y="${Y(outs[i])}" width="${bw}" height="${H-b-Y(outs[i])}" rx="${Math.min(5,bw/2)}" style="fill:var(--chart-1)"/>
   <text x="${cx}" y="${H-8}" text-anchor="middle">${TH_M[i]}</text></g>`;}
  return `<div class="legend"><span><b style="background:var(--chart-2)"></b>งานเข้า</span><span><b style="background:var(--chart-1)"></b>ปิดงาน</span></div><svg class="mchart" viewBox="0 0 ${W} ${H}">${g}</svg>`;}
+/* KPI tile (overview + TPM review): value, unit, label, sub line, colour, optional list filter, alert */
+const U=v=>String(v).replace(/(\d+)\s*([^\d\s]+)/g,'$1<small>$2</small>');
+const T=(v,u,l,s,c,go,al)=>`<button class="kt ${al?'al':''} ${v===0||v==='–'?'zero':''}" style="--c:${c}" title="${esc(l+' – '+s)}" ${go?`data-golist='${JSON.stringify(go)}'`:''}><span class="kl">${l}</span><span class="kv">${u?`${v}<small>${u}</small>`:U(v)}</span><span class="ks">${s}</span></button>`;
 function vHome(){
  const nw=now(),base=DB.jobs.filter(j=>(!HF.z||j.z===HF.z)&&(!HF.c||catOf(j)===HF.c));
  const open=base.filter(isOpen),inP=base.filter(j=>inPeriod(j.repAt)),clP=base.filter(j=>!isOpen(j)&&inPeriod(closedAt(j)));
@@ -778,8 +781,6 @@ function vHome(){
  const arrP=base.filter(j=>arrived(j)&&inPeriod(j.arrive.t)),respT=arrP.reduce((x,j)=>x+(safeHrs(j.repAt,j.arrive.t)||0),0);
  const fixC=clP.filter(j=>arrived(j)&&!j.cancelled&&j.done.M5),fixT=fixC.reduce((x,j)=>x+(safeHrs(j.arrive.t,j.done.M5.t)||0),0);
  // KPI cell: value in large type, its unit set small beside it; caption turns the alert colour when al>0
- const U=v=>String(v).replace(/(\d+)\s*([^\d\s]+)/g,'$1<small>$2</small>');
- const T=(v,u,l,s,c,go,al)=>`<button class="kt ${al?'al':''} ${v===0||v==='–'?'zero':''}" style="--c:${c}" title="${esc(l+' – '+s)}" ${go?`data-golist='${JSON.stringify(go)}'`:''}><span class="kl">${l}</span><span class="kv">${u?`${v}<small>${u}</small>`:U(v)}</span><span class="ks">${s}</span></button>`;
  // live queue: only jobs already claimed/assigned (unclaimed M1 jobs stay in "การแจ้งเตือน"), longest running timer first
  const claimedOpen=open.filter(j=>curStep(j)!=='M1');
  const qT=j=>qStage(j).from,QA=claimedOpen.filter(j=>!HF.u||j.iurg===HF.u),Q=QA.slice().sort((a,b)=>qT(a).localeCompare(qT(b))),QN=8;
@@ -993,20 +994,63 @@ const re=()=>{page=0;const p=$('#lQ').selectionStart;route();const q=$('#lQ');q.
  $('#lQ').oninput=e=>{LF.q=e.target.value;re();};[['lSt','st'],['lZ','z'],['lC','c']].forEach(([id,k])=>$('#'+id).onchange=e=>{LF[k]=e.target.value;page=0;route();});
  if($('#pgP'))$('#pgP').onclick=()=>{page--;route();};if($('#pgN'))$('#pgN').onclick=()=>{page++;route();};}
 
-/* ================= หน้า: ทบทวน TPM ================= */
+/* ================= หน้า: ทบทวน TPM =================
+   At M5 the technician says whether the breakdown could have been prevented by a TPM check.
+   This page turns those answers into what to change in the WI-TPM sheets, and shows this month's Check Sheet progress. */
 let TF='year';
-function vTpm(){const p0=HF.p;HF.p=TF;const clP=DB.jobs.filter(j=>!isOpen(j)&&!j.cancelled&&inPeriod(closedAt(j))),pl=pLabel();HF.p=p0;
- const tj=clP.filter(j=>j.tpmChk),rel=tj.filter(j=>['item','new'].includes(j.tpmChk.rel)).sort((a,b)=>closedAt(b).localeCompare(closedAt(a))),uns=DB.jobs.filter(j=>!isOpen(j)&&!j.cancelled&&j.tpmChk&&j.tpmChk.rel==='unsure');
- const bySheet={};rel.forEach(j=>{const k=(j.tpmChk.sheet||'(ยังไม่มีใบ)')+' · '+j.tpmChk.part;bySheet[k]=(bySheet[k]||0)+1;});
- const rep=Object.entries(bySheet).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([l,v])=>({l,v,c:PAL[3],tip:`${l}: ${v} ครั้ง`}));
- return `<h1>ทบทวน TPM</h1><p class="sub">สาเหตุการซ่อมที่ป้องกันได้ด้วยการตรวจ TPM · ใช้ทบทวนจุดตรวจและรอบตรวจในใบ WI-TPM</p>
- <div class="card hfil"><b style="font-size:13.5px">ช่วงเวลา (วันปิดงาน)</b><span class="seg">${[['month','เดือนนี้'],['m3','3 เดือน'],['year','ปีนี้'],['all','ทั้งหมด']].map(([k,t])=>`<button type="button" data-tp="${k}" class="${TF===k?'on':''}">${t}</button>`).join('')}</span>
-  <span class="m">${pl} · ตอบเรื่อง TPM ${tj.length} งาน · เกี่ยวข้อง ${rel.length} งาน${tj.length?` (${Math.round(rel.length/tj.length*100)}%)`:''}</span></div>
- ${uns.length?`<div class="card mt" style="border-left:4px solid var(--warn)"><h2>รอหัวหน้าทบทวน (${uns.length})</h2><p class="m" style="margin-top:-8px">ช่างไม่แน่ใจว่าสาเหตุเกี่ยวกับ TPM หรือไม่ · หัวหน้าเปิดงานแล้วตอบในกล่อง "ทบทวน TPM"</p>${jobTable(uns,'')}</div>`:''}
- <div class="cols2 mt"><div class="card"><h2>จุดตรวจที่เกี่ยวกับสาเหตุซ่อมบ่อย</h2>${hbars(rep,0,'ยังไม่มีข้อมูล')}</div>
-  <div class="card"><h2>สรุป</h2><div class="info"><div><small>เกี่ยว – มีจุดตรวจอยู่แล้ว</small><b>${rel.filter(j=>j.tpmChk.rel==='item').length}</b> งาน · ควรทบทวนรอบตรวจ</div><div><small>เกี่ยว – ยังไม่มีจุดตรวจ</small><b>${rel.filter(j=>j.tpmChk.rel==='new').length}</b> งาน · ควรเพิ่มจุดตรวจ</div><div><small>ไม่เกี่ยวกับ TPM</small><b>${tj.filter(j=>j.tpmChk.rel==='no').length}</b> งาน</div></div></div></div>
- <div class="card mt"><h2>รายการข้อเสนอ</h2>${rel.length?`<div class="tw"><table><thead><tr><th>เลขที่</th><th>เครื่อง</th><th>ใบตรวจ</th><th>จุดตรวจ</th><th>ข้อเสนอ</th><th>ผู้ตรวจ</th></tr></thead><tbody>${rel.map(j=>{const tp=j.tpmChk;return `<tr class="click" data-open="${esc(j.id)}"><td class="id mono">${esc(j.id)}<div class="m">${enD(closedAt(j))}</div></td><td>${esc(j.m)}<div class="m">${esc((AMAP[j.m]||{}).name||'')}</div></td><td>${esc(tp.sheet||'ยังไม่มีใบ')}</td><td>${esc(tp.part)}${tp.chk?`<div class="m">${esc(tp.chk)}</div>`:''}</td><td>${tp.rel==='item'?`<span class="chip warn">ทบทวนรอบตรวจ</span><div class="m">ปัจจุบันทุก ${tp.cur} วัน</div>`:`<span class="chip info">เพิ่มจุดตรวจ</span><div class="m">เสนอทุก ${tp.freq} วัน</div>`}</td><td>${whoT(tp.who)}</td></tr>`;}).join('')}</tbody></table></div>`:'<p class="empty">ยังไม่มีงานที่สาเหตุเกี่ยวข้องกับ TPM ในช่วงที่เลือก</p>'}</div>`;}
-function bindTpm(){document.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{TF=b.dataset.tp;route();});}
+const tpmKey=s=>String(s||'').trim().toLowerCase();
+function vTpm(){const p0=HF.p;HF.p=TF;const pl=pLabel(),closed=DB.jobs.filter(j=>!isOpen(j)&&!j.cancelled&&inPeriod(closedAt(j)));HF.p=p0;
+ const ans=closed.filter(j=>j.tpmChk&&j.tpmChk.rel!=='unsure'),item=ans.filter(j=>j.tpmChk.rel==='item'),nw=ans.filter(j=>j.tpmChk.rel==='new');
+ const prev=[...item,...nw],pct=ans.length?Math.round(prev.length/ans.length*100):0,notYet=closed.filter(j=>!j.tpmChk).length;
+ const uns=DB.jobs.filter(j=>!isOpen(j)&&!j.cancelled&&j.tpmChk&&j.tpmChk.rel==='unsure');
+ // one action per check point: the same point named by several jobs is one change in the sheet
+ const acts={};prev.forEach(j=>{const tp=j.tpmChk,k=tp.rel+'|'+(tp.sheet||'')+'|'+tpmKey(tp.part)+'|'+tpmKey(tp.chk);
+  const x=acts[k]||(acts[k]={rel:tp.rel,sheet:tp.sheet,part:tp.part,chk:tp.chk,who:tp.who,cur:tp.cur,freq:[],jobs:[]});x.jobs.push(j);if(tp.freq)x.freq.push(tp.freq);});
+ const actList=Object.values(acts).map(x=>({...x,last:x.jobs.map(closedAt).sort().pop()})).sort((a,b)=>b.jobs.length-a.jobs.length||b.last.localeCompare(a.last));
+ const jobLinks=L=>L.sort((a,b)=>closedAt(b).localeCompare(closedAt(a))).map(j=>`<button type="button" class="tpa-j" data-open="${esc(j.id)}" title="${esc(j.m)} · ปิดงาน ${enD(closedAt(j))}">${esc(j.id)}</button>`).join('');
+ const actHtml=actList.map(x=>{const ms=[...new Set(x.jobs.map(j=>j.m))];
+  const how=x.rel==='item'?`ปัจจุบัน <b>${whoT(x.who)} ตรวจทุก ${x.cur} วัน</b> แต่ยังเสีย → ทบทวนรอบตรวจหรือวิธีตรวจ`
+   :`ช่างเสนอให้ <b>${whoT(x.who)} ตรวจทุก ${[...new Set(x.freq)].sort((a,b)=>a-b).join(' / ')} วัน</b> → เพิ่มเป็นจุดตรวจใหม่`;
+  return `<li><span class="chip ${x.rel==='item'?'warn':'info'}">${x.rel==='item'?'ตรวจถี่ขึ้น':'เพิ่มจุดตรวจ'}</span>
+   <div class="tpa-b"><b class="tpa-t">${esc(x.part)}${x.chk?` – ${esc(x.chk)}`:''}</b>
+    <span class="tpa-m">${x.sheet?`ใบ ${esc(x.sheet)}`:'เครื่องนี้ยังไม่มีใบ WI-TPM'} · ${how}</span>
+    <span class="tpa-m">เสีย ${x.jobs.length} ครั้ง · เครื่อง ${ms.map(esc).join(', ')} · ล่าสุด ${enD(x.last)} ${jobLinks(x.jobs)}</span></div>
+   <span class="tpa-n" aria-label="${x.jobs.length} ครั้ง">${x.jobs.length}<small>ครั้ง</small></span></li>`;}).join('');
+ // machines that broke down for preventable reasons, with their Check Sheet status this month
+ const nowD=new Date(),yr=String(nowD.getFullYear()),mo=nowD.getMonth(),CS=window.CSAPI,idx=CS?CS.index():[],normWi=CS?CS.normWi:(x=>x),CS_MONTHS=CS?CS.months:[];
+ const csOf=(wi,m)=>idx.find(r=>r.machine===m&&String(r.year)===yr&&normWi(r.wi)===normWi(wi));
+ const csState=r=>!r?'<span class="chip">ยังไม่เริ่ม</span>':(r.mChk||[]).includes(mo)?'<span class="chip ok">CHECK แล้ว</span>':(r.mDone||[]).includes(mo)?'<span class="chip info">ช่างเซ็นแล้ว รอ CHECK</span>':'<span class="chip warn">ยังไม่ตรวจเดือนนี้</span>';
+ const hasSheet=wi=>!!wi&&!!CS&&CHECKSHEETS.some(c=>normWi(c.wi)===normWi(wi));
+ const byM={};prev.forEach(j=>{(byM[j.m]=byM[j.m]||[]).push(j);});
+ const mRows=Object.entries(byM).sort((a,b)=>b[1].length-a[1].length).slice(0,8).map(([m,L])=>{const a=AMAP[m]||{};
+  return `<tr><td><span class="mono">${esc(m)}</span><div class="m">${esc(a.name||'')}</div></td><td class="num">${L.length}</td><td style="white-space:nowrap">${esc(a.tpm||'ไม่มีใบ')}</td>
+   <td>${hasSheet(a.tpm)?`${csState(csOf(a.tpm,m))} <button type="button" class="btn sm" data-cs="${esc(a.tpm)}|${esc(m)}">เปิด Check Sheet</button>`:'<span class="m">ไม่มีในระบบ Check Sheet</span>'}</td></tr>`;}).join('');
+ // Check Sheet progress (Ferrule technician sheets)
+ const sheets=CS&&typeof CHECKSHEETS!=='undefined'?CHECKSHEETS:[],all=sheets.flatMap(c=>CS.machinesForWi(c.wi).map(a=>({wi:c.wi,m:a.id})));
+ const cur=all.map(x=>({...x,r:csOf(x.wi,x.m)}));
+ const done=cur.filter(x=>x.r&&(x.r.mDone||[]).includes(mo)).length,chk=cur.filter(x=>x.r&&(x.r.mChk||[]).includes(mo)).length;
+ const fails=cur.filter(x=>x.r&&x.r.fails>0).sort((a,b)=>b.r.fails-a.r.fails);
+ return `<h1>ทบทวน TPM</h1><p class="sub">ตอนปิดงานซ่อม ช่างจะตอบว่า "เหตุเสียนี้ป้องกันได้ด้วยการตรวจ TPM หรือไม่" หน้านี้รวมคำตอบเป็นสิ่งที่ต้องปรับในใบ WI-TPM และติดตามการทำ Check Sheet ประจำเดือน</p>
+ <div class="card hfil"><b style="font-size:13.5px">ช่วงเวลา (วันปิดงาน)</b><span class="seg">${[['month','เดือนนี้'],['m3','3 เดือน'],['year','ปีนี้'],['all','ทั้งหมด']].map(([k,t])=>`<button type="button" data-tp="${k}" class="${TF===k?'on':''}">${t}</button>`).join('')}</span></div>
+ <section class="kgrp mt" aria-label="ผลการประเมินงานซ่อม"><header><h2>ผลการประเมินงานซ่อม · ${esc(pl)}</h2><span>นับจากงานที่ปิดแล้ว</span></header><div class="krow">
+  ${T(closed.length,'งาน','งานซ่อมที่ปิดแล้ว',notYet?`ประเมินแล้ว ${ans.length} · ยังไม่ประเมิน ${notYet}`:`ประเมินแล้ว ${ans.length} งาน`,'var(--chart-1)',null,0)}
+  ${T(prev.length,'งาน','ป้องกันได้ด้วย TPM',ans.length?`${pct}% ของงานที่ประเมินแล้ว`:'ยังไม่มีงานที่ประเมิน','var(--bad)',null,prev.length)}
+  ${T(item.length,'งาน','ต้องตรวจถี่ขึ้น','มีจุดตรวจอยู่แล้ว แต่ยังเสีย','var(--warn)',null,0)}
+  ${T(nw.length,'งาน','ต้องเพิ่มจุดตรวจ','ใบ WI-TPM ยังไม่มีจุดนี้','var(--chart-1)',null,0)}
+  ${T(uns.length,'งาน','รอหัวหน้าประเมิน','ช่างตอบว่าไม่แน่ใจ','var(--warn)',null,uns.length)}</div></section>
+ ${uns.length?`<div class="card mt"><h2>รอหัวหน้าประเมิน (${uns.length})</h2><p class="m" style="margin-top:-8px">เปิดงานแล้วตอบในกล่อง "ทบทวน TPM" ว่าเหตุเสียป้องกันได้ด้วยการตรวจหรือไม่</p>${jobTable(uns,'')}</div>`:''}
+ <div class="card mt"><h2>สิ่งที่ต้องปรับในใบ WI-TPM (${actList.length})</h2><p class="m" style="margin-top:-8px">รวมจุดตรวจเดียวกันไว้ด้วยกัน เรียงจากเสียบ่อยที่สุด · กดเลขที่งานเพื่อดูรายละเอียด</p>
+  ${actList.length?`<ol class="tpa">${actHtml}</ol>`:'<p class="empty">ยังไม่มีงานที่เหตุเสียป้องกันได้ด้วย TPM ในช่วงที่เลือก</p>'}</div>
+ <div class="cols2 mt"><div class="card"><h2>เครื่องที่เสียจากเหตุที่ป้องกันได้</h2><p class="m" style="margin-top:-8px">และสถานะ Check Sheet ของเครื่องนั้นเดือน ${CS_MONTHS[mo]}</p>
+   ${mRows?`<div class="tw"><table><thead><tr><th>เครื่อง</th><th class="num">ครั้ง</th><th>ใบตรวจ</th><th>Check Sheet เดือนนี้</th></tr></thead><tbody>${mRows}</tbody></table></div>`:'<p class="empty">ไม่มีในช่วงที่เลือก</p>'}</div>
+  <div class="card"><h2>TPM Check Sheet เดือน ${CS_MONTHS[mo]} ${yr}</h2><p class="m" style="margin-top:-8px">ใบตรวจช่าง Ferrule ${sheets.length} แบบฟอร์ม · ${all.length} เครื่อง</p>
+   <div class="tpc"><div><b>${done}</b><span>/ ${all.length} เครื่อง</span><small>ช่างตรวจและเซ็น By แล้ว</small><i style="--w:${all.length?done/all.length*100:0}%"></i></div>
+    <div><b>${chk}</b><span>/ ${all.length} เครื่อง</span><small>หัวหน้า CHECK แล้ว</small><i style="--w:${all.length?chk/all.length*100:0}%"></i></div></div>
+   <h3 class="tpc-h">เครื่องที่มีผล FAIL ปี ${yr} (${fails.length})</h3>
+   ${fails.length?`<ul class="tpf">${fails.slice(0,8).map(x=>`<li><span class="mono">${esc(x.m)}</span><span class="m">${esc(x.wi)}</span><span class="chip bad">FAIL ${x.r.fails}</span><button type="button" class="btn sm" data-cs="${esc(x.wi)}|${esc(x.m)}">เปิด</button></li>`).join('')}</ul>`:'<p class="empty">ยังไม่มีผล FAIL ในปีนี้</p>'}</div></div>`;}
+function bindTpm(){document.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{TF=b.dataset.tp;route();});
+ document.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{const [wi,m]=b.dataset.cs.split('|');if(window.CSAPI&&CSAPI.open(wi,m))go('checksheet');});
+ if(window.CSAPI)CSAPI.start();}
 
 /* ================= รูปภาพหน้างาน & Lightbox ================= */
 const PHOTO_CACHE={};

@@ -215,6 +215,7 @@ function startCSIndex(){
   });
   csIndex=next;
   if(curView==='checksheet')paintCSStatusStrip();
+  else if(curView==='tpm'&&typeof refreshView==='function')refreshView();
  },err=>console.warn('CS index listen:',err));
 }
 
@@ -966,4 +967,7 @@ function openSigPad(){
 
 window.fitCheckSheet=fitCheckSheet;
 window.stopCheckSheetListeners=stopCSListeners;
+/* read-only view of Check Sheet progress for the TPM review page, plus a way to open one sheet */
+window.CSAPI={index:()=>Object.values(csIndex),start:startCSIndex,machinesForWi,normWi,months:CS_MONTHS,
+ open(wi,m){const sh=(CHECKSHEETS||[]).find(c=>normWi(c.wi)===normWi(wi));if(!sh)return false;csWi=sh.wi;csMachine=m;csYear=String(new Date().getFullYear());return true;}};
 })();
