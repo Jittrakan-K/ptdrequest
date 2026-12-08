@@ -215,7 +215,7 @@ function startCSIndex(){
   });
   csIndex=next;
   if(curView==='checksheet')paintCSStatusStrip();
-  else if((curView==='tpm'||curView==='home')&&typeof refreshView==='function')refreshView();
+  else if(curView==='tpm'&&typeof refreshView==='function')refreshView();
  },err=>console.warn('CS index listen:',err));
 }
 
