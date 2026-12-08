@@ -79,6 +79,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-08:** Check Sheet `N/A` label now uses the signature font at normal weight (`400 24px Kaushan Script`, no text-stroke) so it reads as pen handwriting instead of a heavy cartoon brush (`checksheet.css?v=20261208b`).
 - **2026-12-08:** `shared/fb.js` `FB.Store.save()` now writes only the changed fields of an existing record (nested objects diffed key by key, append-only arrays like `log` written with `arrayUnion`, removed fields with `FieldValue.delete()`), so two people editing the same job or a phone syncing after being offline no longer overwrite each other's steps/log. New records are still written whole. `fb.js?v=20261208a` in both apps.
 - **2026-12-08:** TPM Check Sheet N/A overlay: removed the white box behind the `N/A` label (it hid the table borders); the diagonal line now breaks around the label with a fixed-width CSS mask (`.cs-ab-na-svg --g`), on screen and in print (`checksheet.css?v=20261208a`).
 - **2026-12-08:** Added GitHub Actions auto-deploy for Firebase Hosting (`.github/workflows/firebase-hosting-merge.yml`): every push to `main` deploys `pt-job-request` live, so work pushed from Claude Code (cloud) or any machine reaches Firebase without a local `firebase deploy`. Auth is keyless Workload Identity Federation (pool `github`, provider `ptdrequest`, only `Jittrakan-K/ptdrequest` branch `main`), set up once via `docs/setup-github-deploy.sh` in Cloud Shell. Firestore rules still deploy manually.
