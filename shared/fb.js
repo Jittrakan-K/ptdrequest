@@ -51,8 +51,8 @@ const FB=(()=>{
                 store/{app}__misc            = {app,key:'__misc',blobs:{k:value}} */
   function Store(app,spec){
     const col=db.collection('store');
-    const last={},ord={},chunkOf={};let lastBlob={},loaded=false;
-    Object.keys(spec.maps).forEach(k=>{last[k]={};ord[k]={};chunkOf[k]={};});
+    const last={},lastObj={},ord={},chunkOf={};let lastBlob={},loaded=false;
+    Object.keys(spec.maps).forEach(k=>{last[k]={};lastObj[k]={};ord[k]={};chunkOf[k]={};});
     const docId=(k,c)=>`${app}__${k}__${c}`;
     function listen(onData,onErr){
       return col.where('app','==',app).onSnapshot({includeMetadataChanges:false},snap=>{
@@ -62,7 +62,7 @@ const FB=(()=>{
           if(!maps[x.key])return;const c=d.id.split('__')[2];
           Object.entries(x.items||{}).forEach(([id,o])=>{const {_i,...obj}=o;maps[x.key].push(obj);ord[x.key][id]=_i||0;chunkOf[x.key][id]=c;});});
         Object.keys(maps).forEach(k=>{const id=spec.maps[k].id;maps[k].sort((a,b)=>ord[k][id(a)]-ord[k][id(b)]);
-          last[k]={};maps[k].forEach(o=>last[k][id(o)]=canon(o));});
+          last[k]={};lastObj[k]={};maps[k].forEach(o=>{const j=canon(o);last[k][id(o)]=j;lastObj[k][id(o)]=JSON.parse(j);});});
         lastBlob={};Object.entries(blobs).forEach(([k,v])=>lastBlob[k]=canon(v));
         loaded=true;onData({maps,blobs,empty:snap.empty});
       },e=>onErr&&onErr(e));
@@ -73,6 +73,21 @@ const FB=(()=>{
         target[k]=arr.map(n=>{const o=old[id(n)];if(!o)return n;Object.keys(o).forEach(x=>{if(!(x in n))delete o[x];});return Object.assign(o,n);});});
       (spec.blobs||[]).forEach(k=>{if(k in data.blobs)target[k]=data.blobs[k];});
     }
+    const isObj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+    const setIn=(o,p,v)=>{p.slice(0,-1).forEach(x=>{o=o[x]=isObj(o[x])?o[x]:{};});o[p[p.length-1]]=v;};
+    /* field paths that differ between the last server copy and the new record: nested objects are compared key by key,
+       an array that only grew at the end (e.g. the log) is appended with arrayUnion so entries from others are kept */
+    /* arrayUnion drops values already in the array, so use it only for new, distinct records (log entries) */
+    function appendOnly(x,y){if(!Array.isArray(x)||!Array.isArray(y)||!x.length||y.length<=x.length||canon(y.slice(0,x.length))!==canon(x))return false;
+      const seen=new Set(x.map(canon));return y.slice(x.length).every(v=>isObj(v)&&!seen.has(canon(v))&&seen.add(canon(v)));}
+    function diff(a,b,path){const out=[];
+      Object.keys(b).forEach(f=>{const x=a[f],y=b[f],p=[...path,f];if(y===undefined)return;
+        if(canon(x)===canon(y))return;
+        if(isObj(x)&&isObj(y)&&Object.keys(y).length){out.push(...diff(x,y,p));return;}
+        if(appendOnly(x,y)){out.push([p,FV.arrayUnion(...y.slice(x.length))]);return;}
+        out.push([p,y]);});
+      Object.keys(a).forEach(f=>{if(!(f in b)||b[f]===undefined)out.push([[...path,f],FV.delete()]);});
+      return out;}
     /* write only what changed since the last server state */
     function save(target){
       if(!loaded)return Promise.resolve();
@@ -82,9 +97,14 @@ const FB=(()=>{
         arr.forEach(o=>{const id=sp.id(o);seen[id]=1;const j=canon(o);if(last[k][id]===j)return;
           if(ord[k][id]===undefined)ord[k][id]=++max;
           const c=chunkOf[k][id]||(chunkOf[k][id]=sp.chunk(id,o));(byChunk[c]=byChunk[c]||{set:[],del:[]}).set.push([id,o]);last[k][id]=j;});
-        Object.keys(last[k]).forEach(id=>{if(seen[id])return;const c=chunkOf[k][id];if(c)(byChunk[c]=byChunk[c]||{set:[],del:[]}).del.push(id);delete last[k][id];});
+        Object.keys(last[k]).forEach(id=>{if(seen[id])return;const c=chunkOf[k][id];if(c)(byChunk[c]=byChunk[c]||{set:[],del:[]}).del.push(id);delete last[k][id];delete lastObj[k][id];});
         Object.entries(byChunk).forEach(([c,{set,del}])=>{const ref=col.doc(docId(k,c));
-          if(set.length){const data={app,key:k,items:{}},fields=['app','key'];set.forEach(([id,o])=>{data.items[id]={...o,_i:ord[k][id]};fields.push(new FP('items',id));});ops.push(b=>b.set(ref,data,{mergeFields:fields}));}
+          if(set.length){const data={app,key:k,items:{}},fields=['app','key'];
+            set.forEach(([id,o])=>{const prev=lastObj[k][id];lastObj[k][id]=JSON.parse(canon(o));
+              if(!prev){data.items[id]={...o,_i:ord[k][id]};fields.push(new FP('items',id));return;}
+              /* existing record: write only the fields that changed, so two people editing the same job (or a phone syncing after being offline) don't wipe each other's work */
+              diff(prev,o,['items',id]).forEach(([p,v])=>{setIn(data,p,v);fields.push(new FP(...p));});});
+            ops.push(b=>b.set(ref,data,{mergeFields:fields}));}
           del.forEach(id=>ops.push(b=>b.update(ref,new FP('items',id),FV.delete())));});});
       const bl=(spec.blobs||[]).filter(k=>k in target&&canon(target[k])!==lastBlob[k]);
       if(bl.length){const data={app,key:'__misc',blobs:{}},fields=['app','key'];bl.forEach(k=>{data.blobs[k]=target[k];fields.push(new FP('blobs',k));lastBlob[k]=canon(target[k]);});
