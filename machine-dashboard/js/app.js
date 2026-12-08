@@ -363,7 +363,8 @@ function fitZoom(){
   return;
  }
  // Exact pixel Fit-Screen for Overview (.dash): virtual canvas is always >= 1520x860, scaled uniformly so vw*fz === avW and vh*fz === avH on EVERY monitor/DPI
- const fz=Math.max(.42,Math.min(2.4,avW/1520,avH/860));
+ // TV scales as if the 64px top bar were still there, so it looks exactly like the normal view, just taller
+ const fz=Math.max(.42,Math.min(2.4,avW/1520,(isTv?avH-64:avH)/860));
  const fw=(avW/fz).toFixed(2),fh=(avH/fz).toFixed(2);
  root.style.setProperty('--fz',fz.toFixed(5));
  root.style.setProperty('--fw',fw+'px');
@@ -727,17 +728,38 @@ const inPrev=t=>{const R=prevRange();if(!R||!t)return false;const x=new Date(t);
 const PREVL={month:'เดือนก่อน',m3:'3 เดือนก่อนหน้า',year:'ปีก่อน'};
 const delta=(now_,prev)=>{const L=PREVL[HF.p];if(!L)return '';if(!prev)return `${L}ไม่มีงานแจ้งซ่อม`;const d=Math.round((now_-prev)/prev*100);return d===0?`เท่ากับ${L}`:`${d>0?'+':'−'}${Math.abs(d)}% จาก${L}`;};
 /* jobs in the period by factory, shown as 3 sleek CMMS-style Donut Charts split by job type */
-/* one stacked bar per factory: length = jobs, colour split = job type; done / open beside it */
-function deptBars(L){
+/* one donut per factory: ring split by job type, total in the middle, open jobs in orange underneath */
+function deptPies(L){
  const zones=Object.keys(ZONES).filter(z=>!HF.z||z===HF.z);
- const rows=zones.map(z=>{const js=L.filter(j=>j.z===z);return {z,js,segs:[...CATK,''].map(c=>({c,n:js.filter(j=>catOf(j)===c).length})).filter(x=>x.n),open:js.filter(isOpen).length};});
- const M=Math.max(1,...rows.map(r=>r.js.length));
- return `<div class="legend">${[...CATK,''].map(c=>`<span><b style="background:${CC[c]}"></b>${CSHORT[c]}</span>`).join('')}</div>
- <div class="zbars">${rows.map(r=>{const tot=r.js.length,tip=[ZDEPT[r.z],tot?`ทั้งหมด ${tot} งาน (เสร็จ ${tot-r.open} · ค้าง ${r.open})`:'ยังไม่มีงานแจ้งซ่อมในช่วงนี้',...r.segs.map(x=>`${CSHORT[x.c]}: ${x.n} งาน`)].join('\n');
-  return `<button type="button" class="zb ${tot?'':'zero'}" data-golist='${JSON.stringify({z:r.z,st:''})}' data-tip="${esc(tip)}">
-   <span class="zb-n">${esc(ZSHORT[r.z]||ZDEPT[r.z])}</span>
-   <span class="zb-bar"><span style="width:${tot/M*100}%">${r.segs.map(x=>`<i style="flex:${x.n};background:${CC[x.c]}"></i>`).join('')}</span></span>
-   <span class="zb-v"><b>${tot}</b> งาน<small>${tot?`เสร็จ ${tot-r.open} · <em class="${r.open?'op':''}">ค้าง ${r.open}</em>`:'–'}</small></span></button>`;}).join('')}</div>`;
+ const rows=zones.map(z=>{const js=L.filter(j=>j.z===z),segs=[...CATK,''].map(c=>({c,n:js.filter(j=>catOf(j)===c).length}));return {z,js,segs,done:js.filter(j=>!isOpen(j)).length};});
+ const R=52,C=2*Math.PI*R;
+ const pie=r=>{
+  const tot=r.js.length;
+  const active=r.segs.filter(s=>s.n>0);
+  const gap=active.length>1?3.2:0;
+  let off=0,arcs='';
+  if(tot>0){
+   active.forEach(s=>{
+    const len=(s.n/tot)*C;
+    const dash=Math.max(2,len-gap);
+    arcs+=`<circle cx="70" cy="70" r="${R}" fill="none" stroke="${CC[s.c]}" stroke-width="15" stroke-dasharray="${dash.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off-gap/2).toFixed(2)}"/>`;
+    off+=len;
+   });
+  }
+  const tipLines=[ZDEPT[r.z],tot?`ทั้งหมด ${tot} งาน (เสร็จ ${r.done} · ค้าง ${tot-r.done})`:'ยังไม่มีงานแจ้งซ่อมในช่วงนี้',
+   ...active.map(s=>`${CSHORT[s.c]}: ${s.n} งาน (${Math.round(s.n/tot*100)}%)`)];
+  return `<button type="button" class="pie-item ${tot?'':'zero'}" data-golist='${JSON.stringify({z:r.z,st:''})}' data-tip="${esc(tipLines.join('\n'))}">
+   <svg class="pie-svg" viewBox="0 0 140 140" role="img" aria-label="${esc(ZDEPT[r.z]+' '+tot+' งาน')}">
+    ${tot?'':`<circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--hz-track)" stroke-width="15"/>`}
+    <g transform="rotate(-90 70 70)">${arcs}</g>
+    <text x="70" y="67" text-anchor="middle" class="pie-num">${tot.toLocaleString('th-TH')}</text>
+    <text x="70" y="88" text-anchor="middle" class="pie-unit">งาน</text>
+   </svg>
+   <b class="pie-name">${esc(ZSHORT[r.z]||ZDEPT[r.z])}</b>
+   <small class="pie-sub">เสร็จ ${r.done} · <em class="${tot-r.done?'op':''}">ค้าง ${tot-r.done}</em></small>
+  </button>`;
+ };
+ return `<div class="legend">${[...CATK,''].map(c=>`<span><b style="background:${CC[c]}"></b>${CSHORT[c]}</span>`).join('')}</div><div class="pie-grid ${rows.length===1?'one':''}">${rows.map(pie).join('')}</div>`;
 }
 function inPeriod(t){if(!t)return false;const d=new Date(),y=d.getFullYear(),m=d.getMonth();if(HF.p==='all')return true;if(HF.p==='year')return t.startsWith(String(y));if(HF.p==='month')return t.startsWith(y+'-'+pad(m+1));return new Date(t)>=new Date(y,m-2,1);}
 const pLabel=()=>({month:'เดือนนี้',m3:'3 เดือนล่าสุด',year:'ปีนี้',all:'ทั้งหมด'})[HF.p];
@@ -824,7 +846,7 @@ function vHome(){
    :P.length?'':HF.u?`<div class="qempty sm">${ico('done')}<b>ไม่มีงานค้างในระดับนี้</b></div>`
    :`<div class="qok">${ico('done')}<div><b>ไม่มีงานค้าง</b><span>เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่</span></div></div>
    <h3 class="rch">งานที่ปิดล่าสุด</h3>${recent.length?`<div class="rc">${recent.map(rcRow).join('')}</div>`:'<p class="m">ยังไม่มีงานที่ปิด</p>'}`}</div>
-  <div class="card dcard"><div class="chd"><div><h2>ประเภทงาน</h2><p class="m">${pLabel()} แยกตามโรงงาน</p></div></div>${deptBars(inP)}</div>
+  <div class="card dcard"><div class="chd"><div><h2>ประเภทงาน</h2><p class="m">${pLabel()} แยกตามโรงงาน</p></div></div>${deptPies(inP)}</div>
   <div class="card duo"><div><div class="chd"><div><h2>เครื่องที่แจ้งซ่อมซ้ำ</h2><p class="m">แจ้งตั้งแต่ 2 ครั้ง ${pLabel()} · เรียงจากบ่อยที่สุด</p></div></div>${repHtml}</div></div>
  </div></div>`;}
 function bindHome(){if(window.CSAPI)CSAPI.start();document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onclick=()=>{HF.p=b.dataset.p;route();});
