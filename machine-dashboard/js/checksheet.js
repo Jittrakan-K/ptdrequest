@@ -221,6 +221,7 @@ function startCSIndex(){
 
 function applyCSSnap(sh,snap){
  csSnapSeq++;
+ const shown=csRec&&!csView?FB.canon(csRec):null;
  csBase=snap.exists?JSON.parse(FB.canon(snap.data()||{})):null;
   if(snap.exists){
    const d=snap.data()||{};
@@ -238,6 +239,7 @@ function applyCSSnap(sh,snap){
   }else{
    csRec=blankRec(sh,csMachine,csYear);
   }
+  if(FB.canon(csRec)===shown)return; // our own save coming back: nothing changed on screen, so do not repaint (it made the page jump)
   paintCSSheet();
 }
 
@@ -392,7 +394,8 @@ function renderSheetHtml(sh,rec,ro=!canEditCS()){
      ${CS_MONTHS.map((mn,mi)=>`<th colspan="3" class="cs-mon${mi===curM?' curm':''}">${mn}</th>`).join('')}
     </tr>
     <tr class="cs-shead">
-     ${CS_MONTHS.map((_,mi)=>`<th class="cs-sub${mi===curM?' curm':''}">PASS</th><th class="cs-sub${mi===curM?' curm':''}">FAIL</th><th class="cs-sub cs-sub-n${mi===curM?' curm':''}">Not<br>Operate</th>`).join('')}
+     ${CS_MONTHS.map((mn,mi)=>{const b=(v,t)=>ro?'':` data-bulk="${mi}|${v}" role="button" tabindex="0" title="ติ๊ก ${t} ทุกข้อของเดือน ${mn} (เฉพาะช่องที่ยังว่าง) · กดซ้ำเพื่อล้าง"`;
+      return `<th class="cs-sub${mi===curM?' curm':''}"${b('P','PASS')}>PASS</th><th class="cs-sub${mi===curM?' curm':''}"${b('F','FAIL')}>FAIL</th><th class="cs-sub cs-sub-n${mi===curM?' curm':''}"${b('N','Not Operate')}>Not<br>Operate</th>`;}).join('')}
     </tr>
    </thead>
    <tbody>
@@ -496,6 +499,7 @@ function ensureCSFitObserver(){
 function paintCSSheet(){
  const host=document.getElementById('csSheetHost');
  if(!host)return;
+ const sc=document.scrollingElement,mn=document.getElementById('main'),y=[sc?sc.scrollTop:0,mn?mn.scrollTop:0];
  if(csView){
   host.innerHTML=`<div class="cs-arch-bar noprint"><span>${ico('doc')}กำลังดูเอกสารที่เก็บไว้ <b>ฉบับวันที่ ${esc(photoDT(csView.at))}</b> โดย ${esc(csView.by||'–')} · อ่านอย่างเดียว</span>
    <span class="sp"></span><button type="button" class="btn sm pri" id="csArchPrint">${ico('doc')}พิมพ์ / PDF</button><button type="button" class="btn sm" id="csArchBack">กลับไปแผ่นปัจจุบัน</button></div>`
@@ -510,6 +514,7 @@ function paintCSSheet(){
  fitSigTexts(host);
  fitCheckSheet();
  ensureCSFitObserver();
+ if(sc)sc.scrollTop=y[0];if(mn)mn.scrollTop=y[1];
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{fitSigTexts(host);fitCheckSheet();});
 }
 
@@ -540,6 +545,22 @@ function bindCSSheetEvents(){
   }
   saveCSNow();
  };
+ /* one click fills a whole month: empty cells get the value; if every item already has it, the click clears them */
+ const bulkFill=th=>{
+  if(!canEditCS()||!csRec)return;
+  const [m,v]=th.dataset.bulk.split('|'),rows=[...new Set([...paper.querySelectorAll(`td.cs-chk[data-m="${m}"]`)].map(td=>td.dataset.r))];
+  const keys=rows.map(r=>`${r}_${m}`),empty=keys.filter(k=>!csRec.checks[k]);
+  if(empty.length)empty.forEach(k=>{csRec.checks[k]=v;});
+  else if(keys.every(k=>csRec.checks[k]===v))keys.forEach(k=>{delete csRec.checks[k];});
+  else{toast('ทุกข้อของเดือนนี้ติ๊กแล้ว · กดที่ช่องเพื่อแก้ทีละข้อ');return;}
+  paper.querySelectorAll(`td.cs-chk[data-m="${m}"]`).forEach(td=>{const on=csRec.checks[`${td.dataset.r}_${m}`]===td.dataset.v;
+   td.classList.toggle('on',on);td.setAttribute('aria-pressed',String(on));td.textContent=on?'✓':'';});
+  saveCSNow();
+ };
+ paper.querySelectorAll('th[data-bulk]').forEach(th=>{
+  th.onclick=()=>bulkFill(th);
+  th.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();bulkFill(th);}};
+ });
  paper.querySelectorAll('td.cs-chk').forEach(td=>{
   td.onclick=()=>toggleTick(td);
   td.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleTick(td);}};
@@ -674,7 +695,7 @@ window.vCheckSheet=function(){
     <span><i class="cs-dot ok"></i>ตรวจและ CHECK เดือนนี้แล้ว</span>
     <span><i class="cs-dot mid"></i>ช่างเซ็นแล้ว (รอ CHECK)</span>
     <span><i class="cs-dot bad"></i>มีรายการ FAIL</span>
-    <span class="cs-leg-r">ผู้ใช้งาน: <b>${esc(u?tName(u):'–')}</b>${u&&u.grade?` (${esc(u.grade)})`:''} · คลิกช่อง <b>PASS / FAIL / Not Operate</b> เพื่อติ๊ก ✓ · คลิกช่อง <b>By / CHECK</b> เพื่อเซ็นดิจิทัล</span>
+    <span class="cs-leg-r">ผู้ใช้งาน: <b>${esc(u?tName(u):'–')}</b>${u&&u.grade?` (${esc(u.grade)})`:''} · คลิกช่อง <b>PASS / FAIL / Not Operate</b> เพื่อติ๊ก ✓ (กดที่หัวคอลัมน์เพื่อติ๊กทั้งเดือน) · คลิกช่อง <b>By / CHECK</b> เพื่อเซ็นดิจิทัล</span>
    </div>
   </div>
 
