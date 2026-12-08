@@ -1,5 +1,5 @@
 /* Hallmark · built: start page · redesign: launcher · scope: page · genre: modern-minimal · theme: brand (Orbray navy, kept) · v2.0.0
- * critique: a plain two-door start page on a clear background; each door shows its work as a small 2D machine that runs on hover and finishes on click
+ * critique: a plain two-door start page; Machine tells the repair story with its Andon (red waiting, amber on hover, green on pick); Design is shown as coming soon
  */
 /* Production Technology – start page (root index.html). Colours come from shared/tokens.css. */
 *{box-sizing:border-box}
@@ -40,46 +40,90 @@ h1{margin:0;font-size:clamp(24px,3.4vw,34px);line-height:1.2;font-weight:600;ove
 .go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .card:hover .go,.card:focus-visible .go{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);transform:translateX(3px)}
 
-/* drawing */
-.floor{stroke:var(--line2);stroke-width:2}
-.gear circle,.gear rect{fill:var(--chart-1)}
-.g2 circle,.g2 rect{fill:var(--chart-3)}
+/* drawing: Machine = a machine waiting for repair (red), being repaired (amber, on hover), running again (green, on pick);
+   Design = a drawing sheet and the part it describes. Only transform/opacity/stroke-dashoffset animate. */
+.floor{stroke:var(--line2);stroke-width:1.5}
+.shade{fill:var(--line)}
+.gear path{fill:var(--chart-3)}
+.g1 path{fill:var(--chart-1)}
 .gear .hole{fill:var(--panel2)}
-.gear{transform-box:fill-box;transform-origin:center}
-.pole,.base{fill:var(--chart-3)}
-.lamp{fill:var(--idle-soft);stroke:var(--line2);transition:fill .3s var(--ease)}
+.mbody{fill:var(--panel);stroke:var(--line2);stroke-width:1.2}
+.mtop{fill:var(--chart-1)}
+.win{fill:var(--panel2);stroke:var(--line2)}
+.sp-body{fill:var(--chart-3)}
+.sp-tool{fill:var(--ink2)}
+.sparks circle{fill:var(--dot-warn);opacity:0}
+.work{fill:var(--chart-2)}
+.fix{fill:var(--chart-3)}
+.cpanel{fill:var(--chart-1)}
+.scr{fill:var(--accent-soft)}
+.trace{fill:none;stroke:var(--chart-1);stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:18;stroke-dashoffset:0}
+.led.ok{fill:var(--dot-ok)}.led.bad{fill:var(--dot-bad)}
+.key{fill:var(--accent-soft);opacity:.55}
+.foot{fill:var(--chart-3)}
+.pole,.cap{fill:var(--chart-3)}
+.lamp{fill:var(--idle-soft);stroke:var(--line2);transition:fill .35s var(--ease)}
 .lamp.red{fill:var(--dot-bad)}
-.frame{fill:var(--panel);stroke:var(--line2);stroke-width:1.5}
-.col{stroke:var(--line2)}
-.hd{fill:var(--chart-3)}
-.tk{fill:var(--chart-2)}
-.tk.move{fill:var(--chart-1)}
-.b{fill:var(--chart-2);transform-box:fill-box;transform-origin:bottom;transition:transform .5s var(--ease),fill .3s var(--ease)}
-.b4{fill:var(--chart-1)}
+.glow{opacity:0;transform-box:fill-box;transform-origin:center;transition:opacity .35s var(--ease)}
+.g-red{fill:var(--dot-bad)}.g-amber{fill:var(--dot-warn)}.g-green{fill:var(--dot-ok)}
+.g-red{opacity:.18;animation:pulse 2.4s var(--ease) infinite}
 
-/* hover / focus: the machine runs, the board moves */
-.card:hover .g1,.card:focus-visible .g1{animation:spin 4s linear infinite}
-.card:hover .g2,.card:focus-visible .g2{animation:spin 2.2s linear infinite reverse}
+.sheet{fill:var(--panel);stroke:var(--line2);stroke-width:1.2}
+.gridl{fill:none;stroke:var(--line);stroke-width:.6}
+.part{fill:none;stroke:var(--chart-1);stroke-width:1.6;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:0}
+.cl{fill:none;stroke:var(--chart-3);stroke-width:.7;stroke-dasharray:4 2 1 2}
+.dim{fill:none;stroke:var(--chart-3);stroke-width:.8}
+.dimtxt{fill:var(--chart-3)}
+.tblock{fill:none;stroke:var(--chart-3);stroke-width:.8}
+.pen-body{fill:var(--chart-2)}.pen-tip{fill:var(--ink2)}.pen-end{fill:var(--chart-3)}
+.pencil{transform-box:view-box}
+.f-top{fill:var(--chart-2)}.f-left{fill:var(--chart-1)}.f-right{fill:var(--chart-3)}.f-hole{fill:var(--panel2)}
+.iso{animation:float 5s ease-in-out infinite}
+.iso-shade{transform-box:fill-box;transform-origin:center;animation:shadow 5s ease-in-out infinite}
+
+/* hover / focus: the technician is on it */
 .card:hover .lamp.red,.card:focus-visible .lamp.red{fill:var(--idle-soft)}
+.card:hover .g-red,.card:focus-visible .g-red{animation:none;opacity:0}
 .card:hover .lamp.amber,.card:focus-visible .lamp.amber{fill:var(--dot-warn)}
-.card:hover .tk.move,.card:focus-visible .tk.move{animation:ticket 2.4s var(--ease) infinite}
-.card:hover .b1,.card:focus-visible .b1{transform:scaleY(1.3)}
-.card:hover .b2,.card:focus-visible .b2{transform:scaleY(.8)}
-.card:hover .b3,.card:focus-visible .b3{transform:scaleY(1.7)}
-.card:hover .b4,.card:focus-visible .b4{transform:scaleY(1.12)}
+.card:hover .g-amber,.card:focus-visible .g-amber{opacity:.2;animation:pulse 1.2s var(--ease) infinite}
+.card:hover .g1,.card:focus-visible .g1{animation:spin 6s linear infinite}
+.card:hover .g2,.card:focus-visible .g2{animation:spin 3.3s linear infinite reverse}
+.card:hover .spindle,.card:focus-visible .spindle{animation:feed 1.4s var(--ease) infinite}
+.card:hover .sparks circle,.card:focus-visible .sparks circle{animation:spark .7s linear infinite}
+.card:hover .sparks circle:nth-child(2){animation-delay:.23s}
+.card:hover .sparks circle:nth-child(3){animation-delay:.46s}
+.card:hover .trace,.card:focus-visible .trace{animation:trace 1.6s linear infinite}
+/* Design: the pencil redraws the part */
+.soon:hover .part{animation:draw 2.6s var(--ease) infinite}
+.soon:hover .pencil{animation:sketch 2.6s var(--ease) infinite}
 
-/* picked: the job is done, then the page opens */
-.card.pick .g1{animation:spin .6s linear infinite}
-.card.pick .g2{animation:spin .35s linear infinite reverse}
+/* picked: repaired, running again, then the page opens */
 .card.pick .lamp.red,.card.pick .lamp.amber{fill:var(--idle-soft)}
+.card.pick .g-red,.card.pick .g-amber{animation:none;opacity:0}
 .card.pick .lamp.green{fill:var(--dot-ok)}
-.card.pick .tk.move{animation:none;transform:translate(84px,-36px)}
-.card.pick .b{transform:scaleY(1.45);fill:var(--chart-1)}
+.card.pick .g-green{opacity:.25}
+.card.pick .g1{animation:spin 1.2s linear infinite}
+.card.pick .g2{animation:spin .66s linear infinite reverse}
+.card.pick .spindle{animation:none}
 .card.pick .go{background:var(--ok);border-color:var(--ok);color:var(--accent-ink)}
 .cards.leaving .card:not(.pick){opacity:.35;transform:scale(.98)}
 
+/* not open yet */
+.soon{cursor:default}
+.soon:hover{transform:none;border-color:var(--line2);box-shadow:none}
+.js body.in .card.soon:hover{transform:none}
+.soon-pill{position:absolute;right:20px;bottom:24px;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:500;
+  color:var(--ink2);background:var(--idle-soft);border:1px solid var(--line2)}
+
 @keyframes spin{to{transform:rotate(360deg)}}
-@keyframes ticket{0%,15%{transform:none}45%,60%{transform:translate(42px,-18px)}90%,100%{transform:translate(84px,-36px)}}
+@keyframes pulse{0%,100%{transform:scale(.8)}50%{transform:scale(1.1)}}
+@keyframes feed{0%,100%{transform:none}50%{transform:translateY(4px)}}
+@keyframes spark{0%{opacity:0;transform:none}30%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+@keyframes trace{from{stroke-dashoffset:36}to{stroke-dashoffset:0}}
+@keyframes draw{0%{stroke-dashoffset:1}70%,100%{stroke-dashoffset:0}}
+@keyframes sketch{0%{transform:translate(-62px,34px)}35%{transform:translate(-62px,-18px)}70%{transform:translate(-2px,14px)}100%{transform:none}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes shadow{0%,100%{transform:scaleX(1);opacity:1}50%{transform:scaleX(.8);opacity:.6}}
 
 /* entrance after the loader */
 .js .head,.js .card{opacity:0;transform:translateY(14px)}
@@ -98,8 +142,8 @@ h1{margin:0;font-size:clamp(24px,3.4vw,34px);line-height:1.2;font-weight:600;ove
   .art svg{max-height:140px}
 }
 @media (prefers-reduced-motion: reduce){
-  .card,.b,.lamp,.go{transition:none}
-  .card:hover .g1,.card:hover .g2,.card:focus-visible .g1,.card:focus-visible .g2,.card:hover .tk.move,.card:focus-visible .tk.move,.card.pick .g1,.card.pick .g2{animation:none}
+  .card,.b,.lamp,.go,.glow{transition:none}
+  .card *,.card *::before{animation:none!important}
   .js .head,.js .card{opacity:1;transform:none}
 }
 html,body{touch-action:pan-x pan-y}

@@ -23,7 +23,7 @@ Whenever you finish modifying project files (unless the user explicitly asks NOT
    - Never deploy to Firebase from an outdated branch behind `origin/main`.
    - On Windows PowerShell, call `firebase.cmd` explicitly (not bare `firebase`, which resolves to `firebase.ps1` and may be blocked by PowerShell ExecutionPolicy): e.g. `& "$env:LocalAppData\Programs\node\firebase.cmd" deploy --only hosting`.
    - If `firestore.rules` was modified, run `firebase.cmd deploy` (deploys both Firestore rules and Hosting).
-   - Otherwise, if any hosted web files changed (e.g., `index.html`, `machine-dashboard/`, `pt-workspace/`, `shared/`, `firebase.json`), run `firebase.cmd deploy --only hosting`.
+   - Otherwise, if any hosted web files changed (e.g., `index.html`, `machine-dashboard/`, `shared/`, `firebase.json`), run `firebase.cmd deploy --only hosting`.
    - Note: Changes only inside `CLAUDE.md`, `.agents/`, `docs/`, or `README.md` are ignored by `firebase.json`, so Hosting deploy can be skipped unless requested.
 4. **Report completion**: Include the Git commit hash, GitHub repository link (`https://github.com/Jittrakan-K/ptdrequest`), and live Firebase Hosting URL (`https://pt-job-request.web.app`).
 

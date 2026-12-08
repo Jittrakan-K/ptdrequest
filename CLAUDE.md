@@ -26,18 +26,15 @@ Before inspecting code to make changes or editing any file in a new session:
   - GitHub Pages: `https://jittrakan-k.github.io/ptdrequest/`
   - GitHub Remote: `https://github.com/Jittrakan-K/ptdrequest.git` (`main` branch)
 - **Root Launcher:**
-  - `index.html`, `shared/launcher.css`, `shared/launcher.js` — Main Menu linking to **Machine** (`machine-dashboard/`) and **Design** (`pt-workspace/`).
+  - `index.html`, `shared/launcher.css`, `shared/launcher.js` — Main Menu: **Machine** card links to `machine-dashboard/`; the **Design** card is a non-clickable "กำลังพัฒนา" placeholder (see note below).
 - **Machine System (`machine-dashboard/`):**
   - `index.html`, `js/app.js`, `js/data.js`, `js/export.js`, `css/style.css`, `css/dash.css`
   - Public repair request form (`MR{YY}-0001`), live camera + unlimited photo uploads, Overview Dashboard (KPIs, 4-state soft pastel open-job queue with PNG snapshot, 3-factory Donut/Pie charts, TV Full-Screen fit mode), Teams/Email webhooks, Excel report export, User Management (shared `ROLES`: `admin`, `supervisor`, `tech`, `design`, `tooling`, `viewer`).
   - **TPM Check Sheet (`QR-PT-046-D`):** `js/checksheets-data.js` (35 Ferrule Technician sheets), `js/checksheet.js`, `css/checksheet.css`. Faithful 43-column Excel layout (`Calibri` + `Tahoma`, `#D9D9D9` fills with `print-color-adjust: exact`, crisp `#000000` borders), 1-click blue ballpoint handwritten signatures (`Caveat`/`Charm` + SVG flourish) + optional custom hand-drawn SVG signature pad stored in `store/md__cs_sig__{code}`.
   - **Note:** The legacy `cmms/` module was intentionally removed at the user's request — do **not** re-add `machine-dashboard/cmms/`.
-- **Design System (`pt-workspace/`):**
-  - `index.html`, `js/app.js`, `js/data.js` (743 `ASSET_LIST` + 375 historical `IMPORT` records), `css/style.css`, `css/hz.css`.
-  - Dedicated Design & Fabrication Job Request app sharing Auth/Users (`users`, `logins`, `config/app`) with Machine.
-  - Live jobs live in `store/ds__jobs__y{YY}_{0..7}` with atomic `counters/{PRE}-J{YY}`; Viewer Step `03`/`06` approvals & comments write to `/designActions/{id}`; live camera + gallery photos + SharePoint/OneDrive links.
+- **Design System: removed on 2026-12-08 at the user's request.** A colleague is building the Design app separately; the two will be merged later. Do **not** re-add `pt-workspace/` unless asked. Its Firestore data (`store/ds__*`, `designActions`, `ds` photos, `{PRE}-J{YY}` counters) and the `ds__`/`isDesignStaff()` rules are intentionally kept for that merge. The old code is in git history before commit that deleted `pt-workspace/`.
 - **Shared Layer (`shared/`):**
-  - `firebase-config.js`, `fb.js` (`FB.Store`, `FB.photos` with `delByApp('md'|'ds')`), `chrome.js`, `icons.js`, `tokens.css`, `theme.css`, `chrome.css`, `loader.css`.
+  - `firebase-config.js`, `fb.js` (`FB.Store` saves only changed fields; `FB.diff`/`FB.setIn` reused by the Check Sheet; `FB.photos.shrink` = the single photo size rule, ~250KB; `delByApp('md'|'ds')`), `camera.js` (live camera + photo lightbox, configured per app by `CAM_OPT`), `chrome.js`, `icons.js`, `tokens.css`, `theme.css`, `chrome.css`, `loader.css`.
   - Note: `shared/theme.css` sets `th { color: var(--muted) !important }` globally, so formal paper print views (like `checksheet.css`) explicitly override `color: #000000 !important`.
 - **Security Rules:**
   - `firestore.rules` — protects `users`, `logins`, `config`, `counters`, `store` (`md__*` = `isStaff()`, `ds__*` = `isDesignStaff()`, `ws__*` = `isAdmin()`), `designActions`, and `photos`.
@@ -49,6 +46,7 @@ Before inspecting code to make changes or editing any file in a new session:
 Whenever you finish implementing a requested change (unless the user explicitly asks to keep it local):
 
 1. **Verify before committing:**
+   - Run `node tests/run.js` (data-safety tests; the GitHub Action also runs them and `node --check` on every JS file, and refuses to deploy if any fail).
    - Run `node --check <modified.js>` on every edited JavaScript file.
    - Bump static cache-busting query strings (`?v=YYYYMMDDx`) consistently in any HTML file referencing modified CSS/JS files.
    - Check `git status --short` and `git diff --stat`. **Never** stage or commit `.firebase/`, `*.zip`, `.env`, credentials, or temporary files.
@@ -60,7 +58,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
    - **Hosting + Firestore rules auto-deploy:** `.github/workflows/firebase-hosting-merge.yml` deploys Hosting and `firestore.rules` on every push to `main` (keyless Workload Identity, service account `github-deploy@pt-job-request.iam.gserviceaccount.com`, no secrets; one-time setup in `docs/setup-github-deploy.sh`). Check the run at `https://github.com/Jittrakan-K/ptdrequest/actions`. A manual `firebase.cmd deploy` is only a fallback if the Action fails. The repo `firestore.rules` is the source of truth — never edit rules in the Firebase console (the next push overwrites them).
    - On Windows PowerShell, call `firebase.cmd` explicitly (not bare `firebase`, which hits `firebase.ps1` ExecutionPolicy).
    - If `firestore.rules` changed → run `firebase.cmd deploy` (deploys both Firestore rules and Hosting).
-   - Otherwise, if hosted web files changed (`index.html`, `machine-dashboard/`, `pt-workspace/`, `shared/`, `firebase.json`) → run `firebase.cmd deploy --only hosting`.
+   - Otherwise, if hosted web files changed (`index.html`, `machine-dashboard/`, `shared/`, `firebase.json`) → run `firebase.cmd deploy --only hosting`.
    - If only `CLAUDE.md`, `.agents/`, `docs/`, or `README.md` changed → skip Hosting deploy (all ignored by `firebase.json`).
    - If Firebase CLI reports `No authorized accounts`, notify the user to run `firebase.cmd login` — never silently skip deployment.
 4. **Report status clearly:**
@@ -78,6 +76,8 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-08:** Removed the Design app (`pt-workspace/`, `pt-workspace.html`) at the user's request; home page keeps both cards, Design shows "กำลังพัฒนา". Redrew the home illustrations (`index.html`, `shared/launcher.css?v=20261208a`): Machine = machine with working window, control panel, meshing gears and an Andon tower (red waiting → amber on hover with spindle/sparks → green on pick); Design = drawing sheet whose part is redrawn by a pencil on hover + floating 3D block. Reduced motion stops all animation.
+- **2026-12-08:** Audit fixes: photos now ~250KB each via one rule `FB.photos.shrink` (`maxEdge 1280`, `quality .62`), used by file uploads and the camera; camera + lightbox moved to `shared/camera.js`; Check Sheet `saveCSNow()` writes only changed cells (`FB.diff`), keeps others' edits that arrive while typing (`csSkipped`), tracks the server copy in `csBase`; `delByApp` pages through only that app's photos; GitHub Action runs `node --check` on all JS and `node tests/run.js` before deploying; staff emails removed from `docs/`.
 - **2026-12-08:** Email notification header: replaced the remote `<img>` logo (blocked by Outlook's default "don't download external pictures", showing a broken image) with a text wordmark `Orbray` in Georgia serif `#15366f`; removed `emailLogoUrl()` (`machine-dashboard/js/app.js?v=20261208c`).
 - **2026-12-08:** GitHub Action now also deploys `firestore.rules` (`--only hosting,firestore:rules`; `github-deploy` SA got `roles/firebaserules.admin`). Live rules were verified identical to the repo before enabling. Project is on the Spark plan (no billing), so there are no Cloud Functions.
 - **2026-12-08:** Check Sheet `N/A` label now uses the signature font at normal weight (`400 24px Kaushan Script`, no text-stroke) so it reads as pen handwriting instead of a heavy cartoon brush (`checksheet.css?v=20261208b`).

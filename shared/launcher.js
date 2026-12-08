@@ -9,7 +9,7 @@
   tick();setInterval(tick,10000);
 
   var still=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  document.querySelectorAll('.card').forEach(function(card){
+  document.querySelectorAll('a.card').forEach(function(card){
     card.addEventListener('click',function(e){
       if(still||e.ctrlKey||e.metaKey||e.shiftKey||e.button)return; // new tab / reduced motion: open right away
       e.preventDefault();

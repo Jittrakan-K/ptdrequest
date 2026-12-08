@@ -13,7 +13,7 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="shared/tokens.css?v=20261205a">
 <link rel="stylesheet" href="shared/loader.css?v=20261205a">
-<link rel="stylesheet" href="shared/launcher.css?v=20261205a">
+<link rel="stylesheet" href="shared/launcher.css?v=20261208a">
 <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
@@ -34,25 +34,38 @@
     <a class="card" href="machine-dashboard/index.html">
       <div class="art">
         <svg viewBox="0 0 240 140" aria-hidden="true">
-          <line class="floor" x1="16" y1="122" x2="224" y2="122"/>
-          <g class="gear g1">
-            <circle cx="92" cy="74" r="30"/>
-            <g class="teeth"><rect x="86" y="36" width="12" height="12" rx="2"/><rect x="86" y="100" width="12" height="12" rx="2"/><rect x="54" y="68" width="12" height="12" rx="2"/><rect x="118" y="68" width="12" height="12" rx="2"/>
-              <rect x="86" y="36" width="12" height="12" rx="2" transform="rotate(45 92 74)"/><rect x="86" y="100" width="12" height="12" rx="2" transform="rotate(45 92 74)"/><rect x="54" y="68" width="12" height="12" rx="2" transform="rotate(45 92 74)"/><rect x="118" y="68" width="12" height="12" rx="2" transform="rotate(45 92 74)"/></g>
-            <circle class="hole" cx="92" cy="74" r="11"/>
+          <ellipse class="shade" cx="98" cy="123" rx="72" ry="3"/>
+          <line class="floor" x1="12" y1="122" x2="228" y2="122"/>
+          <!-- drive gears on top of the machine -->
+          <g transform="translate(66 35)"><g class="gear g1"><path d="M10.22 -1.95 12.93 -1.39 12.93 1.39 10.22 1.95 9.41 4.43 11.27 6.48 9.64 8.72 7.12 7.58 5.01 9.11 5.31 11.86 2.68 12.72 1.30 10.32 -1.30 10.32 -2.68 12.72 -5.31 11.86 -5.01 9.11 -7.12 7.58 -9.64 8.72 -11.27 6.48 -9.41 4.43 -10.22 1.95 -12.93 1.39 -12.93 -1.39 -10.22 -1.95 -9.41 -4.43 -11.27 -6.48 -9.64 -8.72 -7.12 -7.58 -5.01 -9.11 -5.31 -11.86 -2.68 -12.72 -1.30 -10.32 1.30 -10.32 2.68 -12.72 5.31 -11.86 5.01 -9.11 7.12 -7.58 9.64 -8.72 11.27 -6.48 9.41 -4.43Z"/><circle class="hole" r="3.6"/></g></g>
+          <g transform="translate(84 26)"><g class="gear g2"><path d="M6.81 -1.63 9.12 -1.22 9.12 1.22 6.81 1.63 5.97 3.66 7.31 5.58 5.58 7.31 3.66 5.97 1.63 6.81 1.22 9.12 -1.22 9.12 -1.63 6.81 -3.66 5.97 -5.58 7.31 -7.31 5.58 -5.97 3.66 -6.81 1.63 -9.12 1.22 -9.12 -1.22 -6.81 -1.63 -5.97 -3.66 -7.31 -5.58 -5.58 -7.31 -3.66 -5.97 -1.63 -6.81 -1.22 -9.12 1.22 -9.12 1.63 -6.81 3.66 -5.97 5.58 -7.31 7.31 -5.58 5.97 -3.66Z"/><circle class="hole" r="2.4"/></g></g>
+          <!-- machine -->
+          <rect class="mbody" x="34" y="44" width="124" height="74" rx="7"/>
+          <path class="mtop" d="M41 44h110a7 7 0 0 1 7 7v4H34v-4a7 7 0 0 1 7-7z"/>
+          <rect class="win" x="44" y="63" width="70" height="45" rx="4"/>
+          <g class="spindle">
+            <rect class="sp-body" x="73" y="63" width="12" height="15" rx="1.5"/>
+            <rect class="sp-tool" x="77.5" y="78" width="3" height="9" rx="1"/>
+            <g class="sparks"><circle cx="74" cy="91" r="1"/><circle cx="85" cy="90" r="1.2"/><circle cx="79" cy="93" r=".9"/></g>
           </g>
-          <g class="gear g2">
-            <circle cx="140" cy="44" r="16"/>
-            <g class="teeth"><rect x="135" y="22" width="10" height="9" rx="2"/><rect x="135" y="57" width="10" height="9" rx="2"/><rect x="118" y="39" width="9" height="10" rx="2"/><rect x="153" y="39" width="9" height="10" rx="2"/>
-              <rect x="135" y="22" width="10" height="9" rx="2" transform="rotate(45 140 44)"/><rect x="135" y="57" width="10" height="9" rx="2" transform="rotate(45 140 44)"/><rect x="118" y="39" width="9" height="10" rx="2" transform="rotate(45 140 44)"/><rect x="153" y="39" width="9" height="10" rx="2" transform="rotate(45 140 44)"/></g>
-            <circle class="hole" cx="140" cy="44" r="6"/>
-          </g>
+          <rect class="work" x="61" y="92" width="36" height="10" rx="1.5"/>
+          <rect class="fix" x="56" y="102" width="46" height="4" rx="1"/>
+          <rect class="cpanel" x="122" y="63" width="26" height="45" rx="3"/>
+          <rect class="scr" x="126" y="67" width="18" height="12" rx="1.5"/>
+          <polyline class="trace" points="128,76 131,73 134,75 137,70 142,72"/>
+          <circle class="led ok" cx="130.5" cy="87" r="2.4"/><circle class="led bad" cx="139.5" cy="87" r="2.4"/>
+          <rect class="key" x="126" y="94" width="18" height="2.4" rx="1.2"/><rect class="key" x="126" y="99" width="12" height="2.4" rx="1.2"/>
+          <rect class="foot" x="42" y="118" width="14" height="4" rx="1"/><rect class="foot" x="136" y="118" width="14" height="4" rx="1"/>
+          <!-- Andon tower: red = waiting for a technician, amber = being repaired, green = running again -->
           <g class="andon">
-            <rect class="pole" x="190" y="78" width="4" height="44"/>
-            <rect class="base" x="180" y="118" width="24" height="5" rx="2"/>
-            <rect class="lamp red" x="182" y="22" width="20" height="18" rx="4"/>
-            <rect class="lamp amber" x="182" y="41" width="20" height="18" rx="4"/>
-            <rect class="lamp green" x="182" y="60" width="20" height="18" rx="4"/>
+            <rect class="pole" x="198" y="74" width="4" height="44"/>
+            <rect class="pole" x="190" y="117" width="20" height="5" rx="2"/>
+            <rect class="cap" x="191" y="16" width="18" height="4" rx="2"/>
+            <circle class="glow g-red" cx="200" cy="27.5" r="14"/><circle class="glow g-amber" cx="200" cy="43.5" r="14"/><circle class="glow g-green" cx="200" cy="59.5" r="14"/>
+            <rect class="lamp red" x="191" y="20" width="18" height="15" rx="3"/>
+            <rect class="lamp amber" x="191" y="36" width="18" height="15" rx="3"/>
+            <rect class="lamp green" x="191" y="52" width="18" height="15" rx="3"/>
+            <rect class="pole" x="192" y="67" width="16" height="7" rx="2"/>
           </g>
         </svg>
       </div>
@@ -63,24 +76,28 @@
       <span class="go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
     </a>
 
-    <a class="card" href="pt-workspace/index.html">
+    <div class="card soon" aria-disabled="true">
       <div class="art">
         <svg viewBox="0 0 240 140" aria-hidden="true">
-          <line class="floor" x1="16" y1="122" x2="224" y2="122"/>
-          <g class="board">
-            <rect class="frame" x="20" y="18" width="126" height="96" rx="6"/>
-            <line class="col" x1="62" y1="26" x2="62" y2="106"/><line class="col" x1="104" y1="26" x2="104" y2="106"/>
-            <rect class="hd" x="28" y="26" width="26" height="5" rx="2"/><rect class="hd" x="70" y="26" width="26" height="5" rx="2"/><rect class="hd" x="112" y="26" width="26" height="5" rx="2"/>
-            <rect class="tk" x="27" y="40" width="28" height="14" rx="3"/><rect class="tk" x="27" y="58" width="28" height="14" rx="3"/>
-            <rect class="tk" x="69" y="40" width="28" height="14" rx="3"/>
-            <rect class="tk" x="111" y="40" width="28" height="14" rx="3"/><rect class="tk" x="111" y="58" width="28" height="14" rx="3"/>
-            <rect class="tk move" x="27" y="76" width="28" height="14" rx="3"/>
-          </g>
-          <g class="bars">
-            <rect class="b b1" x="162" y="70" width="11" height="52" rx="2"/>
-            <rect class="b b2" x="178" y="54" width="11" height="68" rx="2"/>
-            <rect class="b b3" x="194" y="84" width="11" height="38" rx="2"/>
-            <rect class="b b4" x="210" y="40" width="11" height="82" rx="2"/>
+          <defs><pattern id="dgrid" width="8" height="8" patternUnits="userSpaceOnUse"><path class="gridl" d="M8 0H0V8"/></pattern></defs>
+          <ellipse class="shade iso-shade" cx="192" cy="114" rx="20" ry="2.6"/>
+          <line class="floor" x1="12" y1="122" x2="228" y2="122"/>
+          <!-- drawing sheet -->
+          <rect class="sheet" x="18" y="16" width="138" height="100" rx="5"/>
+          <rect x="24" y="22" width="126" height="88" fill="url(#dgrid)"/>
+          <path class="part" pathLength="1" d="M38 94V40h20v34h44v20z"/>
+          <circle class="part" pathLength="1" cx="48" cy="52" r="4.5"/><circle class="part" pathLength="1" cx="88" cy="84" r="4.5"/>
+          <path class="cl" d="M48 44v16M40 52h16M88 76v16M80 84h16"/>
+          <path class="dim" d="M38 103h64M38 100v6M102 100v6"/>
+          <rect class="dimtxt" x="63" y="100.5" width="14" height="4" rx="1"/>
+          <rect class="tblock" x="112" y="96" width="38" height="14" rx="1"/><path class="dim" d="M112 103h38M128 96v14"/>
+          <g class="pencil"><g transform="translate(104 60) rotate(-35)"><rect class="pen-body" x="0" y="-2.6" width="30" height="5.2" rx="1"/><path class="pen-tip" d="M0 -2.6L-6 0L0 2.6z"/><rect class="pen-end" x="27" y="-2.6" width="4" height="5.2" rx="1"/></g></g>
+          <!-- the part as a 3D block -->
+          <g class="iso">
+            <path class="f-top" d="M192 40l22 12-22 12-22-12z"/>
+            <path class="f-left" d="M170 52l22 12v30l-22-12z"/>
+            <path class="f-right" d="M192 64l22-12v30l-22 12z"/>
+            <ellipse class="f-hole" cx="192" cy="52" rx="6" ry="3.3"/>
           </g>
         </svg>
       </div>
@@ -88,13 +105,13 @@
         <b>Design</b>
         <span>แจ้งงานและติดตามงานออกแบบและผลิตของทีม Design</span>
       </div>
-      <span class="go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
-    </a>
+      <span class="soon-pill">กำลังพัฒนา</span>
+    </div>
   </div>
 </main>
 
 <footer class="foot">Orbray (Thailand) Co., Ltd.</footer>
 
-<script src="shared/launcher.js?v=20261205a"></script>
+<script src="shared/launcher.js?v=20261208a"></script>
 </body>
 </html>
