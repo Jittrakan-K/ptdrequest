@@ -12,7 +12,7 @@ function notify(){listeners.forEach(f=>{try{f();}catch(e){console.error(e);}});}
 window.addEventListener('storage',e=>{if(e.key===LS)notify();});
 function setPath(o,p,v){let x=o;for(let i=0;i<p.length-1;i++){if(typeof x[p[i]]!=='object'||!x[p[i]])x[p[i]]={};x=x[p[i]];}const L=p[p.length-1];if(v===DEL)delete x[L];else if(v instanceof AU){const a=Array.isArray(x[L])?x[L]:[];v.v.forEach(e=>{if(!a.some(y=>JSON.stringify(y)===JSON.stringify(e)))a.push(clone(e));});x[L]=a;}else x[L]=clone(v);}
 function getPath(o,p){return p.reduce((x,k)=>x==null?undefined:x[k],o);}
-function deepMerge(a,b){Object.entries(b).forEach(([k,v])=>{if(v===DEL)delete a[k];else if(v&&typeof v==='object'&&!Array.isArray(v)&&a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k]))deepMerge(a[k],v);else a[k]=clone(v);});return a;}
+function deepMerge(a,b){Object.entries(b).forEach(([k,v])=>{if(v===DEL)delete a[k];else if(v instanceof AU)setPath(a,[k],v);else if(v&&typeof v==='object'&&!Array.isArray(v)&&a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k]))deepMerge(a[k],v);else a[k]=clone(v);});return a;}
 const failNext={};window.__fakeFail=failNext;
 function check(op,path){if(failNext[op]){const c=failNext[op];delete failNext[op];const e=new Error(c);e.code=c;throw e;}}
 class Snap{constructor(id,data,ref){this.id=id;this._d=data;this.exists=data!==undefined;this.ref=ref;}data(){return clone(this._d);}}

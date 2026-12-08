@@ -28,7 +28,8 @@ let csSaveTimer=0;
 let csSaving=false;
 let csBase=null;    // the server copy csRec was built from: saves send only what differs from it
 let csSkipped=null;
-let csSnapSeq=0;    // counts applied server copies, so a save does not roll csBase back past a newer one // newest server copy that arrived while the user had unsaved edits
+let csSnapSeq=0;
+let csLastHist=null; // last history line written from this tab: repeats while typing within 2 minutes are not logged again    // counts applied server copies, so a save does not roll csBase back past a newer one // newest server copy that arrived while the user had unsaved edits
 let csDirty=false;
 let mySigSvg=''; // optional custom hand-drawn SVG path for the current user
 let mySigStyle=''; // chosen script font preset ('fine'|'brush'|'flow'|'casual'|'italic')
@@ -275,9 +276,15 @@ async function saveCSNow(){
  try{
   const ref=FB.db.collection('store').doc(id),next=JSON.parse(FB.canon(csRec)),seq=csSnapSeq;
   /* send only the cells that changed, so a signature or tick saved by someone else (or a phone that was offline) is not wiped */
-  if(!csBase)await ref.set(csRec,{merge:true});
-  else{const ch=FB.diff(csBase,next,[]);
-   if(ch.length){const data={},fields=[];ch.forEach(([pth,v])=>{FB.setIn(data,pth,v);fields.push(new FB.FP(...pth));});await ref.set(data,{mergeFields:fields});}}
+  const ch=FB.diff(csBase||{},next,[]);
+  let entry=csHistEntry(sh,FB.diff(csBase||JSON.parse(FB.canon(blankRec(sh,csMachine,csYear))),next,[]),next,u);
+  if(entry&&csLastHist&&csLastHist.id===id&&csLastHist.txt===entry.txt&&Date.now()-csLastHist.t<120000)entry=null;
+  else if(entry)csLastHist={id,txt:entry.txt,t:Date.now()};
+  const b=FB.db.batch();
+  if(!csBase)b.set(ref,csRec,{merge:true});
+  else if(ch.length){const data={},fields=[];ch.forEach(([pth,v])=>{FB.setIn(data,pth,v);fields.push(new FB.FP(...pth));});b.set(ref,data,{mergeFields:fields});}
+  if(entry)b.set(FB.db.collection('store').doc(histIdOf(id)),{app:'csh',sheet:id,log:FB.FV.arrayUnion(entry)},{merge:true});
+  await b.commit();
   if(seq===csSnapSeq)csBase=next; // a server copy that arrived meanwhile already includes this write
   csDirty=false;csSaving=false;
   if(csSkipped){const sn=csSkipped;csSkipped=null;applyCSSnap(sh,sn);}
@@ -644,6 +651,7 @@ window.vCheckSheet=function(){
    <div class="cs-head-r">
     <span class="cs-savest" id="csSaveSt">พร้อมใช้งาน</span>
     ${(canEditCS()||canCheckSign())?`<button type="button" class="btn sm" id="csSigPadBtn" title="วาดหรือตั้งค่าลายเซ็นส่วนตัว">ลายเซ็นของฉัน</button>`:''}
+    <button type="button" class="btn sm" id="csHistBtn" title="ดูว่าใครแก้ไขอะไรในแผ่นนี้ เมื่อไร">${ico('clock')}ประวัติ</button>
     ${canEditCS()?`<button type="button" class="btn sm bad" id="csResetBtn" title="รีเซ็ตข้อมูล Check Sheet กลับเป็นค่าว่าง">${ico('trash')}รีเซ็ตข้อมูล</button>`:''}
     ${canEditCS()?`<button type="button" class="btn sm pri" id="csSaveBtn">${ico('save')}บันทึก</button>`:''}
     <button type="button" class="btn sm" id="csPrintBtn">${ico('doc')}พิมพ์ / PDF</button>
@@ -704,10 +712,56 @@ window.bindCheckSheet=function(){
  if(prtBtn)prtBtn.onclick=()=>{if(csDirty)saveCSNow();window.print();};
  if(padBtn)padBtn.onclick=()=>openSigPad();
  if(rstBtn)rstBtn.onclick=()=>openResetCSDialog();
+ const histBtn=document.getElementById('csHistBtn');
+ if(histBtn)histBtn.onclick=()=>openCSHistory();
 
  paintCSStatusStrip();
  listenCurrentSheet();
 };
+
+/* ---------- change history: one line per save, kept in its own doc (app 'csh') so the sheet itself stays small ---------- */
+const histIdOf=id=>id.replace('md__cs__','md__csh__');
+const CS_VAL={P:'PASS',F:'FAIL',N:'Not Operate'};
+/* turn the changed paths of one save into a short Thai sentence */
+function csHistEntry(sh,ch,next,u){
+ const items=sh.rows.filter(r=>r.t!=='sec'),parts=[],seen=new Set(),add=t=>{if(!seen.has(t)){seen.add(t);parts.push(t);}};
+ ch.forEach(([p])=>{
+  const k=p[0];
+  if(k==='checks'){
+   const [r,m]=String(p[1]).split('_').map(Number),it=items[r]||{},v=(next.checks||{})[p[1]];
+   add(`${it.no?'ข้อ '+it.no+' ':''}${it.item||''} · ${CS_MONTHS[m]||''}: ${v?(CS_VAL[v]||v):'ล้างผล'}`);
+  }else if(k==='sigBy'||k==='sigChk'){
+   const m=+p[1],on=((next[k]||{})[p[1]]||{}).name;
+   add(`${on?'เซ็น':'ยกเลิกลายเซ็น'} ${k==='sigBy'?'By':'CHECK'} · ${CS_MONTHS[m]||''}`);
+  }else if(k==='abnormals')add('แก้ไขบันทึกอาการผิดปกติ');
+  else if(k==='abNA')add(next.abNA?'ขีด N/A แถวที่ว่าง':'ยกเลิก N/A');
+  else if(k==='meta')add('แก้ไขข้อมูลหัวกระดาษ');
+ });
+ if(!parts.length)return null;
+ return {at:new Date().toISOString(),by:tName(u),code:u?u.code:'',txt:parts.join(' · ').slice(0,400)};
+}
+async function openCSHistory(){
+ const sh=sheetOf(csWi);if(!sh||!FB||!FB.db)return;
+ const id=docIdOf(sh.wi,csMachine,csYear),ref=FB.db.collection('store').doc(histIdOf(id));
+ const d=document.createElement('div');d.className='dlg';
+ d.innerHTML=`<div class="box cs-hist"><h2>ประวัติการแก้ไข</h2><p class="m">${esc(sh.wi)} · ${esc(csMachine||'')} · ปี ${esc(String(csYear))}</p>
+  <div class="cs-hist-list" id="csHistList"><p class="m">กำลังโหลด…</p></div>
+  <div class="actions"><span class="sp"></span>${isSup()?`<button type="button" class="btn sm bad" id="csHistDel" disabled>${ico('trash')}ลบประวัติ</button>`:''}<button type="button" class="btn sm" id="csHistX">ปิด</button></div></div>`;
+ document.body.appendChild(d);
+ const close=()=>d.remove();
+ d.onclick=e=>{if(e.target===d)close();};d.querySelector('#csHistX').onclick=close;
+ let log=[];
+ try{const snap=await ref.get();log=((snap.exists&&snap.data().log)||[]).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));}
+ catch(err){d.querySelector('#csHistList').innerHTML=`<p class="m">โหลดประวัติไม่สำเร็จ: ${esc(FB.msg(err))}</p>`;return;}
+ d.querySelector('#csHistList').innerHTML=log.length
+  ?`<p class="m">${log.length} รายการ (ใหม่สุดอยู่บน)</p><ol>${log.map(e=>`<li><time>${esc(photoDT(e.at))}</time><b>${esc(e.by||'–')}</b><span>${esc(e.txt||'')}</span></li>`).join('')}</ol>`
+  :'<p class="m">ยังไม่มีประวัติการแก้ไขของแผ่นนี้</p>';
+ const del=d.querySelector('#csHistDel');
+ if(del){del.disabled=!log.length;del.onclick=async()=>{
+  if(!await askDialog(`<h2 style="margin:0 0 6px">ลบประวัติการแก้ไข?</h2><p class="m">ลบประวัติทั้ง ${log.length} รายการของ ${esc(sh.wi)} (${esc(csMachine||'')}) ปี ${esc(String(csYear))} ข้อมูลใน Check Sheet ไม่ถูกลบ และลบแล้วกู้คืนไม่ได้</p>`,'ลบประวัติ'))return;
+  try{await ref.delete();close();toast('ลบประวัติการแก้ไขแล้ว');}catch(err){toast(FB.msg(err));}
+ };}
+}
 
 function openResetCSDialog(){
  const sh=sheetOf(csWi);if(!sh||!canEditCS())return;
@@ -732,8 +786,10 @@ function openResetCSDialog(){
   clearTimeout(csSaveTimer);csSaveTimer=0;csDirty=false;
   const id=docIdOf(sh.wi,csMachine,csYear);
   try{
-   if(FB&&FB.db)await FB.db.collection('store').doc(id).delete();
-   csRec=blankRec(sh,csMachine,csYear);
+   if(FB&&FB.db){const u=meUser(),b=FB.db.batch();b.delete(FB.db.collection('store').doc(id));
+    b.set(FB.db.collection('store').doc(histIdOf(id)),{app:'csh',sheet:id,log:FB.FV.arrayUnion({at:new Date().toISOString(),by:tName(u),code:u?u.code:'',txt:'รีเซ็ตข้อมูลทั้งแผ่น'})},{merge:true});
+    await b.commit();}
+   csRec=blankRec(sh,csMachine,csYear);csBase=null;
    delete csIndex[id];
    paintCSSheet();
    paintCSStatusStrip();
