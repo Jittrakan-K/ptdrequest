@@ -1,5 +1,5 @@
 # Deploys Firebase Hosting (pt-job-request) on every push to main, from any machine or AI agent.
-# Needs repo secret FIREBASE_SERVICE_ACCOUNT_PT_JOB_REQUEST (created by `firebase.cmd init hosting:github`).
+# Keyless auth via Workload Identity Federation (set up once by docs/setup-github-deploy.sh) — no secrets needed.
 # Firestore rules are NOT deployed here: after changing firestore.rules, run `firebase.cmd deploy --only firestore:rules` locally.
 name: Deploy to Firebase Hosting
 on:
@@ -9,14 +9,19 @@ on:
 concurrency:
   group: firebase-hosting-live
   cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: FirebaseExtended/action-hosting-deploy@v0
+      - uses: google-github-actions/auth@v2
         with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PT_JOB_REQUEST }}
-          channelId: live
-          projectId: pt-job-request
+          workload_identity_provider: projects/697422010375/locations/global/workloadIdentityPools/github/providers/ptdrequest
+          service_account: github-deploy@pt-job-request.iam.gserviceaccount.com
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npx -y firebase-tools@latest deploy --only hosting --project pt-job-request --non-interactive
