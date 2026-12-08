@@ -211,22 +211,24 @@ body.v-checksheet main#main{max-width:1540px;width:100%;margin:0 auto;padding:14
   body.v-checksheet .cs-meta-l th,body.v-checksheet .cs-meta-l td,body.v-checksheet .cs-meta-r th,body.v-checksheet .cs-mhead th,body.v-checksheet .cs-shead th.cs-sub,body.v-checksheet .cs-secrow td,body.v-checksheet .cs-ab-tbl th{background-color:#d9d9d9!important;background:#d9d9d9!important;color:#000000!important}
   body.v-checksheet .cs-mhead th.curm,body.v-checksheet .cs-sig-hdr.curm{box-shadow:none!important}
   body.v-checksheet .cs-sig-hdr.curm{background-color:#ffffff!important;background:#ffffff!important;color:#000000!important}
-  body.v-checksheet .cs-sig-ph{display:none!important}
+  body.v-checksheet .cs-sig-ph,body.v-checksheet .toast{display:none!important}
   body.v-checksheet .cs-chk.p.on{background:#dcfce7!important;color:#15803d!important}
   body.v-checksheet .cs-chk.f.on{background:#fee2e2!important;color:#b91c1c!important}
   body.v-checksheet .cs-chk.n.on{background:#e2e8f0!important;color:#334155!important}
 }
 
-/* change history dialog */
-.cs-hist{max-width:640px;width:min(640px,94vw)}
-.cs-hist h2{margin:0 0 2px}
-.cs-hist .actions{display:flex;align-items:center;gap:8px}
-.cs-hist .actions .sp{flex:1}
-.cs-hist-list{max-height:min(60vh,520px);overflow:auto;margin:10px 0 14px;border-top:1px solid var(--line)}
-.cs-hist-list>p{margin:10px 0}
-.cs-hist-list ol{list-style:none;margin:0;padding:0}
-.cs-hist-list li{display:grid;grid-template-columns:150px minmax(0,1fr);column-gap:12px;padding:9px 2px;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.5}
-.cs-hist-list time{grid-row:span 2;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.cs-hist-list b{font-weight:600}
-.cs-hist-list span{color:var(--ink2);overflow-wrap:anywhere}
-@media (max-width:560px){.cs-hist-list li{grid-template-columns:minmax(0,1fr)}.cs-hist-list time{grid-row:auto}}
+/* filed copies */
+.cs-arch{max-width:640px;width:min(640px,94vw)}
+.cs-arch h2{margin:0 0 2px}
+.cs-arch .actions{display:flex;align-items:center;gap:8px}
+.cs-arch .actions .sp,.cs-arch-bar .sp{flex:1}
+.cs-arch-list{max-height:min(60vh,520px);overflow:auto;margin:10px 0 14px;border-top:1px solid var(--line)}
+.cs-arch-list>p{margin:10px 0}
+.cs-arch-list ol{list-style:none;margin:0;padding:0}
+.cs-arch-list li{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:13.5px;line-height:1.5}
+.cs-arch-list li>div:first-child{flex:1;min-width:0}
+.cs-arch-list li span{color:var(--muted)}
+.cs-arch-acts{display:flex;gap:6px;flex-shrink:0}
+.cs-arch-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 10px;padding:10px 14px;border-radius:var(--r);
+  background:var(--warn-soft);color:var(--ink);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);font-size:13.5px}
+.cs-arch-bar svg.i{width:16px;height:16px;vertical-align:-3px;margin-right:6px}

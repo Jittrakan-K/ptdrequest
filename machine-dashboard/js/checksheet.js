@@ -27,9 +27,9 @@ let csIndex={}; // docId -> summary { wi, machine, year, mDone:[...], mChk:[...]
 let csSaveTimer=0;
 let csSaving=false;
 let csBase=null;    // the server copy csRec was built from: saves send only what differs from it
-let csSkipped=null;
-let csSnapSeq=0;
-let csLastHist=null; // last history line written from this tab: repeats while typing within 2 minutes are not logged again    // counts applied server copies, so a save does not roll csBase back past a newer one // newest server copy that arrived while the user had unsaved edits
+let csSkipped=null; // newest server copy that arrived while the user had unsaved edits
+let csSnapSeq=0;     // counts applied server copies, so a save does not roll csBase back past a newer one
+let csView=null;     // an archived copy being viewed (read-only) instead of the live sheet
 let csDirty=false;
 let mySigSvg=''; // optional custom hand-drawn SVG path for the current user
 let mySigStyle=''; // chosen script font preset ('fine'|'brush'|'flow'|'casual'|'italic')
@@ -246,7 +246,7 @@ function listenCurrentSheet(){
  const id=docIdOf(sh.wi,csMachine,csYear);
  csRec=blankRec(sh,csMachine,csYear);
  paintCSSheet();
- csBase=null;csSkipped=null;
+ csBase=null;csSkipped=null;csView=null;
  csUnsub=FB.db.collection('store').doc(id).onSnapshot(snap=>{
   if(csDirty){csSkipped=snap;return;} // keep the user's typing; applied after their save
   applyCSSnap(sh,snap);
@@ -277,13 +277,9 @@ async function saveCSNow(){
   const ref=FB.db.collection('store').doc(id),next=JSON.parse(FB.canon(csRec)),seq=csSnapSeq;
   /* send only the cells that changed, so a signature or tick saved by someone else (or a phone that was offline) is not wiped */
   const ch=FB.diff(csBase||{},next,[]);
-  let entry=csHistEntry(sh,FB.diff(csBase||JSON.parse(FB.canon(blankRec(sh,csMachine,csYear))),next,[]),next,u);
-  if(entry&&csLastHist&&csLastHist.id===id&&csLastHist.txt===entry.txt&&Date.now()-csLastHist.t<120000)entry=null;
-  else if(entry)csLastHist={id,txt:entry.txt,t:Date.now()};
   const b=FB.db.batch();
   if(!csBase)b.set(ref,csRec,{merge:true});
   else if(ch.length){const data={},fields=[];ch.forEach(([pth,v])=>{FB.setIn(data,pth,v);fields.push(new FB.FP(...pth));});b.set(ref,data,{mergeFields:fields});}
-  if(entry)b.set(FB.db.collection('store').doc(histIdOf(id)),{app:'csh',sheet:id,log:FB.FV.arrayUnion(entry)},{merge:true});
   await b.commit();
   if(seq===csSnapSeq)csBase=next; // a server copy that arrived meanwhile already includes this write
   csDirty=false;csSaving=false;
@@ -304,8 +300,7 @@ function scheduleCSSave(){
  csSaveTimer=setTimeout(saveCSNow,500);
 }
 
-function renderSheetHtml(sh,rec){
- const ro=!canEditCS();
+function renderSheetHtml(sh,rec,ro=!canEditCS()){
  const curM=String(new Date().getFullYear())===String(csYear)?new Date().getMonth():-1;
  const m=rec.meta||{};
  ensureAbnormals(rec);
@@ -500,9 +495,17 @@ function ensureCSFitObserver(){
 function paintCSSheet(){
  const host=document.getElementById('csSheetHost');
  if(!host)return;
- const sh=sheetOf(csWi);if(!sh||!csRec)return;
- host.innerHTML=renderSheetHtml(sh,csRec);
- bindCSSheetEvents();
+ if(csView){
+  host.innerHTML=`<div class="cs-arch-bar noprint"><span>${ico('doc')}กำลังดูเอกสารที่เก็บไว้ <b>ฉบับวันที่ ${esc(photoDT(csView.at))}</b> โดย ${esc(csView.by||'–')} · อ่านอย่างเดียว</span>
+   <span class="sp"></span><button type="button" class="btn sm pri" id="csArchPrint">${ico('doc')}พิมพ์ / PDF</button><button type="button" class="btn sm" id="csArchBack">กลับไปแผ่นปัจจุบัน</button></div>`
+   +renderSheetHtml(csView.sheet,csView.rec,true);
+  host.querySelector('#csArchPrint').onclick=()=>window.print();
+  host.querySelector('#csArchBack').onclick=()=>{csView=null;paintCSSheet();};
+ }else{
+  const sh=sheetOf(csWi);if(!sh||!csRec)return;
+  host.innerHTML=renderSheetHtml(sh,csRec);
+  bindCSSheetEvents();
+ }
  fitSigTexts(host);
  fitCheckSheet();
  ensureCSFitObserver();
@@ -651,7 +654,7 @@ window.vCheckSheet=function(){
    <div class="cs-head-r">
     <span class="cs-savest" id="csSaveSt">พร้อมใช้งาน</span>
     ${(canEditCS()||canCheckSign())?`<button type="button" class="btn sm" id="csSigPadBtn" title="วาดหรือตั้งค่าลายเซ็นส่วนตัว">ลายเซ็นของฉัน</button>`:''}
-    <button type="button" class="btn sm" id="csHistBtn" title="ดูว่าใครแก้ไขอะไรในแผ่นนี้ เมื่อไร">${ico('clock')}ประวัติ</button>
+    <button type="button" class="btn sm" id="csArchBtn" title="ฉบับที่เก็บไว้ทุกครั้งที่กดบันทึก ดูย้อนหลังและพิมพ์เป็น PDF ได้">${ico('doc')}เอกสารที่เก็บไว้</button>
     ${canEditCS()?`<button type="button" class="btn sm bad" id="csResetBtn" title="รีเซ็ตข้อมูล Check Sheet กลับเป็นค่าว่าง">${ico('trash')}รีเซ็ตข้อมูล</button>`:''}
     ${canEditCS()?`<button type="button" class="btn sm pri" id="csSaveBtn">${ico('save')}บันทึก</button>`:''}
     <button type="button" class="btn sm" id="csPrintBtn">${ico('doc')}พิมพ์ / PDF</button>
@@ -708,59 +711,68 @@ window.bindCheckSheet=function(){
  if(wiSel)wiSel.onchange=()=>{if(csDirty)saveCSNow();csWi=wiSel.value;csMachine='';route();};
  if(mcSel)mcSel.onchange=()=>{if(csDirty)saveCSNow();csMachine=mcSel.value.trim();paintCSStatusStrip();listenCurrentSheet();};
  if(yrSel)yrSel.onchange=()=>{if(csDirty)saveCSNow();csYear=yrSel.value;paintCSStatusStrip();listenCurrentSheet();};
- if(saveBtn)saveBtn.onclick=()=>saveCSNow();
+ if(saveBtn)saveBtn.onclick=()=>saveAndArchiveCS();
  if(prtBtn)prtBtn.onclick=()=>{if(csDirty)saveCSNow();window.print();};
  if(padBtn)padBtn.onclick=()=>openSigPad();
  if(rstBtn)rstBtn.onclick=()=>openResetCSDialog();
- const histBtn=document.getElementById('csHistBtn');
- if(histBtn)histBtn.onclick=()=>openCSHistory();
+ const archBtn=document.getElementById('csArchBtn');
+ if(archBtn)archBtn.onclick=()=>openCSArchive();
 
  paintCSStatusStrip();
  listenCurrentSheet();
 };
 
-/* ---------- change history: one line per save, kept in its own doc (app 'csh') so the sheet itself stays small ---------- */
-const histIdOf=id=>id.replace('md__cs__','md__csh__');
-const CS_VAL={P:'PASS',F:'FAIL',N:'Not Operate'};
-/* turn the changed paths of one save into a short Thai sentence */
-function csHistEntry(sh,ch,next,u){
- const items=sh.rows.filter(r=>r.t!=='sec'),parts=[],seen=new Set(),add=t=>{if(!seen.has(t)){seen.add(t);parts.push(t);}};
- ch.forEach(([p])=>{
-  const k=p[0];
-  if(k==='checks'){
-   const [r,m]=String(p[1]).split('_').map(Number),it=items[r]||{},v=(next.checks||{})[p[1]];
-   add(`${it.no?'ข้อ '+it.no+' ':''}${it.item||''} · ${CS_MONTHS[m]||''}: ${v?(CS_VAL[v]||v):'ล้างผล'}`);
-  }else if(k==='sigBy'||k==='sigChk'){
-   const m=+p[1],on=((next[k]||{})[p[1]]||{}).name;
-   add(`${on?'เซ็น':'ยกเลิกลายเซ็น'} ${k==='sigBy'?'By':'CHECK'} · ${CS_MONTHS[m]||''}`);
-  }else if(k==='abnormals')add('แก้ไขบันทึกอาการผิดปกติ');
-  else if(k==='abNA')add(next.abNA?'ขีด N/A แถวที่ว่าง':'ยกเลิก N/A');
-  else if(k==='meta')add('แก้ไขข้อมูลหัวกระดาษ');
- });
- if(!parts.length)return null;
- return {at:new Date().toISOString(),by:tName(u),code:u?u.code:'',txt:parts.join(' · ').slice(0,400)};
+/* ---------- filed copies: every press of "บันทึก" keeps a frozen copy of the whole sheet (layout + ticks + signatures),
+   a few KB each, shown read-only exactly as printed and printable to PDF ---------- */
+const archQuery=id=>FB.db.collection('store').where('app','==','csa').where('sheet','==',id);
+const archSum=r=>{const v=Object.values(r.checks||{}),n=k=>Object.values(r[k]||{}).filter(x=>x&&x.name).length;
+ return `ติ๊ก ${v.length} ช่อง${v.filter(x=>x==='F').length?` · FAIL ${v.filter(x=>x==='F').length}`:''} · เซ็น By ${n('sigBy')} / CHECK ${n('sigChk')} เดือน`;};
+async function saveAndArchiveCS(){
+ await saveCSNow();
+ const sh=sheetOf(csWi),u=meUser();if(!sh||!csRec||!u||!FB||!FB.db)return;
+ const id=docIdOf(sh.wi,csMachine,csYear),rec=JSON.parse(FB.canon(csRec));
+ delete rec.updatedAt;delete rec.updatedBy;
+ try{
+  const snap=await archQuery(id).get();
+  const last=snap.docs.map(d=>d.data()).sort((a,b)=>String(b.at).localeCompare(String(a.at)))[0];
+  if(last&&FB.canon(last.rec)===FB.canon(rec)){toast('บันทึกแล้ว · เนื้อหาเหมือนฉบับที่เก็บไว้ล่าสุด จึงไม่เก็บซ้ำ');return;}
+  const at=new Date().toISOString();
+  await FB.db.collection('store').doc(`${id.replace('md__cs__','md__csa__')}__${Date.now()}`)
+   .set({app:'csa',sheet:id,at,by:tName(u),code:u.code,rec,sheet_def:JSON.parse(JSON.stringify(sh))});
+  toast(`บันทึกและเก็บเอกสารแล้ว (ฉบับที่ ${snap.size+1})`);
+ }catch(err){toast('บันทึกข้อมูลแล้ว แต่เก็บเอกสารไม่สำเร็จ: '+FB.msg(err));}
 }
-async function openCSHistory(){
+async function openCSArchive(){
  const sh=sheetOf(csWi);if(!sh||!FB||!FB.db)return;
- const id=docIdOf(sh.wi,csMachine,csYear),ref=FB.db.collection('store').doc(histIdOf(id));
+ const id=docIdOf(sh.wi,csMachine,csYear),sup=isSup();
  const d=document.createElement('div');d.className='dlg';
- d.innerHTML=`<div class="box cs-hist"><h2>ประวัติการแก้ไข</h2><p class="m">${esc(sh.wi)} · ${esc(csMachine||'')} · ปี ${esc(String(csYear))}</p>
-  <div class="cs-hist-list" id="csHistList"><p class="m">กำลังโหลด…</p></div>
-  <div class="actions"><span class="sp"></span>${isSup()?`<button type="button" class="btn sm bad" id="csHistDel" disabled>${ico('trash')}ลบประวัติ</button>`:''}<button type="button" class="btn sm" id="csHistX">ปิด</button></div></div>`;
+ d.innerHTML=`<div class="box cs-arch"><h2>เอกสารที่เก็บไว้</h2><p class="m">${esc(sh.wi)} · ${esc(csMachine||'')} · ปี ${esc(String(csYear))} · เก็บใหม่ทุกครั้งที่กด "บันทึก"</p>
+  <div class="cs-arch-list" id="csArchList"><p class="m">กำลังโหลด…</p></div>
+  <div class="actions"><span class="sp"></span>${sup?`<button type="button" class="btn sm bad" id="csArchDelAll" disabled>${ico('trash')}ลบทั้งหมด</button>`:''}<button type="button" class="btn sm" id="csArchX">ปิด</button></div></div>`;
  document.body.appendChild(d);
  const close=()=>d.remove();
- d.onclick=e=>{if(e.target===d)close();};d.querySelector('#csHistX').onclick=close;
- let log=[];
- try{const snap=await ref.get();log=((snap.exists&&snap.data().log)||[]).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));}
- catch(err){d.querySelector('#csHistList').innerHTML=`<p class="m">โหลดประวัติไม่สำเร็จ: ${esc(FB.msg(err))}</p>`;return;}
- d.querySelector('#csHistList').innerHTML=log.length
-  ?`<p class="m">${log.length} รายการ (ใหม่สุดอยู่บน)</p><ol>${log.map(e=>`<li><time>${esc(photoDT(e.at))}</time><b>${esc(e.by||'–')}</b><span>${esc(e.txt||'')}</span></li>`).join('')}</ol>`
-  :'<p class="m">ยังไม่มีประวัติการแก้ไขของแผ่นนี้</p>';
- const del=d.querySelector('#csHistDel');
- if(del){del.disabled=!log.length;del.onclick=async()=>{
-  if(!await askDialog(`<h2 style="margin:0 0 6px">ลบประวัติการแก้ไข?</h2><p class="m">ลบประวัติทั้ง ${log.length} รายการของ ${esc(sh.wi)} (${esc(csMachine||'')}) ปี ${esc(String(csYear))} ข้อมูลใน Check Sheet ไม่ถูกลบ และลบแล้วกู้คืนไม่ได้</p>`,'ลบประวัติ'))return;
-  try{await ref.delete();close();toast('ลบประวัติการแก้ไขแล้ว');}catch(err){toast(FB.msg(err));}
- };}
+ d.onclick=e=>{if(e.target===d)close();};d.querySelector('#csArchX').onclick=close;
+ let docs=[];
+ const paint=()=>{
+  const list=d.querySelector('#csArchList');
+  if(!docs.length){list.innerHTML='<p class="m">ยังไม่มีเอกสารที่เก็บไว้ของแผ่นนี้ กด "บันทึก" เพื่อเก็บฉบับแรก</p>';}
+  else list.innerHTML=`<ol>${docs.map((x,i)=>`<li><div><b>ฉบับที่ ${docs.length-i}</b> · ${esc(photoDT(x.at))}<br><span>โดย ${esc(x.by||'–')} · ${esc(archSum(x.rec||{}))}</span></div>
+   <div class="cs-arch-acts"><button type="button" class="btn sm" data-av="${i}">ดู / PDF</button>${sup?`<button type="button" class="btn sm bad" data-ad="${i}" aria-label="ลบฉบับที่ ${docs.length-i}">${ico('trash')}</button>`:''}</div></li>`).join('')}</ol>`;
+  const all=d.querySelector('#csArchDelAll');if(all)all.disabled=!docs.length;
+  list.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{const x=docs[+b.dataset.av];
+   csView={at:x.at,by:x.by,rec:x.rec,sheet:x.sheet_def||sh};close();paintCSSheet();window.scrollTo(0,0);});
+  list.querySelectorAll('[data-ad]').forEach(b=>b.onclick=async()=>{const i=+b.dataset.ad,x=docs[i];
+   if(!await askDialog(`<h2 style="margin:0 0 6px">ลบเอกสารฉบับที่ ${docs.length-i}?</h2><p class="m">ฉบับวันที่ ${esc(photoDT(x.at))} ลบแล้วกู้คืนไม่ได้ ข้อมูลในแผ่นปัจจุบันไม่ถูกลบ</p>`,'ลบ'))return;
+   try{await x._ref.delete();docs.splice(i,1);paint();toast('ลบเอกสารแล้ว');}catch(err){toast(FB.msg(err));}});
+ };
+ try{const snap=await archQuery(id).get();docs=snap.docs.map(x=>({...x.data(),_ref:x.ref})).sort((a,b)=>String(b.at).localeCompare(String(a.at)));}
+ catch(err){d.querySelector('#csArchList').innerHTML=`<p class="m">โหลดไม่สำเร็จ: ${esc(FB.msg(err))}</p>`;return;}
+ paint();
+ const all=d.querySelector('#csArchDelAll');
+ if(all)all.onclick=async()=>{
+  if(!await askDialog(`<h2 style="margin:0 0 6px">ลบเอกสารที่เก็บไว้ทั้งหมด?</h2><p class="m">ลบทั้ง ${docs.length} ฉบับของ ${esc(sh.wi)} (${esc(csMachine||'')}) ปี ${esc(String(csYear))} ลบแล้วกู้คืนไม่ได้ ข้อมูลในแผ่นปัจจุบันไม่ถูกลบ</p>`,'ลบทั้งหมด'))return;
+  try{const b=FB.db.batch();docs.forEach(x=>b.delete(x._ref));await b.commit();docs=[];paint();toast('ลบเอกสารทั้งหมดแล้ว');}catch(err){toast(FB.msg(err));}
+ };
 }
 
 function openResetCSDialog(){
@@ -786,9 +798,7 @@ function openResetCSDialog(){
   clearTimeout(csSaveTimer);csSaveTimer=0;csDirty=false;
   const id=docIdOf(sh.wi,csMachine,csYear);
   try{
-   if(FB&&FB.db){const u=meUser(),b=FB.db.batch();b.delete(FB.db.collection('store').doc(id));
-    b.set(FB.db.collection('store').doc(histIdOf(id)),{app:'csh',sheet:id,log:FB.FV.arrayUnion({at:new Date().toISOString(),by:tName(u),code:u?u.code:'',txt:'รีเซ็ตข้อมูลทั้งแผ่น'})},{merge:true});
-    await b.commit();}
+   if(FB&&FB.db)await FB.db.collection('store').doc(id).delete();
    csRec=blankRec(sh,csMachine,csYear);csBase=null;
    delete csIndex[id];
    paintCSSheet();
