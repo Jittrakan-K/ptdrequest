@@ -21,7 +21,8 @@ jobs:
         with:
           workload_identity_provider: projects/697422010375/locations/global/workloadIdentityPools/github/providers/ptdrequest
           service_account: github-deploy@pt-job-request.iam.gserviceaccount.com
+          token_format: access_token  # fails here (not in deploy) if the identity setup is wrong
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npx -y firebase-tools@latest deploy --only hosting --project pt-job-request --non-interactive
+      - run: npx -y firebase-tools@latest deploy --only hosting --project pt-job-request --non-interactive --debug 2>&1 | tail -n 80; exit ${PIPESTATUS[0]}
