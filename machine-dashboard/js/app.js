@@ -35,7 +35,8 @@ const IURG={S:['ด้านความปลอดภัย, กระบว�
 const MSTEPS={M1:['รับงาน','รอช่างรับงาน'],M2:['ตรวจสอบหาสาเหตุ','กำลังตรวจสอบ'],M3:['ใบเสนอราคา / อนุมัติ','รออนุมัติ'],M4:['สั่งซื้อ / รับอะไหล่','รออะไหล่'],M5:['ซ่อมและปิดงาน','กำลังซ่อม']};
 const MROUTES={fix:['M1','M2','M5'],buy:['M1','M2','M3','M4','M5']};
 const PAL=['var(--chart-1)','var(--chart-1)','var(--chart-3)','var(--chart-1)','var(--chart-3)','var(--ok)','var(--chart-1)','var(--bad)'];
-const CC={'M/C Repair':'var(--cat-repair)','Setting':'var(--dot-warn)','Other':'#0d9488','':'#94a3b8'};
+/* job types use shades of blue/grey only: red, orange and green are kept for status (late, waiting, done) */
+const CC={'M/C Repair':'var(--cat-repair)','Setting':'var(--cat-setting)','Other':'var(--cat-other)','':'var(--cat-none)'};
 
 /* ================= storage: Firebase (Firestore) ================= */
 let DB,storageOK=true,dataReady=false,loggingIn=false;
@@ -726,37 +727,17 @@ const inPrev=t=>{const R=prevRange();if(!R||!t)return false;const x=new Date(t);
 const PREVL={month:'เดือนก่อน',m3:'3 เดือนก่อนหน้า',year:'ปีก่อน'};
 const delta=(now_,prev)=>{const L=PREVL[HF.p];if(!L)return '';if(!prev)return `${L}ไม่มีงานแจ้งซ่อม`;const d=Math.round((now_-prev)/prev*100);return d===0?`เท่ากับ${L}`:`${d>0?'+':'−'}${Math.abs(d)}% จาก${L}`;};
 /* jobs in the period by factory, shown as 3 sleek CMMS-style Donut Charts split by job type */
-function deptPies(L){
+/* one stacked bar per factory: length = jobs, colour split = job type; done / open beside it */
+function deptBars(L){
  const zones=Object.keys(ZONES).filter(z=>!HF.z||z===HF.z);
- const rows=zones.map(z=>{const js=L.filter(j=>j.z===z),segs=[...CATK,''].map(c=>({c,n:js.filter(j=>catOf(j)===c).length}));return {z,js,segs,done:js.filter(j=>!isOpen(j)).length};});
- const R=52,C=2*Math.PI*R;
- const pie=r=>{
-  const tot=r.js.length;
-  const active=r.segs.filter(s=>s.n>0);
-  const gap=active.length>1?3.2:0;
-  let off=0,arcs='';
-  if(tot>0){
-   active.forEach(s=>{
-    const len=(s.n/tot)*C;
-    const dash=Math.max(2,len-gap);
-    arcs+=`<circle cx="70" cy="70" r="${R}" fill="none" stroke="${CC[s.c]}" stroke-width="15" stroke-dasharray="${dash.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off-gap/2).toFixed(2)}"/>`;
-    off+=len;
-   });
-  }
-  const tipLines=[ZDEPT[r.z],tot?`ทั้งหมด ${tot} งาน (เสร็จ ${r.done} · ค้าง ${tot-r.done})`:'ยังไม่มีงานแจ้งซ่อมในช่วงนี้',
-   ...active.map(s=>`${CSHORT[s.c]}: ${s.n} งาน (${Math.round(s.n/tot*100)}%)`)];
-  return `<button type="button" class="pie-item ${tot?'':'zero'}" data-golist='${JSON.stringify({z:r.z,st:''})}' data-tip="${esc(tipLines.join('\n'))}">
-   <svg class="pie-svg" viewBox="0 0 140 140" role="img" aria-label="${esc(ZDEPT[r.z]+' '+tot+' งาน')}">
-    ${tot?'':`<circle cx="70" cy="70" r="${R}" fill="none" stroke="var(--hz-track)" stroke-width="15"/>`}
-    <g transform="rotate(-90 70 70)">${arcs}</g>
-    <text x="70" y="67" text-anchor="middle" class="pie-num">${tot.toLocaleString('th-TH')}</text>
-    <text x="70" y="88" text-anchor="middle" class="pie-unit">งาน</text>
-   </svg>
-   <b class="pie-name">${esc(ZSHORT[r.z]||ZDEPT[r.z])}</b>
-   <small class="pie-sub">เสร็จ ${r.done} · ค้าง ${tot-r.done}</small>
-  </button>`;
- };
- return `<div class="legend">${[...CATK,''].map(c=>`<span><b style="background:${CC[c]}"></b>${CSHORT[c]}</span>`).join('')}</div><div class="pie-grid ${rows.length===1?'one':''}">${rows.map(pie).join('')}</div>`;
+ const rows=zones.map(z=>{const js=L.filter(j=>j.z===z);return {z,js,segs:[...CATK,''].map(c=>({c,n:js.filter(j=>catOf(j)===c).length})).filter(x=>x.n),open:js.filter(isOpen).length};});
+ const M=Math.max(1,...rows.map(r=>r.js.length));
+ return `<div class="legend">${[...CATK,''].map(c=>`<span><b style="background:${CC[c]}"></b>${CSHORT[c]}</span>`).join('')}</div>
+ <div class="zbars">${rows.map(r=>{const tot=r.js.length,tip=[ZDEPT[r.z],tot?`ทั้งหมด ${tot} งาน (เสร็จ ${tot-r.open} · ค้าง ${r.open})`:'ยังไม่มีงานแจ้งซ่อมในช่วงนี้',...r.segs.map(x=>`${CSHORT[x.c]}: ${x.n} งาน`)].join('\n');
+  return `<button type="button" class="zb ${tot?'':'zero'}" data-golist='${JSON.stringify({z:r.z,st:''})}' data-tip="${esc(tip)}">
+   <span class="zb-n">${esc(ZSHORT[r.z]||ZDEPT[r.z])}</span>
+   <span class="zb-bar"><span style="width:${tot/M*100}%">${r.segs.map(x=>`<i style="flex:${x.n};background:${CC[x.c]}"></i>`).join('')}</span></span>
+   <span class="zb-v"><b>${tot}</b> งาน<small>${tot?`เสร็จ ${tot-r.open} · <em class="${r.open?'op':''}">ค้าง ${r.open}</em>`:'–'}</small></span></button>`;}).join('')}</div>`;
 }
 function inPeriod(t){if(!t)return false;const d=new Date(),y=d.getFullYear(),m=d.getMonth();if(HF.p==='all')return true;if(HF.p==='year')return t.startsWith(String(y));if(HF.p==='month')return t.startsWith(y+'-'+pad(m+1));return new Date(t)>=new Date(y,m-2,1);}
 const pLabel=()=>({month:'เดือนนี้',m3:'3 เดือนล่าสุด',year:'ปีนี้',all:'ทั้งหมด'})[HF.p];
@@ -801,6 +782,11 @@ function vHome(){
    <span class="qt">${tmr(sg.from)}<small>${sg.lbl}</small></span></button>`;};
  const P=pool().filter(j=>userGetsJob(meUser(),j)).sort((a,b)=>b.repAt.localeCompare(a.repAt));
  const feed=j=>{const a=AMAP[j.m]||{},late=hrs(j.repAt,nw)>=1;return `<div class="fc ${late?'overdue':''} ${freshIds.has(j.id)?'flash':''}" data-fcrep="${esc(j.repAt)}"><div class="fc-hd"><span class="adot"></span><b>${esc(j.id)} ${esc(j.m)}</b><small>รอช่าง ${tmr(j.repAt)}</small></div><div class="fc-meta">${esc(a.name||'')}${j.reqNeed?' · '+esc(j.reqNeed):''}</div><div class="popa"><button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</div></div>`;};
+ /* TPM Check Sheet progress (Ferrule technician sheets), from the Check Sheet index */
+ const cs=(()=>{const A=window.CSAPI;if(!A||!ME||typeof CHECKSHEETS==='undefined')return null;
+  const d=new Date(),yr=String(d.getFullYear()),mo=d.getMonth(),idx=A.index().filter(r=>String(r.year)===yr);
+  const all=CHECKSHEETS.reduce((x,c)=>x+A.machinesForWi(c.wi).length,0);
+  return {all,done:idx.filter(r=>(r.mDone||[]).includes(mo)).length,chk:idx.filter(r=>(r.mChk||[]).includes(mo)).length,fail:idx.filter(r=>r.fails>0).length};})();
  const recent=base.filter(j=>!isOpen(j)&&!j.cancelled&&j.done.M5).sort((a,b)=>closedAt(b).localeCompare(closedAt(a))).slice(0,6);
  const rcRow=j=>{const a=AMAP[j.m]||{},fx=arrived(j)?safeHrs(j.arrive.t,j.done.M5.t):NaN;return `<button type="button" class="rcr" data-open="${esc(j.id)}">
    <span class="qid"><b>${esc(j.id)}</b><small>ปิด ${shortDT(closedAt(j))}</small></span>
@@ -808,14 +794,22 @@ function vHome(){
    <span class="qtech">${j.techs.length?teamL(j.techs):'–'}</span>
    <span class="qt"><b>${Number.isFinite(fx)?dur(fx):'–'}</b><small>เวลาซ่อม</small></span></button>`;};
  const cnt={};inP.forEach(j=>cnt[j.m]=(cnt[j.m]||0)+1);
- const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
- return `<div class="hz dash"><div class="hzhead"><div><p class="crumb">ติดตามงาน / ภาพรวม</p><h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร – ${thDT(nw)}</p></div>
+ const once=Object.values(cnt).filter(n=>n===1).length;
+ const downOf=m=>inP.filter(j=>j.m===m&&isDown(j)&&j.done&&j.done.M5).reduce((x,j)=>x+(safeHrs(j.repAt,j.done.M5.t)||0),0);
+ const rep=Object.entries(cnt).filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]||downOf(b[0])-downOf(a[0])).slice(0,5);
+ const repMax=Math.max(1,...rep.map(([,n])=>n));
+ const repHtml=rep.length?`<div class="rmach">${rep.map(([m,n])=>{const a=AMAP[m]||{},dt=downOf(m);return `<button type="button" class="rm" data-golist='${JSON.stringify({q:m,st:''})}' title="${esc(m+' '+(a.name||''))}">
+   <span class="rm-n"><b>${esc(m)}</b><small>${esc(a.name||'')}</small></span><span class="rm-bar"><i style="width:${n/repMax*100}%"></i></span>
+   <span class="rm-v"><b>${n}</b> ครั้ง<small>${dt?`หยุด ${dur(dt)}`:'ไม่มี Downtime'}</small></span></button>`;}).join('')}</div>`
+  :`<div class="qempty sm">${ico('done')}<b>ยังไม่มีเครื่องที่แจ้งซ่อมซ้ำ</b><span class="m">${once?`มี ${once} เครื่องที่แจ้งซ่อม 1 ครั้ง${pLabel()}`:'ยังไม่มีการแจ้งซ่อมในช่วงนี้'}</span></div>`;
+ return `<div class="hz dash"><div class="hzhead"><div><p class="crumb">ติดตามงาน / ภาพรวม</p><h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร – ${thDT(nw)}<span class="tvlbl"> · ${esc(pLabel())} · ${esc(HF.z?ZONES[HF.z]:'ทุกพื้นที่')} · ${esc(HF.c||'ทุกหมวดงาน')}</span></p></div>
  <div class="hfil" role="group" aria-label="ตัวกรอง">${segP()}<select id="hZ" aria-label="พื้นที่"><option value="">ทุกพื้นที่</option>${opt(Object.entries(ZONES),HF.z)}</select><select id="hC" aria-label="หมวดงาน"><option value="">ทุกหมวดงาน</option>${opt(CATK.map(c=>[c,c]),HF.c)}</select>${canExport()?`<button type="button" class="btn sm" id="hExp" title="ส่งออกรายงานทางการ Excel / PowerPoint / Word">${ico('doc')}ส่งออกรายงาน</button>`:''}</div></div>
  ${storageOK?'':'<div class="note bad">เชื่อมต่อฐานข้อมูลไม่ได้ – ตรวจสอบอินเทอร์เน็ต แล้วรีเฟรชหน้านี้</div>'}
  <div class="kgrid mt"><section class="kgrp" aria-label="สถานะปัจจุบัน"><header><h2>สถานะปัจจุบัน</h2><span>ข้อมูลเรียลไทม์</span></header><div class="krow">
    ${T(open.length,'งาน','งานซ่อมค้างทั้งหมด','ทุกขั้นตอนที่ยังไม่ปิดงาน','var(--chart-1)',{st:'open'},0)}
    ${T(wait.length,'งาน','รอช่างรับงาน',waitOver.length?`เกินเวลากำหนด ${waitOver.length} งาน`:'ไม่มีงานเกินเวลากำหนด','var(--warn)',{st:'M1'},waitOver.length)}
-   ${T(bdOpen.length,'งาน','เครื่องจักรหยุด',bdOpen.length?'Breakdown รอซ่อม':'ไม่มี Breakdown ค้าง','var(--bad)',{st:'bd'},bdOpen.length)}</div></section>
+   ${T(bdOpen.length,'งาน','เครื่องจักรหยุด',bdOpen.length?'Breakdown รอซ่อม':'ไม่มี Breakdown ค้าง','var(--bad)',{st:'bd'},bdOpen.length)}
+   ${cs?T(cs.done,` / ${cs.all} เครื่อง`,'Check Sheet เดือนนี้',`CHECK แล้ว ${cs.chk} · FAIL ปีนี้ ${cs.fail} เครื่อง`,'var(--chart-1)',null,cs.fail):''}</div></section>
   <section class="kgrp" aria-label="สรุปผล${pSep()}"><header><h2>สรุปผล${pSep()}</h2><span>${esc(HF.z?ZONES[HF.z]:'ทุกพื้นที่')} / ${esc(HF.c||'ทุกหมวดงาน')}</span></header><div class="krow">
    ${T(inP.length,'งาน','งานแจ้งซ่อมทั้งหมด',delta(inP.length,base.filter(j=>inPrev(j.repAt)).length)||`Breakdown ${inP.filter(isDown).length} งาน`,'var(--chart-1)',{st:''},0)}
    ${T(clP.length,'งาน','งานที่ปิดแล้ว',inP.length?`คิดเป็น ${Math.round(inP.filter(j=>!isOpen(j)).length/inP.length*100)}% ของงานแจ้งซ่อม`:'ยังไม่มีงานแจ้งซ่อม','var(--ok)',{st:'closed'},0)}
@@ -830,10 +824,10 @@ function vHome(){
    :P.length?'':HF.u?`<div class="qempty sm">${ico('done')}<b>ไม่มีงานค้างในระดับนี้</b></div>`
    :`<div class="qok">${ico('done')}<div><b>ไม่มีงานค้าง</b><span>เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่</span></div></div>
    <h3 class="rch">งานที่ปิดล่าสุด</h3>${recent.length?`<div class="rc">${recent.map(rcRow).join('')}</div>`:'<p class="m">ยังไม่มีงานที่ปิด</p>'}`}</div>
-  <div class="card dcard"><div class="chd"><div><h2>ประเภทงาน</h2><p class="m">${pLabel()} แยกตามโรงงาน</p></div></div>${deptPies(inP)}</div>
-  <div class="card duo"><div><div class="chd"><div><h2>เครื่องที่แจ้งซ่อมบ่อย</h2><p class="m">5 อันดับ ${pLabel()}</p></div></div><div class="hrows">${hbars(top,0,'ยังไม่มีการแจ้งซ่อมในช่วงนี้')}</div></div></div>
+  <div class="card dcard"><div class="chd"><div><h2>ประเภทงาน</h2><p class="m">${pLabel()} แยกตามโรงงาน</p></div></div>${deptBars(inP)}</div>
+  <div class="card duo"><div><div class="chd"><div><h2>เครื่องที่แจ้งซ่อมซ้ำ</h2><p class="m">แจ้งตั้งแต่ 2 ครั้ง ${pLabel()} · เรียงจากบ่อยที่สุด</p></div></div>${repHtml}</div></div>
  </div></div>`;}
-function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onclick=()=>{HF.p=b.dataset.p;route();});
+function bindHome(){if(window.CSAPI)CSAPI.start();document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onclick=()=>{HF.p=b.dataset.p;route();});
  $('#hZ').onchange=e=>{HF.z=e.target.value;route();};$('#hC').onchange=e=>{HF.c=e.target.value;route();};$('#hU').onchange=e=>{HF.u=e.target.value;route();};
  if($('#qCap'))$('#qCap').onclick=captureOpenJobs;
  if($('#hExp'))$('#hExp').onclick=()=>exportDialog();
