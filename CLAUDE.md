@@ -57,8 +57,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
    - Commit with a clear, concise summary message.
    - Push to `origin main` (use `git -c http.sslBackend=openssl push origin main` on Windows if `schannel` fails). If rejected because another machine pushed first, `git pull --rebase origin main`, re-verify, then push.
 3. **Deploy to Firebase (`pt-job-request`) AFTER pushing to GitHub:**
-   - **Hosting auto-deploys:** `.github/workflows/firebase-hosting-merge.yml` deploys Hosting on every push to `main` (keyless Workload Identity, service account `github-deploy@pt-job-request.iam.gserviceaccount.com`, no secrets; one-time setup in `docs/setup-github-deploy.sh`). Check the run at `https://github.com/Jittrakan-K/ptdrequest/actions`. A manual `firebase.cmd deploy --only hosting` is only a fallback if the Action fails.
-   - `firestore.rules` is NOT deployed by the Action — after changing it, run `firebase.cmd deploy --only firestore:rules` locally.
+   - **Hosting + Firestore rules auto-deploy:** `.github/workflows/firebase-hosting-merge.yml` deploys Hosting and `firestore.rules` on every push to `main` (keyless Workload Identity, service account `github-deploy@pt-job-request.iam.gserviceaccount.com`, no secrets; one-time setup in `docs/setup-github-deploy.sh`). Check the run at `https://github.com/Jittrakan-K/ptdrequest/actions`. A manual `firebase.cmd deploy` is only a fallback if the Action fails. The repo `firestore.rules` is the source of truth — never edit rules in the Firebase console (the next push overwrites them).
    - On Windows PowerShell, call `firebase.cmd` explicitly (not bare `firebase`, which hits `firebase.ps1` ExecutionPolicy).
    - If `firestore.rules` changed → run `firebase.cmd deploy` (deploys both Firestore rules and Hosting).
    - Otherwise, if hosted web files changed (`index.html`, `machine-dashboard/`, `pt-workspace/`, `shared/`, `firebase.json`) → run `firebase.cmd deploy --only hosting`.
@@ -79,6 +78,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-08:** GitHub Action now also deploys `firestore.rules` (`--only hosting,firestore:rules`; `github-deploy` SA got `roles/firebaserules.admin`). Live rules were verified identical to the repo before enabling. Project is on the Spark plan (no billing), so there are no Cloud Functions.
 - **2026-12-08:** Check Sheet `N/A` label now uses the signature font at normal weight (`400 24px Kaushan Script`, no text-stroke) so it reads as pen handwriting instead of a heavy cartoon brush (`checksheet.css?v=20261208b`).
 - **2026-12-08:** `shared/fb.js` `FB.Store.save()` now writes only the changed fields of an existing record (nested objects diffed key by key, append-only arrays like `log` written with `arrayUnion`, removed fields with `FieldValue.delete()`), so two people editing the same job or a phone syncing after being offline no longer overwrite each other's steps/log. New records are still written whole. `fb.js?v=20261208a` in both apps.
 - **2026-12-08:** TPM Check Sheet N/A overlay: removed the white box behind the `N/A` label (it hid the table borders); the diagonal line now breaks around the label with a fixed-width CSS mask (`.cs-ab-na-svg --g`), on screen and in print (`checksheet.css?v=20261208a`).

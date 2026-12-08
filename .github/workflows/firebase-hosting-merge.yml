@@ -1,6 +1,5 @@
-# Deploys Firebase Hosting (pt-job-request) on every push to main, from any machine or AI agent.
+# Deploys Firebase Hosting + Firestore rules (pt-job-request) on every push to main, from any machine or AI agent.
 # Keyless auth via Workload Identity Federation (set up once by docs/setup-github-deploy.sh) — no secrets needed.
-# Firestore rules are NOT deployed here: after changing firestore.rules, run `firebase.cmd deploy --only firestore:rules` locally.
 name: Deploy to Firebase Hosting
 on:
   push:
@@ -25,4 +24,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npx -y firebase-tools@latest deploy --only hosting --project pt-job-request --non-interactive
+      - run: npx -y firebase-tools@latest deploy --only hosting,firestore:rules --project pt-job-request --non-interactive
