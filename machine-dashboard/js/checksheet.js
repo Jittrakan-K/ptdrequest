@@ -26,6 +26,9 @@ let csIndexUnsub=null;
 let csIndex={}; // docId -> summary { wi, machine, year, mDone:[...], mChk:[...], fails:n }
 let csSaveTimer=0;
 let csSaving=false;
+let csBase=null;    // the server copy csRec was built from: saves send only what differs from it
+let csSkipped=null;
+let csSnapSeq=0;    // counts applied server copies, so a save does not roll csBase back past a newer one // newest server copy that arrived while the user had unsaved edits
 let csDirty=false;
 let mySigSvg=''; // optional custom hand-drawn SVG path for the current user
 let mySigStyle=''; // chosen script font preset ('fine'|'brush'|'flow'|'casual'|'italic')
@@ -214,14 +217,9 @@ function startCSIndex(){
  },err=>console.warn('CS index listen:',err));
 }
 
-function listenCurrentSheet(){
- if(csUnsub){try{csUnsub();}catch(e){}csUnsub=null;}
- const sh=ensureSelection();if(!sh||!ME||!FB||!FB.db)return;
- const id=docIdOf(sh.wi,csMachine,csYear);
- csRec=blankRec(sh,csMachine,csYear);
- paintCSSheet();
- csUnsub=FB.db.collection('store').doc(id).onSnapshot(snap=>{
-  if(csDirty)return; // avoid overwriting while user is actively typing
+function applyCSSnap(sh,snap){
+ csSnapSeq++;
+ csBase=snap.exists?JSON.parse(FB.canon(snap.data()||{})):null;
   if(snap.exists){
    const d=snap.data()||{};
    const base=blankRec(sh,csMachine,csYear);
@@ -239,6 +237,18 @@ function listenCurrentSheet(){
    csRec=blankRec(sh,csMachine,csYear);
   }
   paintCSSheet();
+}
+
+function listenCurrentSheet(){
+ if(csUnsub){try{csUnsub();}catch(e){}csUnsub=null;}
+ const sh=ensureSelection();if(!sh||!ME||!FB||!FB.db)return;
+ const id=docIdOf(sh.wi,csMachine,csYear);
+ csRec=blankRec(sh,csMachine,csYear);
+ paintCSSheet();
+ csBase=null;csSkipped=null;
+ csUnsub=FB.db.collection('store').doc(id).onSnapshot(snap=>{
+  if(csDirty){csSkipped=snap;return;} // keep the user's typing; applied after their save
+  applyCSSnap(sh,snap);
  },err=>{console.error('CS doc listen:',err);setSaveBadge('โหลดข้อมูลไม่สำเร็จ','bad');});
 }
 
@@ -263,8 +273,14 @@ async function saveCSNow(){
  csRec.updatedBy=u?tName(u):'';
  csSaving=true;setSaveBadge('กำลังบันทึก…','busy');
  try{
-  await FB.db.collection('store').doc(id).set(csRec);
+  const ref=FB.db.collection('store').doc(id),next=JSON.parse(FB.canon(csRec)),seq=csSnapSeq;
+  /* send only the cells that changed, so a signature or tick saved by someone else (or a phone that was offline) is not wiped */
+  if(!csBase)await ref.set(csRec,{merge:true});
+  else{const ch=FB.diff(csBase,next,[]);
+   if(ch.length){const data={},fields=[];ch.forEach(([pth,v])=>{FB.setIn(data,pth,v);fields.push(new FB.FP(...pth));});await ref.set(data,{mergeFields:fields});}}
+  if(seq===csSnapSeq)csBase=next; // a server copy that arrived meanwhile already includes this write
   csDirty=false;csSaving=false;
+  if(csSkipped){const sn=csSkipped;csSkipped=null;applyCSSnap(sh,sn);}
   setSaveBadge(`บันทึกแล้ว · ${new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}`,'ok');
  }catch(err){
   csSaving=false;

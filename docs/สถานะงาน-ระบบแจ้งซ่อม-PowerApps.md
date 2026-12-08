@@ -25,8 +25,8 @@
 - RepairRequests: Choice ภาษาอังกฤษ ยกเว้น Symptoms ภาษาไทย
 - **ผู้แจ้งไม่ต้องกรอกชื่อ**: แอปใส่ RequesterName = User().FullName, อีเมลจาก Created By, แผนกดึงจาก Office 365 Users (ต้องให้ Operator มีบัญชี M365 ของตัวเอง)
 - JobTitle ใน M365 มีเกรดติดมา (เช่น "G6 PRO TECHNOLOGY ENGINEER 2") — ใช้ตรวจเกรดผู้อนุมัติได้ในอนาคต
-- **แจ้งเตือนทีมซ่อมบำรุง**: แชท Teams (Flow bot) ถึง naruebodee.chaithong@orbray.co.th และ sutthipong@orbray.co.th — Flow bot Recipient ได้ทีละ 1 คน
-- **หาผู้อนุมัติไม่เจอ**: แจ้งผู้แจ้ง และ sutthipong@orbray.co.th แล้ว Terminate (Cancelled)
+- **แจ้งเตือนทีมซ่อมบำรุง**: แชท Teams (Flow bot) ถึง หัวหน้าช่างซ่อมบำรุง (ตามรายชื่อที่ตั้งไว้ใน Flow) — Flow bot Recipient ได้ทีละ 1 คน
+- **หาผู้อนุมัติไม่เจอ**: แจ้งผู้แจ้ง และหัวหน้าช่างซ่อมบำรุง แล้ว Terminate (Cancelled)
 - **Request No. รันอัตโนมัติ**: Title แสดงเป็น "Request No." — `<FR/OPT/GM>-M<yy>-<001>` รันแยกพื้นที่ เริ่มใหม่ทุกปี; ลำดับ = จำนวนใบพื้นที่เดียวกัน ปีเดียวกัน ที่ ID ≤ ID ใบนี้ → **ห้ามลบใบแจ้งซ่อม** (ใช้ Not Proceeding / Rejected แทน) — พบเลขซ้ำ GM-M26-007 (ID 31 และ 37) ในข้อมูลทดสอบ น่าจะเพราะมีการลบรายการระหว่างนั้น → ยืนยันว่าต้องจำกัดสิทธิ์ลบ (Fen ประสานเจ้าของไซต์เอง); ก่อนใช้จริงลบรายการ TEST ทั้งหมดครั้งเดียว แล้วห้ามลบอีก
 - **Area ของใบแจ้งซ่อมดึงจากเครื่อง (Machine lookup → Machines.Area)** ไม่ให้ผู้แจ้งเลือกเอง
 - **Corrective (สำหรับรายงาน)** = 01 Breakdown + 02 Abnormality (03 Modification ไม่นับ) — ส่งให้แผงข้างแล้ว 11 พ.ย.

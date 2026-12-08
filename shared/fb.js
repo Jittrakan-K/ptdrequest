@@ -18,6 +18,21 @@ const FB=(()=>{
   /* keep a local copy: pages open from cache, work through short drops in the connection, and re-read only what changed */
   try{db.enablePersistence({synchronizeTabs:true}).catch(()=>{});}catch(e){}
   const FP=firebase.firestore.FieldPath, FV=firebase.firestore.FieldValue;
+  const isObj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+  const setIn=(o,p,v)=>{p.slice(0,-1).forEach(x=>{o=o[x]=isObj(o[x])?o[x]:{};});o[p[p.length-1]]=v;};
+  /* field paths that differ between the last server copy and the new record: nested objects are compared key by key,
+     an array that only grew at the end (e.g. the log) is appended with arrayUnion so entries from others are kept */
+  /* arrayUnion drops values already in the array, so use it only for new, distinct records (log entries) */
+  function appendOnly(x,y){if(!Array.isArray(x)||!Array.isArray(y)||!x.length||y.length<=x.length||canon(y.slice(0,x.length))!==canon(x))return false;
+    const seen=new Set(x.map(canon));return y.slice(x.length).every(v=>isObj(v)&&!seen.has(canon(v))&&seen.add(canon(v)));}
+  function diff(a,b,path){const out=[];
+    Object.keys(b).forEach(f=>{const x=a[f],y=b[f],p=[...path,f];if(y===undefined)return;
+      if(canon(x)===canon(y))return;
+      if(isObj(x)&&isObj(y)&&Object.keys(y).length){out.push(...diff(x,y,p));return;}
+      if(appendOnly(x,y)){out.push([p,FV.arrayUnion(...y.slice(x.length))]);return;}
+      out.push([p,y]);});
+    Object.keys(a).forEach(f=>{if(!(f in b)||b[f]===undefined)out.push([[...path,f],FV.delete()]);});
+    return out;}
   const DOMAIN='pt-job-request.app';
   const emailOf=(code,alias)=>`${code}${alias?'.'+alias:''}@${DOMAIN}`;
   /* JSON with sorted keys, so the same record always compares equal */
@@ -73,21 +88,6 @@ const FB=(()=>{
         target[k]=arr.map(n=>{const o=old[id(n)];if(!o)return n;Object.keys(o).forEach(x=>{if(!(x in n))delete o[x];});return Object.assign(o,n);});});
       (spec.blobs||[]).forEach(k=>{if(k in data.blobs)target[k]=data.blobs[k];});
     }
-    const isObj=x=>x&&typeof x==='object'&&!Array.isArray(x);
-    const setIn=(o,p,v)=>{p.slice(0,-1).forEach(x=>{o=o[x]=isObj(o[x])?o[x]:{};});o[p[p.length-1]]=v;};
-    /* field paths that differ between the last server copy and the new record: nested objects are compared key by key,
-       an array that only grew at the end (e.g. the log) is appended with arrayUnion so entries from others are kept */
-    /* arrayUnion drops values already in the array, so use it only for new, distinct records (log entries) */
-    function appendOnly(x,y){if(!Array.isArray(x)||!Array.isArray(y)||!x.length||y.length<=x.length||canon(y.slice(0,x.length))!==canon(x))return false;
-      const seen=new Set(x.map(canon));return y.slice(x.length).every(v=>isObj(v)&&!seen.has(canon(v))&&seen.add(canon(v)));}
-    function diff(a,b,path){const out=[];
-      Object.keys(b).forEach(f=>{const x=a[f],y=b[f],p=[...path,f];if(y===undefined)return;
-        if(canon(x)===canon(y))return;
-        if(isObj(x)&&isObj(y)&&Object.keys(y).length){out.push(...diff(x,y,p));return;}
-        if(appendOnly(x,y)){out.push([p,FV.arrayUnion(...y.slice(x.length))]);return;}
-        out.push([p,y]);});
-      Object.keys(a).forEach(f=>{if(!(f in b)||b[f]===undefined)out.push([[...path,f],FV.delete()]);});
-      return out;}
     /* write only what changed since the last server state */
     function save(target){
       if(!loaded)return Promise.resolve();
@@ -120,8 +120,24 @@ const FB=(()=>{
     return {listen,apply,save,addOne,get loaded(){return loaded;}};
   }
   /* ---------- photo attachments (one compressed JPEG per document in /photos) ---------- */
+  /* one size rule for every stored photo: about 250KB each keeps ~4,000 photos inside the free 1 GiB Firestore quota */
+  const PHOTO={maxEdge:1280,quality:0.62,maxBytes:250000};
+  function shrink(src,sw,sh,opt){
+    const o={...PHOTO,...(opt||{})};
+    const render=(edge,q)=>{
+      const sc=Math.min(1,edge/Math.max(sw,sh));
+      const w=Math.max(1,Math.round(sw*sc)), h=Math.max(1,Math.round(sh*sc));
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,w,h);x.drawImage(src,0,0,w,h);
+      return {data:c.toDataURL('image/jpeg',q),w,h};
+    };
+    const tries=[[o.maxEdge,o.quality],[o.maxEdge,0.52],[1100,0.5],[960,0.5],[800,0.45],[640,0.4]];
+    let out=render(tries[0][0],tries[0][1]);
+    for(let i=1;i<tries.length&&out.data.length>o.maxBytes;i++)out=render(tries[i][0],tries[i][1]);
+    if(out.data.length>=940000)throw new Error('รูปภาพมีขนาดใหญ่เกินไป');
+    return out;
+  }
   function compressPhoto(file,opt){
-    const maxEdge=(opt&&opt.maxEdge)||1500, qual=(opt&&opt.quality)||0.74, maxBytes=(opt&&opt.maxBytes)||700000;
     return new Promise((ok,no)=>{
       if(!file||(file.type&&!/^image\//i.test(file.type)))return no(new Error('ไฟล์นี้ไม่ใช่รูปภาพที่รองรับ'));
       const url=URL.createObjectURL(file), img=new Image();
@@ -131,17 +147,7 @@ const FB=(()=>{
         try{
           const sw=img.naturalWidth||img.width, sh=img.naturalHeight||img.height;
           if(!sw||!sh)return done(new Error('ขนาดรูปภาพไม่ถูกต้อง'));
-          const render=(edge,q)=>{
-            const sc=Math.min(1,edge/Math.max(sw,sh));
-            const w=Math.max(1,Math.round(sw*sc)), h=Math.max(1,Math.round(sh*sc));
-            const c=document.createElement('canvas');c.width=w;c.height=h;
-            const x=c.getContext('2d');x.fillStyle='#ffffff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
-            return {data:c.toDataURL('image/jpeg',q),w,h};
-          };
-          const tries=[[maxEdge,qual],[maxEdge,0.62],[maxEdge,0.52],[1200,0.64],[960,0.56],[720,0.5],[600,0.45]];
-          let out=render(tries[0][0],tries[0][1]);
-          for(let i=1;i<tries.length&&out.data.length>maxBytes;i++)out=render(tries[i][0],tries[i][1]);
-          if(out.data.length>=940000)return done(new Error('รูปภาพมีขนาดใหญ่เกินไป'));
+          const out=shrink(img,sw,sh,opt);
           const rawName=String(file.name||'photo.jpg').replace(/\.[^.]+$/,'').slice(0,140);
           done(null,{data:out.data,name:(rawName||'photo')+'.jpg',w:out.w,h:out.h,bytes:out.data.length});
         }catch(e){done(e);}
@@ -151,6 +157,7 @@ const FB=(()=>{
   }
   const photos={
     compress:compressPhoto,
+    shrink,
     add(doc){
       const rec={jobId:String(doc.jobId||''),data:String(doc.data||''),name:String(doc.name||'photo.jpg').slice(0,160),at:String(doc.at||new Date().toISOString()).slice(0,40),by:String(doc.by||'').slice(0,80)};
       if(doc.tag)rec.tag=String(doc.tag).slice(0,20);
@@ -169,11 +176,15 @@ const FB=(()=>{
       });
     },
     async delByApp(app){
-      const isMD=id=>/^MR\d{2}-/.test(id||'');
-      const match=id=>app==='md'?isMD(id):app==='ds'?!isMD(id):true;
-      const s=await db.collection('photos').get();
-      const refs=s.docs.filter(d=>match((d.data()||{}).jobId)).map(d=>d.ref);
-      for(let i=0;i<refs.length;i+=400){const b=db.batch();refs.slice(i,i+400).forEach(r=>b.delete(r));await b.commit();}
+      if(app!=='md'&&app!=='ds')return this.delAll();
+      /* repair photos have MR.. job ids, design photos everything else; page through so the browser never holds them all */
+      const qs=app==='md'?[db.collection('photos').where('jobId','>=','MR').where('jobId','<','MS')]
+        :[db.collection('photos').where('jobId','<','MR'),db.collection('photos').where('jobId','>=','MS')];
+      for(const q of qs)while(true){
+        const s=await q.limit(25).get();if(s.empty)break;
+        const b=db.batch();s.docs.forEach(d=>b.delete(d.ref));await b.commit();
+        if(s.size<25)break;
+      }
     },
     async delAll(){
       while(true){
@@ -188,6 +199,6 @@ const FB=(()=>{
   const T0=Date.now();
   function ready(){const el=document.getElementById('loadingpage');if(el&&!el.hidden)setTimeout(()=>{el.hidden=true;},Math.max(0,1200-(Date.now()-T0)));}
   setTimeout(ready,8000); // a slow server never blocks the page
-  return {auth,db,FP,FV,EMU,emailOf,codeOf,canon,createAccount,msg,Store,photos,ready};
+  return {auth,db,FP,FV,EMU,emailOf,codeOf,canon,diff,setIn,createAccount,msg,Store,photos,ready};
 })();
 window.FB=FB;

@@ -16,6 +16,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # stop here if any script has a syntax error or the data-safety tests fail, so broken code never goes live
+      - run: for f in $(git ls-files '*.js'); do node --check "$f" || exit 1; done
+      - run: node tests/run.js
       - uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: projects/697422010375/locations/global/workloadIdentityPools/github/providers/ptdrequest
