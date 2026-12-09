@@ -738,11 +738,11 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
  <div class="card"><div class="chd"><div><h2>1. งานแจ้งซ่อมแยกแผนก</h2><p class="m">เฉลี่ย ${(n/days).toFixed(1)} งานต่อวัน · "ค้าง" คืองานที่ยังไม่เสร็จภายในเดือน</p></div></div>
   <div class="tw"><table class="rtab r1 eq"><colgroup><col class="c1"><col span="${NT+3}"><col class="cs"></colgroup><thead>${head}</thead><tbody>${S.Z.map(x=>tr(esc(ZDEPT[x.z]),x)).join('')}${tr('รวม',S.all,'tot')}
   <tr class="pct"><td>สัดส่วน</td><td></td>${S.all.t.map((v,i)=>`<td class="num ${i?'':'g'}">${pctT(v,n)}</td>`).join('')}<td class="num g">${pctT(S.all.f,n)}</td><td class="num">${pctT(n-S.all.f,n)}</td><td class="g"></td></tr></tbody></table></div></div>
- <div class="cols2 r67"><div class="card"><div class="chd"><div><h2>2. เทียบเดือนก่อน แยกประเภทงาน</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpRows,'ประเภทงาน')}</div></div>
-  <div class="card"><div class="chd"><div><h2>3. เทียบเดือนก่อน แยกแผนก</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpZ,'แผนก')}</div></div></div>
- <div class="cols2 r67"><div class="card"><div class="chd"><div><h2>4. งานแจ้งและงานที่ปิด รายเดือน ปี ${Y+543}</h2><p class="m">ชี้ที่แท่งเพื่อดูตัวเลข</p></div></div>${ins.some(Boolean)||outs.some(Boolean)?(innerWidth<641?monthChart(ins,outs,360,220,Y):monthChart(ins,outs,640,260,Y)):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
-  <div class="card"><div class="chd"><div><h2>5. ความเร็วในการปิดงาน ปี ${Y+543}</h2><p class="m">งานที่แจ้งแต่ละเดือนปิดได้เมื่อไร · ชี้ที่แถบเพื่อดูตัวเลข</p></div></div>${spd}</div></div>
- <div class="cols2 r67"><div class="card"><div class="chd"><div><h2>6. ภาระงานช่าง ${mName(RM)}</h2><p class="m">เรียงจากปิดงานมากที่สุด · "ยังเปิดอยู่" คือข้อมูล ณ ตอนนี้</p></div></div>${techLoad(RM)}</div>
+ <div class="rpair"><div class="card"><div class="chd"><div><h2>2. เทียบเดือนก่อน แยกประเภทงาน</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpRows,'ประเภทงาน')}</div></div>
+  <div class="card"><div class="chd"><div><h2>3. เทียบเดือนก่อน แยกแผนก</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpZ,'แผนก')}</div></div>
+ <div class="card"><div class="chd"><div><h2>4. งานแจ้งและงานที่ปิด รายเดือน ปี ${Y+543}</h2><p class="m">ชี้ที่แท่งเพื่อดูตัวเลข</p></div></div>${ins.some(Boolean)||outs.some(Boolean)?(innerWidth<641?monthChart(ins,outs,360,220,Y):monthChart(ins,outs,640,260,Y)):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
+  <div class="card"><div class="chd"><div><h2>5. ความเร็วในการปิดงาน ปี ${Y+543}</h2><p class="m">งานที่แจ้งแต่ละเดือนปิดได้เมื่อไร · ชี้ที่แถบเพื่อดูตัวเลข</p></div></div>${spd}</div>
+ <div class="card"><div class="chd"><div><h2>6. ภาระงานช่าง ${mName(RM)}</h2><p class="m">เรียงจากปิดงานมากที่สุด · "ยังเปิดอยู่" คือข้อมูล ณ ตอนนี้</p></div></div>${techLoad(RM)}</div>
   <div class="card"><div class="chd"><div><h2>7. TPM Check Sheet ${mName(RM)}</h2><p class="m">ใบตรวจช่าง Ferrule</p></div>${canView('tpm')?'<button type="button" class="btn sm" id="rTpm">ดูหน้าทบทวน TPM</button>':''}</div>${csHtml}</div></div></div>`;}
 function bindReport(){$('#rM').onchange=e=>{RM=e.target.value;route();};if(window.CSAPI)CSAPI.start();if($('#rTpm'))$('#rTpm').onclick=()=>go('tpm');
  const rJobs=()=>DB.jobs.filter(j=>(j.repAt||'').startsWith(RM)).slice().sort((a,b)=>(a.repAt||'').localeCompare(b.repAt||''));
@@ -1055,14 +1055,14 @@ function vTpm(){const p0=HF.p;HF.p=TF;const pl=pLabel(),closed=DB.jobs.filter(j=
   const x=acts[k]||(acts[k]={rel:tp.rel,sheet:tp.sheet,part:tp.part,chk:tp.chk,who:tp.who,cur:tp.cur,freq:[],jobs:[]});x.jobs.push(j);if(tp.freq)x.freq.push(tp.freq);});
  const actList=Object.values(acts).map(x=>({...x,last:x.jobs.map(closedAt).sort().pop()})).sort((a,b)=>b.jobs.length-a.jobs.length||b.last.localeCompare(a.last));
  const jobLinks=L=>L.sort((a,b)=>closedAt(b).localeCompare(closedAt(a))).map(j=>`<button type="button" class="tpa-j" data-open="${esc(j.id)}" title="${esc(j.m)} · ปิดงาน ${enD(closedAt(j))}">${esc(j.id)}</button>`).join('');
+ // one table row per check point to change in the WI-TPM sheets
  const actHtml=actList.map(x=>{const ms=[...new Set(x.jobs.map(j=>j.m))];
-  const how=x.rel==='item'?`ปัจจุบัน <b>${whoT(x.who)} ตรวจทุก ${x.cur} วัน</b> แต่ยังเสีย → ทบทวนรอบตรวจหรือวิธีตรวจ`
-   :`ช่างเสนอให้ <b>${whoT(x.who)} ตรวจทุก ${[...new Set(x.freq)].sort((a,b)=>a-b).join(' / ')} วัน</b> → เพิ่มเป็นจุดตรวจใหม่`;
-  return `<li><span class="chip ${x.rel==='item'?'warn':'info'}">${x.rel==='item'?'ตรวจถี่ขึ้น':'เพิ่มจุดตรวจ'}</span>
-   <div class="tpa-b"><b class="tpa-t">${esc(x.part)}${x.chk?` – ${esc(x.chk)}`:''}</b>
-    <span class="tpa-m">${x.sheet?`ใบ ${esc(x.sheet)}`:'เครื่องนี้ยังไม่มีใบ WI-TPM'} · ${how}</span>
-    <span class="tpa-m">เสีย ${x.jobs.length} ครั้ง · เครื่อง ${ms.map(esc).join(', ')} · ล่าสุด ${enD(x.last)} ${jobLinks(x.jobs)}</span></div>
-   <span class="tpa-n" aria-label="${x.jobs.length} ครั้ง">${x.jobs.length}<small>ครั้ง</small></span></li>`;}).join('');
+  const how=x.rel==='item'?`ตอนนี้ ${whoT(x.who)} ตรวจทุก ${x.cur} วัน แต่ยังเสีย → ทบทวนรอบหรือวิธีตรวจ`
+   :`ช่างเสนอ ${whoT(x.who)} ตรวจทุก ${[...new Set(x.freq)].sort((a,b)=>a-b).join(' / ')} วัน → เพิ่มเป็นจุดตรวจใหม่`;
+  return `<tr><td><span class="chip ${x.rel==='item'?'warn':'info'}">${x.rel==='item'?'ตรวจถี่ขึ้น':'เพิ่มจุดตรวจ'}</span></td>
+   <td><b class="tpa-t">${esc(x.part)}${x.chk?` – ${esc(x.chk)}`:''}</b><div class="tpa-m">${how}</div></td>
+   <td>${x.sheet?esc(x.sheet):'<span class="m">ยังไม่มีใบ</span>'}</td><td class="mono">${ms.map(esc).join(', ')}</td>
+   <td class="num"><b>${x.jobs.length}</b> ครั้ง</td><td class="tpa-d">${enD(x.last)}</td><td>${jobLinks(x.jobs)}</td></tr>`;}).join('');
  // machines that broke down for preventable reasons, with their Check Sheet status this month
  const nowD=new Date(),yr=String(nowD.getFullYear()),mo=nowD.getMonth(),CS=window.CSAPI,idx=CS?CS.index():[],normWi=CS?CS.normWi:(x=>x),CS_MONTHS=CS?CS.months:[];
  const csOf=(wi,m)=>idx.find(r=>r.machine===m&&String(r.year)===yr&&normWi(r.wi)===normWi(wi));
@@ -1087,7 +1087,7 @@ function vTpm(){const p0=HF.p;HF.p=TF;const pl=pLabel(),closed=DB.jobs.filter(j=
   ${T(uns.length,'งาน','รอหัวหน้าประเมิน','ช่างตอบว่าไม่แน่ใจ','var(--warn)',null,uns.length)}</div></section>
  ${uns.length?`<div class="card mt"><h2>รอหัวหน้าประเมิน (${uns.length})</h2><p class="m" style="margin-top:-8px">เปิดงานแล้วตอบในกล่อง "ทบทวน TPM" ว่าเหตุเสียป้องกันได้ด้วยการตรวจหรือไม่</p>${jobTable(uns,'')}</div>`:''}
  <div class="card mt"><h2>สิ่งที่ต้องปรับในใบ WI-TPM (${actList.length})</h2><p class="m" style="margin-top:-8px">รวมจุดตรวจเดียวกันไว้ด้วยกัน เรียงจากเสียบ่อยที่สุด · กดเลขที่งานเพื่อดูรายละเอียด</p>
-  ${actList.length?`<ol class="tpa">${actHtml}</ol>`:'<p class="empty">ยังไม่มีงานที่เหตุเสียป้องกันได้ด้วย TPM ในช่วงที่เลือก</p>'}</div>
+  ${actList.length?`<div class="tw"><table class="tpa"><thead><tr><th>สิ่งที่ต้องทำ</th><th>จุดตรวจ</th><th>ใบ WI-TPM</th><th>เครื่อง</th><th class="num">เสีย</th><th>ล่าสุด</th><th>งานซ่อม</th></tr></thead><tbody>${actHtml}</tbody></table></div>`:'<p class="empty">ยังไม่มีงานที่เหตุเสียป้องกันได้ด้วย TPM ในช่วงที่เลือก</p>'}</div>
  <div class="cols2 mt"><div class="card"><h2>เครื่องที่เสียจากเหตุที่ป้องกันได้</h2><p class="m" style="margin-top:-8px">และสถานะ Check Sheet ของเครื่องนั้นเดือน ${CS_MONTHS[mo]}</p>
    ${mRows?`<div class="tw"><table><thead><tr><th>เครื่อง</th><th class="num">ครั้ง</th><th>ใบตรวจ</th><th>Check Sheet เดือนนี้</th></tr></thead><tbody>${mRows}</tbody></table></div>`:'<p class="empty">ไม่มีในช่วงที่เลือก</p>'}</div>
   <div class="card"><h2>TPM Check Sheet เดือน ${CS_MONTHS[mo]} ${yr}</h2><p class="m" style="margin-top:-8px">ใบตรวจช่าง Ferrule ${sheets.length} แบบฟอร์ม · ${all.length} เครื่อง</p>

@@ -1006,3 +1006,18 @@ html.tv-mode body.v-home .dash .hrows .hbar{margin:0!important}
 .rtab.eq th,.rtab.eq td:first-child{white-space:normal;overflow:visible}
 .r67>.card:last-child .rtab.cmp col.c1{width:34%}
 .r67>.card:last-child .rtab.cmp col.cd{width:30%}
+/* report sections 2-7: two equal cards per row, every card the same height */
+.rpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:18px}
+.rpair>.card{margin:0;display:flex;flex-direction:column;min-width:0}
+@media (max-width:1000px){.rpair{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto}}
+/* TPM review: actions as a table, count on one line */
+table.tpa{width:100%;border-collapse:collapse;font-size:13.5px}
+table.tpa th{text-align:left;white-space:nowrap}
+table.tpa td{vertical-align:top}
+table.tpa td.num{white-space:nowrap;text-align:right}
+table.tpa td.num b{font-size:16px}
+table.tpa .tpa-t{display:block;font-size:14px}
+table.tpa .tpa-m{font-size:12.5px;color:var(--hz-label)}
+table.tpa .tpa-d{white-space:nowrap}
+table.tpa .chip{white-space:nowrap}
+table.tpa td:nth-child(3){white-space:nowrap}
