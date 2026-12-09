@@ -384,15 +384,15 @@ function reqFitZoom(){if(fitRaf)cancelAnimationFrame(fitRaf);fitRaf=requestAnima
 addEventListener('resize',reqFitZoom);
 addEventListener('orientationchange',reqFitZoom);
 if(window.visualViewport)window.visualViewport.addEventListener('resize',reqFitZoom);
-/* job tables: size each column to its content, then share the spare width equally so the gaps between columns look the same */
+/* job tables: size each column to its content, then share the spare width equally between the gaps (the last column stays flush right) */
 let ejT=0;addEventListener('resize',()=>{clearTimeout(ejT);ejT=setTimeout(evenJobCols,120);});
 function evenJobCols(){document.querySelectorAll('table.jtab').forEach(t=>{const cols=[...t.querySelectorAll('col')];if(!cols.length)return;
  cols.forEach(c=>c.style.width='');t.style.tableLayout='';t.style.width='';
  if(innerWidth<=720||!t.offsetParent)return; // phones show one card per job
  const box=t.parentElement.clientWidth;t.style.tableLayout='auto';t.style.width='auto';
- const ws=[...t.tHead.rows[0].cells].map(c=>c.getBoundingClientRect().width),extra=(box-ws.reduce((x,w)=>x+w,0))/ws.length;
+ const ws=[...t.tHead.rows[0].cells].map(c=>c.getBoundingClientRect().width),extra=(box-ws.reduce((x,w)=>x+w,0))/(ws.length-1);
  t.style.width='';t.style.tableLayout='';if(extra<0)return; // too narrow: keep the CSS percentages
- cols.forEach((c,i)=>c.style.width=(ws[i]+extra)+'px');});}
+ cols.forEach((c,i)=>c.style.width=(ws[i]+(i<ws.length-1?extra:0))+'px');});}
 if(window.ResizeObserver){const _m=document.getElementById('main');if(_m)new ResizeObserver(reqFitZoom).observe(_m);}
 /* Re-fit immediately when dragging window across monitors with different DPI/scaling */
 (function watchDpr(){

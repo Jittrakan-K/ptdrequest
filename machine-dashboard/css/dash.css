@@ -1002,7 +1002,6 @@ html.tv-mode body.v-home .dash .hrows .hbar{margin:0!important}
 .jtab .clamp{max-width:340px}.jtab td.jm .m{max-width:300px}.jtab td:nth-child(4){max-width:200px}
 /* chart axis labels in the site font, not the monospace default */
 .hz .mchart text{font-family:"IBM Plex Sans Thai",system-ui,sans-serif;font-size:12px;letter-spacing:0}
-@media (min-width:721px){.jtab th:last-child,.jtab td:last-child{text-align:left!important}}
 /* narrower report cards: let headers and names wrap instead of cutting them off */
 .rtab.eq th,.rtab.eq td:first-child{white-space:normal;overflow:visible}
 .r67>.card:last-child .rtab.cmp col.c1{width:34%}
