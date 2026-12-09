@@ -384,6 +384,15 @@ function reqFitZoom(){if(fitRaf)cancelAnimationFrame(fitRaf);fitRaf=requestAnima
 addEventListener('resize',reqFitZoom);
 addEventListener('orientationchange',reqFitZoom);
 if(window.visualViewport)window.visualViewport.addEventListener('resize',reqFitZoom);
+/* job tables: size each column to its content, then share the spare width equally so the gaps between columns look the same */
+let ejT=0;addEventListener('resize',()=>{clearTimeout(ejT);ejT=setTimeout(evenJobCols,120);});
+function evenJobCols(){document.querySelectorAll('table.jtab').forEach(t=>{const cols=[...t.querySelectorAll('col')];if(!cols.length)return;
+ cols.forEach(c=>c.style.width='');t.style.tableLayout='';t.style.width='';
+ if(innerWidth<=720||!t.offsetParent)return; // phones show one card per job
+ const box=t.parentElement.clientWidth;t.style.tableLayout='auto';t.style.width='auto';
+ const ws=[...t.tHead.rows[0].cells].map(c=>c.getBoundingClientRect().width),extra=(box-ws.reduce((x,w)=>x+w,0))/ws.length;
+ t.style.width='';t.style.tableLayout='';if(extra<0)return; // too narrow: keep the CSS percentages
+ cols.forEach((c,i)=>c.style.width=(ws[i]+extra)+'px');});}
 if(window.ResizeObserver){const _m=document.getElementById('main');if(_m)new ResizeObserver(reqFitZoom).observe(_m);}
 /* Re-fit immediately when dragging window across monitors with different DPI/scaling */
 (function watchDpr(){
@@ -399,7 +408,7 @@ if(window.ResizeObserver){const _m=document.getElementById('main');if(_m)new Res
 })();
 function route(){document.body.classList.toggle('v-home',curView==='home');document.body.classList.toggle('v-new',curView==='new');document.body.classList.toggle('v-users',curView==='users');document.body.classList.toggle('v-checksheet',curView==='checksheet');if(curView==='home')document.querySelectorAll('.pop').forEach(el=>el.remove());syncNavActive();
  if(ME&&!dataReady&&curView!=='new'&&curView!=='checksheet'){$('#main').innerHTML='<p class="loading" role="status">กำลังโหลดข้อมูลจากเซิร์ฟเวอร์…</p>';reqFitZoom();return;}
- $('#main').innerHTML=(curView==='home'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();reqFitZoom();
+ $('#main').innerHTML=(curView==='home'?'':crumb(curView))+VIEWS[curView]();(AFTER[curView]||(()=>{}))();updateBell();reqFitZoom();evenJobCols();
  if(openAfter&&ME&&dataReady){const id=openAfter;openAfter='';if(location.hash.startsWith('#j='))try{history.replaceState(null,'','#'+curView);}catch(e){}if(DB.jobs.some(x=>x.id===id))openJob(id);else toast('ไม่พบใบแจ้งซ่อม '+id);}}
 let openAfter='';
 function go(v){if(!canView(v)){if(!ME){afterLogin=v;showLogin=true;renderShell();return;}v='home';}curView=v;const hash=v==='scan'?'m='+encodeURIComponent(scanM):v;try{history.replaceState(null,'','#'+hash);}catch(e){}route();window.scrollTo(0,0);}
@@ -729,9 +738,9 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
  <div class="card"><div class="chd"><div><h2>1. งานแจ้งซ่อมแยกแผนก</h2><p class="m">เฉลี่ย ${(n/days).toFixed(1)} งานต่อวัน · "ค้าง" คืองานที่ยังไม่เสร็จภายในเดือน</p></div></div>
   <div class="tw"><table class="rtab r1 eq"><colgroup><col class="c1"><col span="${NT+3}"><col class="cs"></colgroup><thead>${head}</thead><tbody>${S.Z.map(x=>tr(esc(ZDEPT[x.z]),x)).join('')}${tr('รวม',S.all,'tot')}
   <tr class="pct"><td>สัดส่วน</td><td></td>${S.all.t.map((v,i)=>`<td class="num ${i?'':'g'}">${pctT(v,n)}</td>`).join('')}<td class="num g">${pctT(S.all.f,n)}</td><td class="num">${pctT(n-S.all.f,n)}</td><td class="g"></td></tr></tbody></table></div></div>
- <div class="cols2"><div class="card"><div class="chd"><div><h2>2. เทียบเดือนก่อน แยกประเภทงาน</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpRows,'ประเภทงาน')}</div></div>
+ <div class="cols2 r67"><div class="card"><div class="chd"><div><h2>2. เทียบเดือนก่อน แยกประเภทงาน</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpRows,'ประเภทงาน')}</div></div>
   <div class="card"><div class="chd"><div><h2>3. เทียบเดือนก่อน แยกแผนก</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpZ,'แผนก')}</div></div></div>
- <div class="cols2"><div class="card"><div class="chd"><div><h2>4. งานแจ้งและงานที่ปิด รายเดือน ปี ${Y+543}</h2><p class="m">ชี้ที่แท่งเพื่อดูตัวเลข</p></div></div>${ins.some(Boolean)||outs.some(Boolean)?(innerWidth<641?monthChart(ins,outs,360,220,Y):monthChart(ins,outs,640,260,Y)):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
+ <div class="cols2 r67"><div class="card"><div class="chd"><div><h2>4. งานแจ้งและงานที่ปิด รายเดือน ปี ${Y+543}</h2><p class="m">ชี้ที่แท่งเพื่อดูตัวเลข</p></div></div>${ins.some(Boolean)||outs.some(Boolean)?(innerWidth<641?monthChart(ins,outs,360,220,Y):monthChart(ins,outs,640,260,Y)):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
   <div class="card"><div class="chd"><div><h2>5. ความเร็วในการปิดงาน ปี ${Y+543}</h2><p class="m">งานที่แจ้งแต่ละเดือนปิดได้เมื่อไร · ชี้ที่แถบเพื่อดูตัวเลข</p></div></div>${spd}</div></div>
  <div class="cols2 r67"><div class="card"><div class="chd"><div><h2>6. ภาระงานช่าง ${mName(RM)}</h2><p class="m">เรียงจากปิดงานมากที่สุด · "ยังเปิดอยู่" คือข้อมูล ณ ตอนนี้</p></div></div>${techLoad(RM)}</div>
   <div class="card"><div class="chd"><div><h2>7. TPM Check Sheet ${mName(RM)}</h2><p class="m">ใบตรวจช่าง Ferrule</p></div>${canView('tpm')?'<button type="button" class="btn sm" id="rTpm">ดูหน้าทบทวน TPM</button>':''}</div>${csHtml}</div></div></div>`;}

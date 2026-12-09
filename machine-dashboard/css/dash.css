@@ -920,7 +920,8 @@ html.tv-mode body.v-home .dash .hrows .hbar{margin:0!important}
 .ltabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .lcount{margin:10px 10px 0;font-size:12.5px;color:var(--hz-label)}
 .jtab{table-layout:fixed;width:100%}
-.jtab col.c-id{width:150px}.jtab col.c-m{width:27%}.jtab col.c-n{width:auto}.jtab col.c-t{width:13%}.jtab col.c-s{width:170px}.jtab col.c-a{width:120px}
+/* widths = typical content + an equal gap, so the white space between columns looks even */
+.jtab col.c-id{width:14%}.jtab col.c-m{width:25%}.jtab col.c-n{width:21%}.jtab col.c-t{width:13%}.jtab col.c-s{width:15%}.jtab col.c-a{width:12%}
 .jtab td{overflow:hidden}
 .jtab td.jm .mono{font-weight:600;color:var(--hz-ink)}
 .jtab .jz{margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--hz-bg);font-size:11.5px;color:var(--hz-label);vertical-align:1px}
@@ -997,3 +998,12 @@ html.tv-mode body.v-home .dash .hrows .hbar{margin:0!important}
 .rtab.spd .spbar{min-width:0;cursor:default}
 .rgrid .mchart{width:100%;height:auto}
 @media (max-width:640px){.rtab.eq{table-layout:auto}.rgrid{gap:14px}}
+/* caps used when job-table columns are measured (evenJobCols) */
+.jtab .clamp{max-width:340px}.jtab td.jm .m{max-width:300px}.jtab td:nth-child(4){max-width:200px}
+/* chart axis labels in the site font, not the monospace default */
+.hz .mchart text{font-family:"IBM Plex Sans Thai",system-ui,sans-serif;font-size:12px;letter-spacing:0}
+@media (min-width:721px){.jtab th:last-child,.jtab td:last-child{text-align:left!important}}
+/* narrower report cards: let headers and names wrap instead of cutting them off */
+.rtab.eq th,.rtab.eq td:first-child{white-space:normal;overflow:visible}
+.r67>.card:last-child .rtab.cmp col.c1{width:34%}
+.r67>.card:last-child .rtab.cmp col.cd{width:30%}
