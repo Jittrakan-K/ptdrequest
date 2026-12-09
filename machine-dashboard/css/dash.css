@@ -953,3 +953,47 @@ html.tv-mode body.v-home .dash .hrows .hbar{margin:0!important}
 #rTpm{flex:none}
 @media (max-width:1000px){.r67{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.rcs{grid-template-columns:minmax(0,1fr)}.rtab.r1 tr.grp{display:none}}
+
+/* overview alert card: compact two-line rows; the header button opens all waiting jobs in a dialog */
+.fcard .chd{align-items:flex-start}
+.fcard #fAll{flex:none}
+.fc.fr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"d t w" "d t a";align-items:center;gap:2px 10px;padding:8px 10px 8px 12px}
+.fr>.adot{grid-area:d;align-self:start;width:8px;height:8px;margin-top:7px;border-radius:50%;background:var(--dot-bad)}
+.fr-t{grid-area:t;display:flex;flex-direction:column;min-width:0}
+.fr-t b{font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fr-t small{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fr-w{grid-area:w;justify-self:end;font-size:12px;font-weight:600;color:var(--warn);white-space:nowrap}
+.fc.overdue .fr-w{color:var(--bad)}
+.fr-a{grid-area:a;justify-self:end;display:flex;gap:6px}
+.fr-a .btn.sm{min-height:26px;height:26px;padding:0 10px;font-size:12px;border-radius:7px}
+.dlg .box.wbox{max-width:620px}
+.wbox h2{margin:0;font-size:17px}
+.wbox>.m{margin:4px 0 12px}
+@media (max-width:480px){.fc.fr{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"d t" "d w" "d a"}.fr-w,.fr-a{justify-self:start}}
+
+/* monthly report v2: one grid with equal gaps, fixed column widths, centred numbers */
+.rgrid{display:grid;gap:18px}
+.rgrid>.cols2{gap:18px;margin:0}
+.rgrid .card{margin:0}
+.rgrid .card>.chd{margin-bottom:10px}
+.rtab.eq{table-layout:fixed}
+.rtab.eq .num{text-align:center}
+.rtab.eq col.c1{width:24%}
+.rtab.r1 col.c1{width:17%}.rtab.r1 col.cs{width:16%}
+.rtab.cmp col.cd{width:28%}
+.rtab.spd col.c1{width:18%}.rtab.spd col.cn{width:15%}
+.rtab.eq th,.rtab.eq td{overflow:hidden;text-overflow:ellipsis}
+.rtab .tot td{background:var(--hz-bg)}
+.tdot{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;vertical-align:1px}
+.shr{display:flex;align-items:center;gap:10px}
+.shr .lbar{flex:1;height:8px}
+.shr b{min-width:44px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.dpill{display:inline-flex;align-items:baseline;gap:4px;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
+.dpill small{font-size:11.5px;font-weight:500;opacity:.85}
+.dpill.up{background:var(--bad-soft);color:var(--bad)}
+.dpill.dn{background:var(--ok-soft);color:var(--ok)}
+.dpill.eq{background:var(--hz-bg);color:var(--hz-label);font-weight:500}
+.rtab.spd td:last-child{width:auto}
+.rtab.spd .spbar{min-width:0;cursor:default}
+.rgrid .mchart{width:100%;height:auto}
+@media (max-width:640px){.rtab.eq{table-layout:auto}.rgrid{gap:14px}}

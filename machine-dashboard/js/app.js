@@ -35,7 +35,7 @@ const IURG={S:['ด้านความปลอดภัย, กระบว�
 const MSTEPS={M1:['รับงาน','รอช่างรับงาน'],M2:['ตรวจสอบหาสาเหตุ','กำลังตรวจสอบ'],M3:['ใบเสนอราคา / อนุมัติ','รออนุมัติ'],M4:['สั่งซื้อ / รับอะไหล่','รออะไหล่'],M5:['ซ่อมและปิดงาน','กำลังซ่อม']};
 const MROUTES={fix:['M1','M2','M5'],buy:['M1','M2','M3','M4','M5']};
 const PAL=['var(--chart-1)','var(--chart-1)','var(--chart-3)','var(--chart-1)','var(--chart-3)','var(--ok)','var(--chart-1)','var(--bad)'];
-const CC={'M/C Repair':'var(--cat-repair)','Setting':'var(--dot-warn)','Other':'#0d9488','':'#94a3b8'};
+const CC={'M/C Repair':'var(--dot-bad)','Setting':'var(--dot-ok)','Other':'var(--cat-repair)','':'var(--dot-idle)'};
 
 /* ================= storage: Firebase (Firestore) ================= */
 let DB,storageOK=true,dataReady=false,loggingIn=false;
@@ -701,21 +701,21 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
   ${T(fixL.length?dur(fixA):'–','','เวลาซ่อมเฉลี่ย (MTTR)',fixL.length?`ช่างมาถึง → ปิดงาน · ${fixL.length} งาน`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0)}</div></section>`;
  const NT=CATK.length+1;
  const head=`<tr class="grp"><th></th><th></th><th colspan="${NT}" class="g">ประเภทงาน</th><th colspan="2" class="g">สถานะ ณ สิ้นเดือน</th><th class="g"></th></tr>
-  <tr><th>แผนก</th><th class="num">งานแจ้ง</th>${CATK.map((c,i)=>`<th class="num ${i?'':'g'}">${CSHORT[c]}</th>`).join('')}<th class="num">ยังไม่ระบุ</th><th class="num g">เสร็จ</th><th class="num">ค้าง</th><th class="num g">สัดส่วน</th></tr>`;
- const tr=(name,x,cls='')=>`<tr class="${cls}"><td>${name}</td><td class="num">${x.n}</td>${x.t.map((v,i)=>`<td class="num ${i?'':'g'} ${v?'':'z'}">${v}</td>`).join('')}<td class="num g">${x.f}</td><td class="num ${x.n-x.f?'opn':'z'}">${x.n-x.f}</td><td class="num g">${pctT(x.n,n)}</td></tr>`;
- const cmpRows=[...CATK.map((c,i)=>[CSHORT[c],P.all.t[i],S.all.t[i]]),['ยังไม่ระบุ',P.all.t[CATK.length],S.all.t[CATK.length]]];
+  <tr><th>แผนก</th><th class="num">งานแจ้ง</th>${CATK.map((c,i)=>`<th class="num ${i?'':'g'}"><i class="tdot" style="background:${CC[c]}"></i>${CSHORT[c]}</th>`).join('')}<th class="num">ยังไม่ระบุ</th><th class="num g">เสร็จ</th><th class="num">ค้าง</th><th class="g">สัดส่วนงานแจ้ง</th></tr>`;
+ const tr=(name,x,cls='')=>`<tr class="${cls}"><td>${name}</td><td class="num">${x.n}</td>${x.t.map((v,i)=>`<td class="num ${i?'':'g'} ${v?'':'z'}">${v}</td>`).join('')}<td class="num g">${x.f}</td><td class="num ${x.n-x.f?'opn':'z'}">${x.n-x.f}</td><td class="g"><span class="shr"><span class="lbar"><i style="width:${n?x.n/n*100:0}%"></i></span><b>${pctT(x.n,n)}</b></span></td></tr>`;
+ const cmpRows=[...CATK.map((c,i)=>[CSHORT[c],P.all.t[i],S.all.t[i],CC[c]]),['ยังไม่ระบุ',P.all.t[CATK.length],S.all.t[CATK.length],CC['']]];
  const cmpZ=S.Z.map((x,i)=>[ZDEPT[x.z],P.Z[i].n,x.n]);
  // more repair jobs is worse: an increase is shown in the alert colour, a decrease in green
- const dCell=(a,b)=>{const d=b-a;return `<td class="num ${d>0?'up':d<0?'dn':''}">${d>0?'+':d<0?'−':''}${Math.abs(d)}</td><td class="num ${d>0?'up':d<0?'dn':''}">${a?chg(b,a):b?'ใหม่':'–'}</td>`;};
- const cmpT=(rows,label)=>`<table class="rtab"><thead><tr><th>${label}</th><th class="num">${mName(PK)}</th><th class="num">${mName(RM)}</th><th class="num">เปลี่ยนแปลง</th><th class="num">%</th></tr></thead><tbody>${rows.map(([nm,a,b])=>`<tr><td>${esc(nm)}</td><td class="num">${a}</td><td class="num">${b}</td>${dCell(a,b)}</tr>`).join('')}
+ const dCell=(a,b)=>{const d=b-a;return `<td class="num"><span class="dpill ${d>0?'up':d<0?'dn':'eq'}">${d>0?'▲ +':d<0?'▼ −':''}${d?Math.abs(d):'เท่าเดิม'}${d?` <small>${a?chg(b,a):'ใหม่'}</small>`:''}</span></td>`;};
+ const cmpT=(rows,label)=>`<table class="rtab eq cmp"><colgroup><col class="c1"><col><col><col class="cd"></colgroup><thead><tr><th>${label}</th><th class="num">${mName(PK)}</th><th class="num">${mName(RM)}</th><th class="num">เปลี่ยนแปลง</th></tr></thead><tbody>${rows.map(([nm,a,b,c])=>`<tr><td>${c?`<i class="tdot" style="background:${c}"></i>`:''}${esc(nm)}</td><td class="num">${a}</td><td class="num">${b}</td>${dCell(a,b)}</tr>`).join('')}
   <tr class="tot"><td>รวม</td><td class="num">${P.all.n}</td><td class="num">${n}</td>${dCell(P.all.n,n)}</tr></tbody></table>`;
  // how quickly the jobs of each month were closed: same month / next month / later / still open
  const last=Y===new Date().getFullYear()?new Date().getMonth():11;
  const speed=C.slice(0,last+1).map((r,ri)=>{const same=r.fin[ri],next=ri<11?r.fin[ri+1]:r.next,later=Math.max(0,r.n-same-next-r.open);return {ri,n:r.n,same,next,later,open:r.open};}).filter(x=>x.n||x.ri===selM);
  const sp=(v,t)=>v?`<i class="${t}" style="flex:${v}"></i>`:'';
- const spd=`<div class="tw"><table class="rtab spd"><thead><tr><th>เดือนที่แจ้ง</th><th class="num">งานแจ้ง</th><th class="num">ปิดในเดือนเดียวกัน</th><th class="num">ปิดเดือนถัดไป</th><th class="num">ปิดหลังจากนั้น</th><th class="num">ยังไม่ปิด</th><th>สัดส่วน</th></tr></thead><tbody>
-  ${speed.map(x=>`<tr class="${x.ri===selM?'sel':''} ${x.n?'':'nil'}"><td>${TH_M[x.ri]}</td><td class="num">${x.n||'–'}</td><td class="num">${x.n?`${x.same} <small>${pctT(x.same,x.n)}</small>`:''}</td><td class="num">${x.n?x.next:''}</td><td class="num">${x.n?x.later:''}</td><td class="num ${x.open?'opn':''}">${x.n?x.open:''}</td><td>${x.n?`<span class="spbar">${sp(x.same,'s1')}${sp(x.next,'s2')}${sp(x.later,'s3')}${sp(x.open,'s4')}</span>`:''}</td></tr>`).join('')}</tbody></table></div>
-  <div class="legend spleg"><span><b class="s1"></b>ปิดในเดือนเดียวกัน</span><span><b class="s2"></b>ปิดเดือนถัดไป</span><span><b class="s3"></b>ปิดหลังจากนั้น</span><span><b class="s4"></b>ยังไม่ปิด</span></div>`;
+ const spd=speed.some(x=>x.n)?`<div class="tw"><table class="rtab spd eq"><colgroup><col class="c1"><col class="cn"><col><col class="cn"><col class="cn"></colgroup><thead><tr><th>เดือนที่แจ้ง</th><th class="num">งานแจ้ง</th><th>ปิดได้เมื่อไร</th><th class="num">ปิดในเดือน</th><th class="num">ยังไม่ปิด</th></tr></thead><tbody>
+  ${speed.map(x=>`<tr class="${x.ri===selM?'sel':''} ${x.n?'':'nil'}"><td>${TH_M[x.ri]}</td><td class="num">${x.n||'–'}</td><td>${x.n?`<span class="spbar" data-tip="${esc(`${TH_M[x.ri]} แจ้ง ${x.n} งาน\nปิดในเดือนเดียวกัน ${x.same}\nปิดเดือนถัดไป ${x.next}\nปิดหลังจากนั้น ${x.later}\nยังไม่ปิด ${x.open}`)}">${sp(x.same,'s1')}${sp(x.next,'s2')}${sp(x.later,'s3')}${sp(x.open,'s4')}</span>`:''}</td><td class="num">${x.n?pctT(x.same,x.n):''}</td><td class="num ${x.open?'opn':''}">${x.n?x.open:''}</td></tr>`).join('')}</tbody></table></div>
+  <div class="legend spleg"><span><b class="s1"></b>ปิดในเดือนเดียวกัน</span><span><b class="s2"></b>เดือนถัดไป</span><span><b class="s3"></b>หลังจากนั้น</span><span><b class="s4"></b>ยังไม่ปิด</span></div>`:'<p class="empty">ยังไม่มีงานในปีนี้</p>';
  const ins=C.map(r=>r.n).slice(0,last+1),outs=ins.map((_,i)=>DB.jobs.filter(j=>!isOpen(j)&&closedAt(j).startsWith(Y+'-'+pad(i+1))).length);
  // TPM Check Sheet of the chosen month (Ferrule technician sheets)
  const CS=window.CSAPI,sheets=CS&&typeof CHECKSHEETS!=='undefined'?CHECKSHEETS:[],idx=CS?CS.index().filter(r=>String(r.year)===String(Y)):[];
@@ -725,16 +725,16 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
    <div><b>${csFail}</b><span>เครื่อง</span><small>มีผล FAIL ในปี ${Y+543}</small></div></div>`:'<p class="empty">ยังไม่มีข้อมูล Check Sheet</p>';
  return `<div class="rhead"><div><h1>รายงานประจำเดือน</h1><p class="sub">Machine and Maintenance Team · ข้อมูลจากใบแจ้งซ่อมในระบบ</p></div>
   <div class="row exp-btns"><select id="rM" aria-label="เดือนของรายงาน">${opts.map(k=>`<option value="${k}" ${k===RM?'selected':''}>${mName(k)}</option>`).join('')}</select>${canExport()?`<button type="button" class="btn exp-xl" id="rX">${ico('sheet')}Excel</button><button type="button" class="btn exp-ppt" id="rPpt">${ico('slides')}PowerPoint</button><button type="button" class="btn exp-doc" id="rDoc">${ico('doc')}Word</button>`:''}</div></div>
- ${kpi}
- <div class="card mt"><div class="chd"><div><h2>1. งานแจ้งซ่อมแยกแผนก</h2><p class="m">เฉลี่ย ${(n/days).toFixed(1)} งานต่อวัน · "ค้าง" คืองานที่ยังไม่เสร็จภายในเดือน</p></div></div>
-  <div class="tw"><table class="rtab r1"><thead>${head}</thead><tbody>${S.Z.map(x=>tr(esc(ZDEPT[x.z]),x)).join('')}${tr('รวม',S.all,'tot')}
+ <div class="rgrid">${kpi}
+ <div class="card"><div class="chd"><div><h2>1. งานแจ้งซ่อมแยกแผนก</h2><p class="m">เฉลี่ย ${(n/days).toFixed(1)} งานต่อวัน · "ค้าง" คืองานที่ยังไม่เสร็จภายในเดือน</p></div></div>
+  <div class="tw"><table class="rtab r1 eq"><colgroup><col class="c1"><col span="${NT+3}"><col class="cs"></colgroup><thead>${head}</thead><tbody>${S.Z.map(x=>tr(esc(ZDEPT[x.z]),x)).join('')}${tr('รวม',S.all,'tot')}
   <tr class="pct"><td>สัดส่วน</td><td></td>${S.all.t.map((v,i)=>`<td class="num ${i?'':'g'}">${pctT(v,n)}</td>`).join('')}<td class="num g">${pctT(S.all.f,n)}</td><td class="num">${pctT(n-S.all.f,n)}</td><td class="g"></td></tr></tbody></table></div></div>
- <div class="cols2 mt"><div class="card"><div class="chd"><div><h2>2. เทียบเดือนก่อน แยกประเภทงาน</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpRows,'ประเภทงาน')}</div></div>
+ <div class="cols2"><div class="card"><div class="chd"><div><h2>2. เทียบเดือนก่อน แยกประเภทงาน</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpRows,'ประเภทงาน')}</div></div>
   <div class="card"><div class="chd"><div><h2>3. เทียบเดือนก่อน แยกแผนก</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpZ,'แผนก')}</div></div></div>
- <div class="card mt"><div class="chd"><div><h2>4. งานแจ้งและงานที่ปิด รายเดือน ปี ${Y+543}</h2><p class="m">ชี้ที่แท่งเพื่อดูตัวเลข</p></div></div>${ins.some(Boolean)||outs.some(Boolean)?(innerWidth<641?monthChart(ins,outs,360,220,Y):monthChart(ins,outs,1100,230,Y)):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
- <div class="card mt"><div class="chd"><div><h2>5. ความเร็วในการปิดงาน ปี ${Y+543}</h2><p class="m">งานที่แจ้งในแต่ละเดือน ปิดได้เมื่อไร · แถวที่ไฮไลต์คือเดือนของรายงาน</p></div></div>${spd}</div>
- <div class="cols2 mt r67"><div class="card"><div class="chd"><div><h2>6. ภาระงานช่าง ${mName(RM)}</h2><p class="m">เรียงจากปิดงานมากที่สุด · "ยังเปิดอยู่" คือข้อมูล ณ ตอนนี้</p></div></div>${techLoad(RM)}</div>
-  <div class="card"><div class="chd"><div><h2>7. TPM Check Sheet ${mName(RM)}</h2><p class="m">ใบตรวจช่าง Ferrule</p></div>${canView('tpm')?'<button type="button" class="btn sm" id="rTpm">ดูหน้าทบทวน TPM</button>':''}</div>${csHtml}</div></div>`;}
+ <div class="cols2"><div class="card"><div class="chd"><div><h2>4. งานแจ้งและงานที่ปิด รายเดือน ปี ${Y+543}</h2><p class="m">ชี้ที่แท่งเพื่อดูตัวเลข</p></div></div>${ins.some(Boolean)||outs.some(Boolean)?(innerWidth<641?monthChart(ins,outs,360,220,Y):monthChart(ins,outs,640,260,Y)):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
+  <div class="card"><div class="chd"><div><h2>5. ความเร็วในการปิดงาน ปี ${Y+543}</h2><p class="m">งานที่แจ้งแต่ละเดือนปิดได้เมื่อไร · ชี้ที่แถบเพื่อดูตัวเลข</p></div></div>${spd}</div></div>
+ <div class="cols2 r67"><div class="card"><div class="chd"><div><h2>6. ภาระงานช่าง ${mName(RM)}</h2><p class="m">เรียงจากปิดงานมากที่สุด · "ยังเปิดอยู่" คือข้อมูล ณ ตอนนี้</p></div></div>${techLoad(RM)}</div>
+  <div class="card"><div class="chd"><div><h2>7. TPM Check Sheet ${mName(RM)}</h2><p class="m">ใบตรวจช่าง Ferrule</p></div>${canView('tpm')?'<button type="button" class="btn sm" id="rTpm">ดูหน้าทบทวน TPM</button>':''}</div>${csHtml}</div></div></div>`;}
 function bindReport(){$('#rM').onchange=e=>{RM=e.target.value;route();};if(window.CSAPI)CSAPI.start();if($('#rTpm'))$('#rTpm').onclick=()=>go('tpm');
  const rJobs=()=>DB.jobs.filter(j=>(j.repAt||'').startsWith(RM)).slice().sort((a,b)=>(a.repAt||'').localeCompare(b.repAt||''));
  if($('#rX'))$('#rX').onclick=()=>runFormalExport('xlsx',rJobs(),mName(RM),RM,RM);
@@ -780,7 +780,7 @@ function deptPies(L){
    <small class="pie-sub">เสร็จ ${r.done} · ค้าง ${tot-r.done}</small>
   </button>`;
  };
- return `<div class="legend">${[...CATK,''].map(c=>`<span><b style="background:${CC[c]}"></b>${CSHORT[c]}</span>`).join('')}</div><div class="pie-grid ${rows.length===1?'one':''}">${rows.map(pie).join('')}</div>`;
+ return `<div class="legend">${CATK.map(c=>`<span><b style="background:${CC[c]}"></b>${CSHORT[c]}</span>`).join('')}</div><div class="pie-grid ${rows.length===1?'one':''}">${rows.map(pie).join('')}</div>`;
 }
 function inPeriod(t){if(!t)return false;const d=new Date(),y=d.getFullYear(),m=d.getMonth();if(HF.p==='all')return true;if(HF.p==='year')return t.startsWith(String(y));if(HF.p==='month')return t.startsWith(y+'-'+pad(m+1));return new Date(t)>=new Date(y,m-2,1);}
 const pLabel=()=>({month:'เดือนนี้',m3:'3 เดือนล่าสุด',year:'ปีนี้',all:'ทั้งหมด'})[HF.p];
@@ -816,7 +816,6 @@ function vHome(){
    <span class="qd" title="${esc(dept)}"><small>แผนก</small><b>${esc(dept.replace(/\s*Production$/i,'')||'–')}</b></span>
    <span class="qt">${tmr(sg.from)}<small>${sg.lbl}</small></span></button>`;};
  const P=pool().filter(j=>userGetsJob(meUser(),j)).sort((a,b)=>b.repAt.localeCompare(a.repAt));
- const feed=j=>{const a=AMAP[j.m]||{},late=hrs(j.repAt,nw)>=1;return `<div class="fc ${late?'overdue':''} ${freshIds.has(j.id)?'flash':''}" data-fcrep="${esc(j.repAt)}"><div class="fc-hd"><span class="adot"></span><b>${esc(j.id)} ${esc(j.m)}</b><small>รอช่าง ${tmr(j.repAt)}</small></div><div class="fc-meta">${esc(a.name||'')}${j.reqNeed?' · '+esc(j.reqNeed):''}</div><div class="popa"><button class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</div></div>`;};
  const cnt={};inP.forEach(j=>cnt[j.m]=(cnt[j.m]||0)+1);
  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([m,n])=>{const a=AMAP[m]||{};return {l:m,v:n,c:PAL[1],tip:`${m} ${a.name||''}\nแจ้งซ่อม ${n} ครั้ง`,go:{q:m}};});
  return `<div class="hz dash"><div class="hzhead"><div><p class="crumb">ติดตามงาน / ภาพรวม</p><h1>ภาพรวม</h1><p class="sub">งานซ่อมเครื่องจักร – ${thDT(nw)}</p></div>
@@ -836,11 +835,24 @@ function vHome(){
    <div class="legend qleg"><span><b style="background:var(--q-wait-dot)"></b>รอเริ่มซ่อม &lt; 1 ชม.</span><span><b style="background:var(--q-late-dot)"></b>รอนาน ≥ 1 ชม.</span><span><b style="background:var(--q-on-dot)"></b>กำลังซ่อม</span></div>
    ${Q.length?`<div class="q">${Q.slice(0,QN).map(qRow).join('')}</div>${QA.length>QN?`<p class="m qmore">และอีก ${QA.length-QN} งาน</p>`:''}`:`<div class="qempty">${ico('done')}<b>${HF.u?'ไม่มีงานค้างในระดับนี้':wait.length?'ยังไม่มีงานที่ช่างรับแล้ว':'ไม่มีงานค้าง'}</b><span>${HF.u?`ไม่มีงานระดับ ${IURG[HF.u][1]} ที่เปิดอยู่`:wait.length?`มีงานใหม่รอช่างกดรับอยู่ ${wait.length} งาน ในช่อง "การแจ้งเตือน"`:'เครื่องจักรทุกเครื่องไม่มีงานซ่อมที่เปิดอยู่'}</span></div>`}</div>
   <div class="card dcard"><div class="chd"><div><h2>ประเภทงาน</h2><p class="m">${pLabel()} แยกตามโรงงาน</p></div></div>${deptPies(inP)}</div>
-  <div class="card fcard ${P.length?'on':''}" aria-live="polite"><div class="chd"><div><h2>${P.length?'<span class="adot"></span>':''}การแจ้งเตือน (${P.length})</h2><p class="m">งานที่ยังไม่มีช่างรับ ใหม่สุดขึ้นก่อน</p></div></div>
-   ${P.length?`<div class="feed">${P.slice(0,4).map(feed).join('')}</div>${P.length>4?`<p class="m qmore">และอีก ${P.length-4} งาน ดูได้ในงานที่ยังเปิด</p>`:''}`:`<div class="qempty sm">${ico('done')}<b>ไม่มีงานรอช่างรับ</b></div>`}</div>
+  <div class="card fcard ${P.length?'on':''}" aria-live="polite"><div class="chd"><div><h2>${P.length?'<span class="adot"></span>':''}การแจ้งเตือน (${P.length})</h2><p class="m">งานที่ยังไม่มีช่างรับ ใหม่สุดขึ้นก่อน</p></div>${P.length?`<button type="button" class="btn sm" id="fAll">${P.length>3?`ดูทั้งหมด ${P.length}`:'ดูทั้งหมด'}</button>`:''}</div>
+   ${P.length?`<div class="feed">${P.slice(0,3).map(j=>waitRow(j,nw)).join('')}</div>`:`<div class="qempty sm">${ico('done')}<b>ไม่มีงานรอช่างรับ</b></div>`}</div>
   <div class="card duo"><div><div class="chd"><div><h2>เครื่องที่แจ้งซ่อมบ่อย</h2><p class="m">5 อันดับ ${pLabel()}</p></div></div><div class="hrows">${hbars(top,0,'ยังไม่มีการแจ้งซ่อมในช่วงนี้')}</div></div></div>
  </div></div>`;}
-function bindHome(){document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onclick=()=>{HF.p=b.dataset.p;route();});
+/* one waiting job: id + machine, name/symptom, waiting time, ดูงาน / รับงาน (alert card and its "ดูทั้งหมด" dialog) */
+function waitRow(j,nw){const a=AMAP[j.m]||{},late=hrs(j.repAt,nw)>=1;
+ return `<div class="fc fr ${late?'overdue':''} ${freshIds.has(j.id)?'flash':''}" data-fcrep="${esc(j.repAt)}"><span class="adot"></span>
+  <span class="fr-t"><b>${esc(j.id)} · ${esc(j.m)}</b><small title="${esc((a.name||'')+(j.reqNeed?' · '+j.reqNeed:''))}">${esc(a.name||'')}${j.reqNeed?' · '+esc(j.reqNeed):''}</small></span>
+  <span class="fr-w">รอ ${tmr(j.repAt)}</span>
+  <span class="fr-a"><button type="button" class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button type="button" class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</span></div>`;}
+function allWaitingDialog(){const nw=now(),P=pool().filter(j=>userGetsJob(meUser(),j)).sort((a,b)=>b.repAt.localeCompare(a.repAt));
+ const d=document.createElement('div');d.className='dlg';
+ d.innerHTML=`<div class="box wbox" role="dialog" aria-modal="true" aria-labelledby="wTitle"><div class="row between"><h2 id="wTitle">การแจ้งเตือน · งานรอช่างรับ (${P.length})</h2><button type="button" class="btn sm" data-x>ปิด</button></div>
+  <p class="m">ใหม่สุดขึ้นก่อน · กด "ดูงาน" เพื่อเปิดใบแจ้งซ่อม</p><div class="feed">${P.length?P.map(j=>waitRow(j,nw)).join(''):'<p class="empty">ไม่มีงานรอช่างรับ</p>'}</div></div>`;
+ const close=()=>{d.remove();document.removeEventListener('keydown',esc_);},esc_=e=>{if(e.key==='Escape')close();};
+ d.onclick=e=>{if(e.target===d||e.target.closest('[data-x],[data-open],[data-claim]'))setTimeout(close);};document.addEventListener('keydown',esc_);
+ document.body.appendChild(d);d.querySelector('[data-x]').focus();}
+function bindHome(){if($('#fAll'))$('#fAll').onclick=allWaitingDialog;document.querySelectorAll('.hfil [data-p]').forEach(b=>b.onclick=()=>{HF.p=b.dataset.p;route();});
  $('#hZ').onchange=e=>{HF.z=e.target.value;route();};$('#hC').onchange=e=>{HF.c=e.target.value;route();};$('#hU').onchange=e=>{HF.u=e.target.value;route();};
  if($('#qCap'))$('#qCap').onclick=captureOpenJobs;
  if($('#hExp'))$('#hExp').onclick=()=>exportDialog();
