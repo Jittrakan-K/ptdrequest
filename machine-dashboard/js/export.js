@@ -564,14 +564,25 @@ function renderCorporateCharts(A) {
         { x: 360, y: 44, w: 186, h: 44, zeroAng: -0.75 },    // Fiber Assy (top-right)
         { x: 14, y: 204, w: 186, h: 44, zeroAng: 2.65 }      // Extra (bottom-left)
       ];
-      slices.slice(0, 4).forEach((s, idx) => {
-        const box = callSlots[idx];
-        const px = s.input > 0
-          ? (nonZero.length === 1 ? cx + rx * 0.45 * Math.cos(box.zeroAng) : cx + rx * 0.60 * Math.cos(s.mid))
-          : cx + rx * 0.96 * Math.cos(box.zeroAng);
-        const py = s.input > 0
-          ? (nonZero.length === 1 ? cy + ry * 0.45 * Math.sin(box.zeroAng) : cy + ry * 0.60 * Math.sin(s.mid))
-          : cy + ry * 0.96 * Math.sin(box.zeroAng);
+      // Each slice gets the callout box closest to it (all 4! slot orders tried, shortest total leader wins),
+      // so a label never points across the pie to the wrong slice.
+      const shown = slices.slice(0, 4);
+      const anchor = (s, box) => {
+        if (s.input > 0 && nonZero.length === 1) return [cx + rx * 0.45 * Math.cos(box.zeroAng), cy + ry * 0.45 * Math.sin(box.zeroAng)];
+        if (s.input > 0) return [cx + rx * 0.72 * Math.cos(s.mid), cy + ry * 0.72 * Math.sin(s.mid)];
+        return [cx + rx * 0.96 * Math.cos(box.zeroAng), cy + ry * 0.96 * Math.sin(box.zeroAng)];
+      };
+      const edge = box => [box.x + (box.x < cx ? box.w : 0), box.y + box.h / 2];
+      const perms = a => a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r]));
+      let best = null, bestD = Infinity;
+      perms([0, 1, 2, 3]).forEach(order => {
+        // slices with jobs count fully; empty slices only lightly, so real data gets the nearest boxes
+        const d = shown.reduce((t, s, i) => { const box = callSlots[order[i]], [px, py] = anchor(s, box), [bx, by] = edge(box); return t + Math.hypot(px - bx, py - by) * (s.input > 0 ? 1 : 0.2); }, 0);
+        if (d < bestD) { bestD = d; best = order; }
+      });
+      shown.forEach((s, idx) => {
+        const box = callSlots[best[idx]];
+        const [px, py] = anchor(s, box);
         const bx = box.x + (box.x < cx ? box.w : 0);
         const by = box.y + box.h / 2;
 
@@ -1172,16 +1183,18 @@ async function buildPptx(jobs, label, periodYM) {
       x: 0.18, y: 0.60, w: 9.64, h: 0.30, fontFace: FONT, fontSize: 11, bold: true, color: INK, valign: 'middle'
     });
 
-    s.addText(`Open Backlog (${A.openJobs.length} งาน) — M1:${A.stageCounts.M1} · M2:${A.stageCounts.M2} · M3 รอราคา:${A.stageCounts.M3} · M4 รออะไหล่:${A.stageCounts.M4} · M5 ซ่อม:${A.stageCounts.M5}`, {
-      x: 0.20, y: 0.94, w: 5.45, h: 0.24, fontFace: FONT, fontSize: 8.5, bold: true, color: NAVY, valign: 'middle'
-    });
+    // title and stage counts as two runs so the line stays inside its 5.45in box
+    s.addText([
+      { text: `Open Backlog (${A.openJobs.length} งาน)   `, options: { bold: true, fontSize: 8.5, color: NAVY } },
+      { text: ['M1', 'M2', 'M3', 'M4', 'M5'].map(k => `${k}: ${A.stageCounts[k]}`).join('  ·  '), options: { fontSize: 7.5, color: MUTED } }
+    ], { x: 0.20, y: 0.94, w: 5.45, h: 0.24, fontFace: FONT, valign: 'middle', fit: 'shrink' });
     const oRows = [
       ['ID', 'M/C', 'Dept', 'Stage', 'Days', 'Tech / Remark'].map(h => ({
         text: h, options: { bold: true, fontSize: 7.5, color: WHITE, fill: { color: NAVY }, align: 'center', valign: 'middle', fontFace: FONT }
       })),
       ...(A.openJobs.length ? A.openJobs.slice(0, 9).map((j, i) => [
         { text: j.id, options: { bold: true, fontSize: 7.5, valign: 'middle', fontFace: FONT } },
-        { text: j.m, options: { fontSize: 7.5, valign: 'middle', fontFace: FONT } },
+        { text: clip(j.m, 14), options: { fontSize: 7.5, valign: 'middle', fontFace: FONT } },
         { text: j.deptShort, options: { fontSize: 7, align: 'center', valign: 'middle', fontFace: FONT } },
         { text: j.stageLabel, options: { fontSize: 7, valign: 'middle', color: j.stage === 'M3' || j.stage === 'M4' ? '9C6500' : INK, fontFace: FONT } },
         { text: j.ageDays.toFixed(0) + 'd', options: { bold: j.ageDays >= 7, fontSize: 7.5, align: 'center', valign: 'middle', color: j.ageDays >= 7 ? 'C00000' : INK, fontFace: FONT } },
@@ -1189,7 +1202,7 @@ async function buildPptx(jobs, label, periodYM) {
       ].map(c => ({ ...c, options: { fill: { color: i % 2 ? SOFT : WHITE }, ...c.options } })))
         : [[{ text: 'ไม่มีงานคงค้างในช่วงข้อมูลนี้', options: { colspan: 6, fontSize: 8.5, align: 'center', valign: 'middle', color: '008000', fontFace: FONT } }]])
     ];
-    s.addTable(oRows, { x: 0.20, y: 1.20, w: 5.45, colW: [0.85, 0.80, 0.65, 1.35, 0.45, 1.35], rowH: 0.26, border: bThin });
+    s.addTable(oRows, { x: 0.20, y: 1.20, w: 5.45, colW: [0.80, 0.90, 0.70, 1.25, 0.45, 1.35], rowH: 0.26, border: bThin });
 
     s.addText(`TPM Check-Item Review (${A.tpmRows.length} รายการ)`, { x: 5.82, y: 0.94, w: 3.98, h: 0.24, fontFace: FONT, fontSize: 8.5, bold: true, color: NAVY, valign: 'middle' });
     const tpRows = [
@@ -1198,21 +1211,26 @@ async function buildPptx(jobs, label, periodYM) {
       })),
       ...(A.tpmRows.length ? A.tpmRows.slice(0, 4).map((x, i) => [
         { text: x.m, options: { bold: true, fontSize: 7.5, valign: 'middle', fontFace: FONT } },
-        { text: x.sheet, options: { fontSize: 7, align: 'center', valign: 'middle', fontFace: FONT } },
-        { text: clip(`${x.action}: ${x.detail}`, 42), options: { fontSize: 7, valign: 'middle', fontFace: FONT } }
+        { text: x.sheet, options: { fontSize: 6.5, align: 'center', valign: 'middle', fontFace: FONT } },
+        { text: clip(`${x.action}: ${x.detail}`, 34), options: { fontSize: 7, valign: 'middle', fontFace: FONT } }
       ].map(c => ({ ...c, options: { fill: { color: i % 2 ? SOFT : WHITE }, ...c.options } })))
         : [[{ text: 'ไม่มีรายการเสนอทบทวน TPM ในเดือนนี้', options: { colspan: 3, fontSize: 8, align: 'center', valign: 'middle', color: MUTED, fontFace: FONT } }]])
     ];
-    s.addTable(tpRows, { x: 5.82, y: 1.20, w: 3.98, colW: [0.80, 0.92, 2.26], rowH: 0.26, border: bThin });
+    s.addTable(tpRows, { x: 5.82, y: 1.20, w: 3.98, colW: [0.72, 1.18, 2.08], rowH: 0.26, border: bThin });
 
-    s.addText('Others (งานติดตั้ง / ดัดแปลง / ปรับปรุง แยกตามแผนก)', { x: 5.82, y: 2.66, w: 3.98, h: 0.24, fontFace: FONT, fontSize: 8.5, bold: true, color: NAVY, valign: 'middle' });
+    // "Others" starts below the TPM table (header + up to 4 rows), never on top of it
+    const oy = 1.20 + 0.26 * (Math.min(4, Math.max(1, A.tpmRows.length)) + 1) + 0.14;
+    s.addText('Others (งานติดตั้ง / ดัดแปลง / ปรับปรุง แยกตามแผนก)', { x: 5.82, y: oy, w: 3.98, h: 0.24, fontFace: FONT, fontSize: 8.5, bold: true, color: NAVY, valign: 'middle' });
     const otherRuns = [];
     A.othersByDept.forEach(g => {
       otherRuns.push({ text: g.title + '\n', options: { bold: true, fontSize: 8.5, color: NAVY } });
-      g.lines.forEach(ln => otherRuns.push({ text: '  ' + ln + '\n', options: { fontSize: 7.8, color: INK } }));
+      g.lines.forEach(ln => otherRuns.push({ text: '  ' + clip(ln, 62) + '\n', options: { fontSize: 7.5, color: INK } }));
     });
-    s.addShape(pptx.ShapeType.rect, { x: 5.82, y: 2.92, w: 3.98, h: 2.25, fill: { color: SOFT }, line: { color: LINE, width: 0.5 } });
-    s.addText(otherRuns, { x: 5.92, y: 2.98, w: 3.78, h: 2.12, fontFace: FONT, valign: 'top', lineSpacingMultiple: 1.15 });
+    // keep the list inside the box: about 13 lines fit; the rest becomes one "and N more" line
+    const room = Math.max(4, Math.floor((5.17 - (oy + 0.26) - 0.12) / 0.155));
+    const shownRuns = otherRuns.length > room ? [...otherRuns.slice(0, room - 1), { text: `  … และอีก ${otherRuns.length - room + 1} บรรทัด`, options: { fontSize: 7.5, italic: true, color: MUTED } }] : otherRuns;
+    s.addShape(pptx.ShapeType.rect, { x: 5.82, y: oy + 0.26, w: 3.98, h: 5.17 - (oy + 0.26), fill: { color: SOFT }, line: { color: LINE, width: 0.5 } });
+    s.addText(shownRuns, { x: 5.92, y: oy + 0.32, w: 3.78, h: 5.17 - (oy + 0.32) - 0.06, fontFace: FONT, valign: 'top', lineSpacingMultiple: 1.1 });
   }
 
   return pptx.write({ outputType: 'blob' });
