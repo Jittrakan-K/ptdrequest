@@ -367,7 +367,7 @@ function fitZoom(){
  root.style.setProperty('--fz',fz.toFixed(5));
  root.style.setProperty('--fw',fw+'px');
  root.style.setProperty('--fh',fh+'px');
- const pz=Math.max(.80,Math.min(1,avW/1260));
+ const pz=Math.max(.80,Math.min(1,avW/1260)*(curView==='list'?.9:1)); // job list reads like 90% browser zoom (user request)
  root.style.setProperty('--pz',pz.toFixed(3));
  let nz=Math.max(.64,Math.min(1,(avW-40)/1120,(avH-24)/740));
  if(curView==='new'){
@@ -379,6 +379,7 @@ function fitZoom(){
  }
  root.style.setProperty('--nz',nz.toFixed(3));
  if(typeof window.fitCheckSheet==='function')window.fitCheckSheet();
+ evenJobCols(); // column widths depend on the zoom just set
 }
 function reqFitZoom(){if(fitRaf)cancelAnimationFrame(fitRaf);fitRaf=requestAnimationFrame(()=>{fitRaf=0;fitZoom();});}
 addEventListener('resize',reqFitZoom);
