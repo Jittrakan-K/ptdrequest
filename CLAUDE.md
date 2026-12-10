@@ -76,6 +76,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-10:** TPM table count columns ("เสีย" in `table.tpa`, "ครั้ง" in `table.tpv`) are centred, header and numbers alike (`th.tpa-c`, `td.tpa-c`), because left alignment still looked offset by the glyph spacing. `app.js?v=20261210e`, `dash.css?v=20261210e`.
 - **2026-12-10:** TPM table counts (`.tpa-c b`) use proportional digits instead of tabular ones, so a "1" starts flush with its header ("ครั้ง"/"เสีย") instead of sitting inset inside a wide tabular slot. `dash.css?v=20261210d`.
 - **2026-12-10:** รายการงาน (`list`) is shown at 90% scale (user request, "like browser zoom 90%"): `fitZoom` multiplies `--pz` by 0.9 for `curView==='list'` (floor still .80), and now calls `evenJobCols()` at its end so job-table column widths are measured after the zoom changes. `app.js?v=20261210d`.
 - **2026-12-10:** ทบทวน TPM tables (user feedback: uneven gaps): "สิ่งที่ต้องปรับในใบ WI-TPM" (`table.tpa.even`) and "เครื่องที่เสียจากเหตุที่ป้องกันได้" (`table.tpv.even`) now use `evenJobCols()` (it handles `table.jtab,table.even`, sets `table-layout:fixed` once widths are applied) so the gaps between columns match; every cell sits on the first line's baseline, all columns left-aligned (counts too), long text capped (`.tpa-t/.tpa-m` 400px, machine name 240px, job pills wrap in `.tpa-js` 220px), Check Sheet status + button stacked in `.tpv-s`. `app.js?v=20261210c`, `dash.css?v=20261210c`.

@@ -1017,6 +1017,7 @@ table.tpa th{text-align:left;white-space:nowrap}
 table.tpa td,table.tpv td{vertical-align:baseline}
 table.tpa th,table.tpv th{text-align:left;white-space:nowrap}
 .tpa-c{white-space:nowrap}
+table.tpa .tpa-c,table.tpv .tpa-c{text-align:center} /* counts and their header share one centre line */
 .tpa-c b{font-weight:600;font-variant-numeric:proportional-nums;color:var(--hz-ink)}
 table.tpa .tpa-t{display:block;font-size:14px;max-width:400px}
 table.tpa .tpa-m{max-width:400px;margin-top:3px}
