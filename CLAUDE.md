@@ -23,7 +23,7 @@ Before inspecting code to make changes or editing any file in a new session:
 
 - **Live URLs:**
   - Firebase Hosting: `https://pt-job-request.web.app` (Firebase project: `pt-job-request`)
-  - GitHub Pages: `https://jittrakan-k.github.io/ptdrequest/`
+  - GitHub Pages: `https://jittrakan-k.github.io/ptdrequest/` — only redirects to web.app (same page and `#m=`/`#j=`); web.app is the one official URL for QR codes and Teams links.
   - GitHub Remote: `https://github.com/Jittrakan-K/ptdrequest.git` (`main` branch)
 - **Root Launcher:**
   - `index.html`, `shared/launcher.css`, `shared/launcher.js` — Main Menu: **Machine** card links to `machine-dashboard/`; the **Design** card is a non-clickable "กำลังพัฒนา" placeholder (see note below).
@@ -76,6 +76,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-10:** One official site (user choice): `index.html` and `machine-dashboard/index.html` send any `*.github.io` visitor to `https://pt-job-request.web.app` with the same path, query and hash, so old links/QR codes keep working and QR codes / Teams links are always made on web.app. GitHub Pages still builds; it only redirects.
 - **2026-12-10:** User guide: new "?" icon (`#guideBtn`, `help` icon) in the top bar, shown signed in or not, opens `guideDialog()` from new `machine-dashboard/js/guide.js` — Thai / English toggle (remembered in `localStorage md_guide_lang`), 10 collapsible sections (about, reporting, urgency S/Q/E/O times, M1–M5, technicians, supervisors, notifications, Check Sheet, reports/export, FAQ); Esc / outside click closes. Styles `.gbox/.glang/.gbody/.gtab` in `dash.css`. If a flow or label changes, update both languages in `guide.js`. `guide.js?v=20261210a`, `app.js?v=20261210f`, `dash.css?v=20261210f`.
 - **2026-12-10:** TPM table count columns ("เสีย" in `table.tpa`, "ครั้ง" in `table.tpv`) are centred, header and numbers alike (`th.tpa-c`, `td.tpa-c`), because left alignment still looked offset by the glyph spacing. `app.js?v=20261210e`, `dash.css?v=20261210e`.
 - **2026-12-10:** TPM table counts (`.tpa-c b`) use proportional digits instead of tabular ones, so a "1" starts flush with its header ("ครั้ง"/"เสีย") instead of sitting inset inside a wide tabular slot. `dash.css?v=20261210d`.
