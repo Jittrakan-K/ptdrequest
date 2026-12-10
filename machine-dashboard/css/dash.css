@@ -1013,10 +1013,17 @@ html.tv-mode body.v-home .dash .hrows .hbar{margin:0!important}
 /* TPM review: actions as a table, count on one line */
 table.tpa{width:100%;border-collapse:collapse;font-size:13.5px}
 table.tpa th{text-align:left;white-space:nowrap}
-table.tpa td{vertical-align:top}
-table.tpa td.num{white-space:nowrap;text-align:right}
-table.tpa td.num b{font-size:16px}
-table.tpa .tpa-t{display:block;font-size:14px}
+/* TPM tables: every cell sits on the first line's baseline; widths and equal gaps come from evenJobCols() */
+table.tpa td,table.tpv td{vertical-align:baseline}
+table.tpa th,table.tpv th{text-align:left;white-space:nowrap}
+.tpa-c{white-space:nowrap}
+.tpa-c b{font-weight:600;font-variant-numeric:tabular-nums;color:var(--hz-ink)}
+table.tpa .tpa-t{display:block;font-size:14px;max-width:400px}
+table.tpa .tpa-m{max-width:400px;margin-top:3px}
+.tpa-js{display:flex;flex-wrap:wrap;gap:4px;max-width:220px}
+.tpa-js .tpa-j{margin:0}
+.tpv-n{max-width:240px;margin-top:3px;font-size:12.5px}
+.tpv-s{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 table.tpa .tpa-m{font-size:12.5px;color:var(--hz-label)}
 table.tpa .tpa-d{white-space:nowrap}
 table.tpa .chip{white-space:nowrap}

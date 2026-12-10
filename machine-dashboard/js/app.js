@@ -386,13 +386,13 @@ addEventListener('orientationchange',reqFitZoom);
 if(window.visualViewport)window.visualViewport.addEventListener('resize',reqFitZoom);
 /* job tables: size each column to its content, then share the spare width equally between the gaps (the last column stays flush right) */
 let ejT=0;addEventListener('resize',()=>{clearTimeout(ejT);ejT=setTimeout(evenJobCols,120);});
-function evenJobCols(){document.querySelectorAll('table.jtab').forEach(t=>{const cols=[...t.querySelectorAll('col')];if(!cols.length)return;
+function evenJobCols(){document.querySelectorAll('table.jtab,table.even').forEach(t=>{const cols=[...t.querySelectorAll('col')];if(!cols.length)return;
  cols.forEach(c=>c.style.width='');t.style.tableLayout='';t.style.width='';
  if(innerWidth<=720||!t.offsetParent)return; // phones show one card per job
  const box=t.parentElement.clientWidth;t.style.tableLayout='auto';t.style.width='auto';
  const ws=[...t.tHead.rows[0].cells].map(c=>c.getBoundingClientRect().width),extra=(box-ws.reduce((x,w)=>x+w,0))/(ws.length-1);
  t.style.width='';t.style.tableLayout='';if(extra<0)return; // too narrow: keep the CSS percentages
- cols.forEach((c,i)=>c.style.width=(ws[i]+(i<ws.length-1?extra:0))+'px');});}
+ cols.forEach((c,i)=>c.style.width=(ws[i]+(i<ws.length-1?extra:0))+'px');t.style.tableLayout='fixed';});}
 if(window.ResizeObserver){const _m=document.getElementById('main');if(_m)new ResizeObserver(reqFitZoom).observe(_m);}
 /* Re-fit immediately when dragging window across monitors with different DPI/scaling */
 (function watchDpr(){
@@ -1062,7 +1062,7 @@ function vTpm(){const p0=HF.p;HF.p=TF;const pl=pLabel(),closed=DB.jobs.filter(j=
   return `<tr><td><span class="chip ${x.rel==='item'?'warn':'info'}">${x.rel==='item'?'ตรวจถี่ขึ้น':'เพิ่มจุดตรวจ'}</span></td>
    <td><b class="tpa-t">${esc(x.part)}${x.chk?` – ${esc(x.chk)}`:''}</b><div class="tpa-m">${how}</div></td>
    <td>${x.sheet?esc(x.sheet):'<span class="m">ยังไม่มีใบ</span>'}</td><td class="mono">${ms.map(esc).join(', ')}</td>
-   <td class="num"><b>${x.jobs.length}</b> ครั้ง</td><td class="tpa-d">${enD(x.last)}</td><td>${jobLinks(x.jobs)}</td></tr>`;}).join('');
+   <td class="tpa-c"><b>${x.jobs.length}</b> ครั้ง</td><td class="tpa-d">${enD(x.last)}</td><td><div class="tpa-js">${jobLinks(x.jobs)}</div></td></tr>`;}).join('');
  // machines that broke down for preventable reasons, with their Check Sheet status this month
  const nowD=new Date(),yr=String(nowD.getFullYear()),mo=nowD.getMonth(),CS=window.CSAPI,idx=CS?CS.index():[],normWi=CS?CS.normWi:(x=>x),CS_MONTHS=CS?CS.months:[];
  const csOf=(wi,m)=>idx.find(r=>r.machine===m&&String(r.year)===yr&&normWi(r.wi)===normWi(wi));
@@ -1070,8 +1070,8 @@ function vTpm(){const p0=HF.p;HF.p=TF;const pl=pLabel(),closed=DB.jobs.filter(j=
  const hasSheet=wi=>!!wi&&!!CS&&CHECKSHEETS.some(c=>normWi(c.wi)===normWi(wi));
  const byM={};prev.forEach(j=>{(byM[j.m]=byM[j.m]||[]).push(j);});
  const mRows=Object.entries(byM).sort((a,b)=>b[1].length-a[1].length).slice(0,8).map(([m,L])=>{const a=AMAP[m]||{};
-  return `<tr><td><span class="mono">${esc(m)}</span><div class="m">${esc(a.name||'')}</div></td><td class="num">${L.length}</td><td style="white-space:nowrap">${esc(a.tpm||'ไม่มีใบ')}</td>
-   <td>${hasSheet(a.tpm)?`${csState(csOf(a.tpm,m))} <button type="button" class="btn sm" data-cs="${esc(a.tpm)}|${esc(m)}">เปิด Check Sheet</button>`:'<span class="m">ไม่มีในระบบ Check Sheet</span>'}</td></tr>`;}).join('');
+  return `<tr><td><span class="mono">${esc(m)}</span><div class="m tpv-n">${esc(a.name||'')}</div></td><td class="tpa-c"><b>${L.length}</b></td><td style="white-space:nowrap">${esc(a.tpm||'ไม่มีใบ')}</td>
+   <td>${hasSheet(a.tpm)?`<div class="tpv-s">${csState(csOf(a.tpm,m))}<button type="button" class="btn sm" data-cs="${esc(a.tpm)}|${esc(m)}">เปิด Check Sheet</button></div>`:'<span class="m">ไม่มีในระบบ Check Sheet</span>'}</td></tr>`;}).join('');
  // Check Sheet progress (Ferrule technician sheets)
  const sheets=CS&&typeof CHECKSHEETS!=='undefined'?CHECKSHEETS:[],all=sheets.flatMap(c=>CS.machinesForWi(c.wi).map(a=>({wi:c.wi,m:a.id})));
  const cur=all.map(x=>({...x,r:csOf(x.wi,x.m)}));
@@ -1087,9 +1087,9 @@ function vTpm(){const p0=HF.p;HF.p=TF;const pl=pLabel(),closed=DB.jobs.filter(j=
   ${T(uns.length,'งาน','รอหัวหน้าประเมิน','ช่างตอบว่าไม่แน่ใจ','var(--warn)',null,uns.length)}</div></section>
  ${uns.length?`<div class="card mt"><h2>รอหัวหน้าประเมิน (${uns.length})</h2><p class="m" style="margin-top:-8px">เปิดงานแล้วตอบในกล่อง "ทบทวน TPM" ว่าเหตุเสียป้องกันได้ด้วยการตรวจหรือไม่</p>${jobTable(uns,'')}</div>`:''}
  <div class="card mt"><h2>สิ่งที่ต้องปรับในใบ WI-TPM (${actList.length})</h2><p class="m" style="margin-top:-8px">รวมจุดตรวจเดียวกันไว้ด้วยกัน เรียงจากเสียบ่อยที่สุด · กดเลขที่งานเพื่อดูรายละเอียด</p>
-  ${actList.length?`<div class="tw"><table class="tpa"><thead><tr><th>สิ่งที่ต้องทำ</th><th>จุดตรวจ</th><th>ใบ WI-TPM</th><th>เครื่อง</th><th class="num">เสีย</th><th>ล่าสุด</th><th>งานซ่อม</th></tr></thead><tbody>${actHtml}</tbody></table></div>`:'<p class="empty">ยังไม่มีงานที่เหตุเสียป้องกันได้ด้วย TPM ในช่วงที่เลือก</p>'}</div>
+  ${actList.length?`<div class="tw"><table class="tpa even"><colgroup>${'<col>'.repeat(7)}</colgroup><thead><tr><th>สิ่งที่ต้องทำ</th><th>จุดตรวจ</th><th>ใบ WI-TPM</th><th>เครื่อง</th><th>เสีย</th><th>ล่าสุด</th><th>งานซ่อม</th></tr></thead><tbody>${actHtml}</tbody></table></div>`:'<p class="empty">ยังไม่มีงานที่เหตุเสียป้องกันได้ด้วย TPM ในช่วงที่เลือก</p>'}</div>
  <div class="cols2 mt"><div class="card"><h2>เครื่องที่เสียจากเหตุที่ป้องกันได้</h2><p class="m" style="margin-top:-8px">และสถานะ Check Sheet ของเครื่องนั้นเดือน ${CS_MONTHS[mo]}</p>
-   ${mRows?`<div class="tw"><table><thead><tr><th>เครื่อง</th><th class="num">ครั้ง</th><th>ใบตรวจ</th><th>Check Sheet เดือนนี้</th></tr></thead><tbody>${mRows}</tbody></table></div>`:'<p class="empty">ไม่มีในช่วงที่เลือก</p>'}</div>
+   ${mRows?`<div class="tw"><table class="tpv even"><colgroup>${'<col>'.repeat(4)}</colgroup><thead><tr><th>เครื่อง</th><th>ครั้ง</th><th>ใบตรวจ</th><th>Check Sheet เดือนนี้</th></tr></thead><tbody>${mRows}</tbody></table></div>`:'<p class="empty">ไม่มีในช่วงที่เลือก</p>'}</div>
   <div class="card"><h2>TPM Check Sheet เดือน ${CS_MONTHS[mo]} ${yr}</h2><p class="m" style="margin-top:-8px">ใบตรวจช่าง Ferrule ${sheets.length} แบบฟอร์ม · ${all.length} เครื่อง</p>
    <div class="tpc"><div><b>${done}</b><span>/ ${all.length} เครื่อง</span><small>ช่างตรวจและเซ็น By แล้ว</small><i style="--w:${all.length?done/all.length*100:0}%"></i></div>
     <div><b>${chk}</b><span>/ ${all.length} เครื่อง</span><small>หัวหน้า CHECK แล้ว</small><i style="--w:${all.length?chk/all.length*100:0}%"></i></div></div>
