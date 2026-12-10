@@ -76,6 +76,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-10:** User guide: new "?" icon (`#guideBtn`, `help` icon) in the top bar, shown signed in or not, opens `guideDialog()` from new `machine-dashboard/js/guide.js` — Thai / English toggle (remembered in `localStorage md_guide_lang`), 10 collapsible sections (about, reporting, urgency S/Q/E/O times, M1–M5, technicians, supervisors, notifications, Check Sheet, reports/export, FAQ); Esc / outside click closes. Styles `.gbox/.glang/.gbody/.gtab` in `dash.css`. If a flow or label changes, update both languages in `guide.js`. `guide.js?v=20261210a`, `app.js?v=20261210f`, `dash.css?v=20261210f`.
 - **2026-12-10:** TPM table count columns ("เสีย" in `table.tpa`, "ครั้ง" in `table.tpv`) are centred, header and numbers alike (`th.tpa-c`, `td.tpa-c`), because left alignment still looked offset by the glyph spacing. `app.js?v=20261210e`, `dash.css?v=20261210e`.
 - **2026-12-10:** TPM table counts (`.tpa-c b`) use proportional digits instead of tabular ones, so a "1" starts flush with its header ("ครั้ง"/"เสีย") instead of sitting inset inside a wide tabular slot. `dash.css?v=20261210d`.
 - **2026-12-10:** รายการงาน (`list`) is shown at 90% scale (user request, "like browser zoom 90%"): `fitZoom` multiplies `--pz` by 0.9 for `curView==='list'` (floor still .80), and now calls `evenJobCols()` at its end so job-table column widths are measured after the zoom changes. `app.js?v=20261210d`.

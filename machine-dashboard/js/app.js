@@ -331,11 +331,12 @@ function renderShell(){
  if($('#navLogin'))$('#navLogin').onclick=()=>{afterLogin=null;showLogin=true;renderShell();};
  if($('#navMore'))$('#navMore').onclick=e=>{e.stopPropagation();moreSheet();};
  // links out: the start page and quick page screenshot (icon-only), shown signed in or not
- const out=`<a class="ib" href="../index.html" title="หน้าแรก" aria-label="กลับหน้าแรก">${ico('home')}</a><button type="button" class="ib" id="pageCap" title="แคปภาพหน้านี้เป็น PNG" aria-label="แคปภาพหน้านี้เป็น PNG">${PH_ICO.cam}</button>`;
+ const out=`<a class="ib" href="../index.html" title="หน้าแรก" aria-label="กลับหน้าแรก">${ico('home')}</a><button type="button" class="ib" id="guideBtn" title="คู่มือการใช้งาน / User guide" aria-label="คู่มือการใช้งาน">${ico('help')}</button><button type="button" class="ib" id="pageCap" title="แคปภาพหน้านี้เป็น PNG" aria-label="แคปภาพหน้านี้เป็น PNG">${PH_ICO.cam}</button>`;
  $('#who').innerHTML=out+(u?`<button type="button" class="ib${tvMode?' on':''}" id="tvBtn" title="โหมดแสดงผล Dashboard เต็มหน้าจอ" aria-label="โหมดแสดงผล Dashboard เต็มหน้าจอ">${ico('fullscreen')}</button>${has('admin')?Chrome.previewBtn():''}<button class="bell ib" id="bell" title="การแจ้งเตือน" aria-label="การแจ้งเตือน">${ico('bell')}<span id="bellN" hidden></span></button>
   ${Chrome.userMenu(u,[{id:'myPin',ic:'key',t:'เปลี่ยน PIN'},{id:'lgOut',ic:'logout',t:'ออกจากระบบ',cls:'danger'}])}`
   :`<button class="btn sm pri" id="topLogin">เข้าสู่ระบบ</button>`);
  if($('#pageCap'))$('#pageCap').onclick=captureCurrentPage;
+ $('#guideBtn').onclick=()=>window.guideDialog&&guideDialog();
  if(u){Chrome.bindMenu();$('#lgOut').onclick=()=>logout('ออกจากระบบแล้ว');$('#myPin').onclick=pinDialog;$('#bell').onclick=e=>{e.stopPropagation();toggleNotif();};
   if($('#tvBtn'))$('#tvBtn').onclick=()=>setTvMode(!tvMode);
   if($('#mobPrev'))$('#mobPrev').onclick=Chrome.mobilePreview;}
