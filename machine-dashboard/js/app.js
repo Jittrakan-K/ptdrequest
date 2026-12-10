@@ -852,7 +852,7 @@ function vHome(){
 function waitRow(j,nw){const a=AMAP[j.m]||{},late=hrs(j.repAt,nw)>=1;
  return `<div class="fc fr ${late?'overdue':''} ${freshIds.has(j.id)?'flash':''}" data-fcrep="${esc(j.repAt)}"><span class="adot"></span>
   <span class="fr-t"><b>${esc(j.id)} · ${esc(j.m)}</b><small title="${esc((a.name||'')+(j.reqNeed?' · '+j.reqNeed:''))}">${esc(a.name||'')}${j.reqNeed?' · '+esc(j.reqNeed):''}</small></span>
-  <span class="fr-w">รอ ${tmr(j.repAt)}</span>
+  <span class="fr-w">${tmr(j.repAt)}</span>
   <span class="fr-a"><button type="button" class="btn sm pri" data-open="${esc(j.id)}">ดูงาน</button>${isTech()?`<button type="button" class="btn sm" data-claim="${esc(j.id)}">รับงาน</button>`:''}</span></div>`;}
 function allWaitingDialog(){const nw=now(),P=pool().filter(j=>userGetsJob(meUser(),j)).sort((a,b)=>b.repAt.localeCompare(a.repAt));
  const d=document.createElement('div');d.className='dlg';
