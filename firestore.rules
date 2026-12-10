@@ -20,6 +20,7 @@ service cloud.firestore {
     }
     function isAdmin() { return isActive() && 'admin' in me().roles; }
     function isStaff() { return isActive() && me().roles.hasAny(['tech', 'supervisor', 'admin']); }
+    function isSupervisor() { return isActive() && me().roles.hasAny(['supervisor', 'admin']); }
     function isDesignStaff() { return isActive() && me().roles.hasAny(['design', 'tooling', 'supervisor', 'admin']); }
     function setupOpen() { return !exists(cfgPath()) || get(cfgPath()).data.get('setupDone', false) != true; }
     function maxFailCfg() { return exists(cfgPath()) ? get(cfgPath()).data.get('maxFail', 5) : 5; }
@@ -94,9 +95,12 @@ service cloud.firestore {
     }
     match /store/{doc} {
       allow read: if isActive();
-      allow write: if (doc.matches('md__.*') && isStaff())
+      allow write: if (doc.matches('md__.*') && !doc.matches('md__csa__.*') && isStaff())
         || (doc.matches('ds__.*') && isDesignStaff())
         || (doc.matches('ws__.*') && isAdmin());
+      // filed Check Sheet copies: any staff member files one, only a supervisor/admin removes it, nobody edits it
+      allow create: if doc.matches('md__csa__.*') && isStaff();
+      allow delete: if doc.matches('md__csa__.*') && isSupervisor();
       // anyone (no sign-in) may add one new repair or design request
       allow create, update: if (doc.matches('md__jobs__.*') && addsOneJobFor('md'))
         || (doc.matches('ds__jobs__.*') && addsOneJobFor('ds'));

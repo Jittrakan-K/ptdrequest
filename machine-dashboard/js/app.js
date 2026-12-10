@@ -1495,8 +1495,8 @@ function vData(){return `<h1>นำเข้า / นำออก</h1><p class="
  <div class="card qrlink"><div><h2 style="margin:0">สติกเกอร์ QR เครื่องจักร</h2><p class="m" style="margin:2px 0 0">ติดที่ตัวเครื่อง ช่างสแกนด้วยกล้องมือถือเพื่อเปิดงานของเครื่องนั้นและกดเริ่มซ่อม</p></div><button class="btn pri" id="toQr">${ico('phone')}พิมพ์สติกเกอร์ QR</button></div>
  <div class="cols mt"><div class="card"><h2>ส่งออกรายงานทางการ (Excel / PowerPoint / Word)</h2><p class="m" style="margin-top:-6px">สร้างรายงานพร้อมกราฟ ตารางสรุป KPI แยกแผนก/หมวดงาน ภาระงานช่าง และข้อเสนอ TPM (ข้อมูลทั้งหมดในระบบ ${DB.jobs.length} งาน)</p>
    <div class="exp-btns"><button type="button" class="btn exp-xl" id="xXl">${ico('sheet')}Excel (.xlsx)</button><button type="button" class="btn exp-ppt" id="xPpt">${ico('slides')}PowerPoint (.pptx)</button><button type="button" class="btn exp-doc" id="xDoc">${ico('doc')}Word (.docx)</button><button type="button" class="btn" id="xDlg">เลือกเดือน / ตัวกรอง</button></div></div>
-  <div class="card"><h2>${has('admin')?'สำรอง / กู้คืน':'สำรองข้อมูล'}</h2><p class="m" style="margin-top:-6px">ไฟล์ .json เก็บใบแจ้งซ่อม ประวัติ รายชื่อผู้ใช้ และการตั้งค่า${has('admin')?' ใช้กู้คืนใบแจ้งซ่อมได้':''}</p>
-   <div class="row"><button class="btn pri" id="bJ">${ico('save')}สำรอง (.json)</button>${has('admin')?`<label class="btn" style="flex-direction:row;font-size:14px;color:var(--ink)">${ico('open')}กู้คืน<input type="file" id="rJ" accept=".json" hidden></label>`:''}</div>
+  <div class="card"><h2>${has('admin')?'สำรอง / กู้คืน':'สำรองข้อมูล'}</h2><p class="m" style="margin-top:-6px">"สำรองข้อมูล" เก็บใบแจ้งซ่อม ประวัติ รายชื่อผู้ใช้ การตั้งค่า และ Check Sheet ทั้งหมด (รวมเอกสารที่เก็บไว้และลายเซ็น)${has('admin')?' ใช้กู้คืนได้':''} · "สำรองรูปภาพ" เก็บรูปของใบแจ้งซ่อมแยกเป็นอีกไฟล์ (ไฟล์ใหญ่) · ฟรี ไม่ต้องอัปเกรดแพ็กเกจ เก็บไฟล์ไว้ใน Drive ของบริษัททุกสิ้นเดือน</p>
+   <div class="row"><button class="btn pri" id="bJ">${ico('save')}สำรองข้อมูล (.json)</button><button class="btn" id="bP">${ico('save')}สำรองรูปภาพ (.json)</button>${has('admin')?`<label class="btn" style="flex-direction:row;font-size:14px;color:var(--ink)">${ico('open')}กู้คืน<input type="file" id="rJ" accept=".json" hidden></label>`:''}</div>
    <p class="m">สำรองล่าสุด: ${DB.cfg.backupAt?thDT(DB.cfg.backupAt):'ยังไม่เคย'}</p></div>
   ${has('admin')?`<div class="card"><h2>ล้างข้อมูลงานทั้งหมด</h2><p class="m" style="margin-top:-6px">ลบใบแจ้งซ่อมทุกใบ (ผู้ใช้และการตั้งค่ายังอยู่) เลขที่จะเริ่ม 0001 ใหม่</p><button class="btn bad" id="rS">ล้างข้อมูลงาน</button></div>`:''}</div>`;}
 async function syncCounters(jobs){if(!has('admin'))return;const max={};
@@ -1512,10 +1512,27 @@ function bindData(){$('#toQr').onclick=()=>go('qr');
  $('#xPpt').onclick=()=>runFormalExport('pptx',allSorted(),allLbl(),'all_'+now().slice(0,10));
  $('#xDoc').onclick=()=>runFormalExport('docx',allSorted(),allLbl(),'all_'+now().slice(0,10));
  $('#xDlg').onclick=()=>exportDialog('all');
- $('#bJ').onclick=()=>{if(has('admin')){DB.cfg.backupAt=now();save();}download(new Blob([JSON.stringify({...DB,users:DB.users.map(userDoc)})],{type:'application/json'}),`MachineRepair-backup-${stamp()}.json`);if(has('admin'))route();};
+ /* backup = jobs, users, settings + every Machine document in "store" except the job chunks (Check Sheets, filed copies, signatures) */
+ $('#bJ').onclick=async()=>{const b=$('#bJ');b.disabled=true;toast('กำลังรวบรวมข้อมูล...');
+  try{const s=await FB.db.collection('store').where(FB.FP.documentId(),'>=','md__').where(FB.FP.documentId(),'<','md_`').get(),store={};
+   s.forEach(d=>{if(!d.id.startsWith('md__jobs__'))store[d.id]=d.data();});
+   if(has('admin')){DB.cfg.backupAt=now();save();}
+   download(new Blob([JSON.stringify({...DB,users:DB.users.map(userDoc),store})],{type:'application/json'}),`MachineRepair-backup-${stamp()}.json`);
+   toast(`สำรองแล้ว: ใบแจ้งซ่อม ${DB.jobs.length} ใบ · ข้อมูล Check Sheet ${Object.keys(store).length} รายการ`);if(has('admin'))route();}
+  catch(e){fbErr(e);}finally{b.disabled=false;}};
+ /* photos are large: read 100 at a time and build the file in pieces */
+ $('#bP').onclick=async()=>{const b=$('#bP');b.disabled=true;let n=0,last=null;const parts=['['];
+  try{const q=FB.db.collection('photos').where('jobId','>=','MR').where('jobId','<','MS').orderBy('jobId');
+   while(true){const s=await(last?q.startAfter(last):q).limit(100).get();if(s.empty)break;
+    s.docs.forEach(d=>{parts.push((n++?',':'')+JSON.stringify({id:d.id,...d.data()}));});last=s.docs[s.docs.length-1];toast(`กำลังสำรองรูป ${n} รูป...`);if(s.size<100)break;}
+   parts.push(']');download(new Blob(parts,{type:'application/json'}),`MachineRepair-photos-${stamp()}.json`);toast(`สำรองรูปแล้ว ${n} รูป`);}
+  catch(e){fbErr(e);}finally{b.disabled=false;}};
  if($('#rJ'))$('#rJ').onchange=e=>{if(!has('admin'))return;const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();r.onload=async()=>{try{const x=JSON.parse(r.result);if(!Array.isArray(x.jobs))throw 0;
   if(!await askDialog(`<h2 style="margin:0 0 8px">กู้คืนข้อมูล?</h2><p>ข้อมูลปัจจุบันจะถูกแทนที่ด้วยไฟล์ ${esc(f.name)} (${x.jobs.length} งาน)</p>`,'กู้คืน'))return;
-  DB.jobs=x.jobs;if(x.cfg)DB.cfg=cfgOf({...x.cfg,setupDone:true});save();await syncCounters(DB.jobs);route();toast('กู้คืนใบแจ้งซ่อมและการตั้งค่าแล้ว (บัญชีผู้ใช้ไม่ถูกแทนที่)');}catch(err){toast('ไฟล์ไม่ถูกต้อง');}};r.readAsText(f);};
+  DB.jobs=x.jobs;if(x.cfg)DB.cfg=cfgOf({...x.cfg,setupDone:true});save();await syncCounters(DB.jobs);
+  // Check Sheet documents from a full backup, written back 400 per batch
+  const ids=Object.keys(x.store||{}).filter(id=>/^md__/.test(id)&&!id.startsWith('md__jobs__'));
+  for(let i=0;i<ids.length;i+=400){const bt=FB.db.batch();ids.slice(i,i+400).forEach(id=>bt.set(FB.db.collection('store').doc(id),x.store[id]));await bt.commit();}route();toast(`กู้คืนใบแจ้งซ่อม การตั้งค่า${ids.length?` และ Check Sheet ${ids.length} รายการ`:''}แล้ว (บัญชีผู้ใช้ไม่ถูกแทนที่)`);}catch(err){toast('ไฟล์ไม่ถูกต้อง');}};r.readAsText(f);};
  if($('#rS'))$('#rS').onclick=async()=>{if(!await askDialog(`<h2 style="margin:0 0 8px">ล้างข้อมูลงานทั้งหมด?</h2><p>ใบแจ้งซ่อม ${DB.jobs.length} ใบจะถูกลบ และกู้คืนไม่ได้ ถ้าไม่ได้สำรองไว้</p>`,'ล้างข้อมูล'))return;DB.jobs=[];Object.keys(PHOTO_CACHE).forEach(k=>delete PHOTO_CACHE[k]);save();FB.db.collection('counters').get().then(s=>s.forEach(d=>{if(/^MR\d{2}$/.test(d.id))d.ref.delete();})).catch(fbErr);FB.photos.delByApp('md').catch(fbErr);route();toast('ล้างข้อมูลงานแล้ว');};}
 
 /* ================= จัดการผู้ใช้ ================= */
