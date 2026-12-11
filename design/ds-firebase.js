@@ -190,5 +190,28 @@
       if(!landed&&typeof ME!=='undefined'&&ME){landed=true;if(!location.hash&&curView==='home'&&(has('member')||has('registrar')||has('supervisor')))curView='mine';}
       const r=orig.apply(this,arguments);chrome();return r;};}
     chrome();
+    if(typeof checkinDialog==='function'){const o=checkinDialog;checkinDialog=function(){const r=o.apply(this,arguments);tidyCheckin();return r;};}
   });
+
+  /* ลงวันทำงาน popup (user request 2026-12-11): header with an X, the how-to as a small key, rows in a scrolling body,
+     the เสร็จแล้ว footer always visible; Esc or X closes like เสร็จแล้ว. Only rearranges the app's own markup. */
+  function tidyCheckin(){
+    const done=[...document.querySelectorAll('.dlg [data-ci-x]')].pop(),box=done&&done.closest('.box');
+    if(!box||box.classList.contains('ci'))return;
+    const h=box.querySelector(':scope>h3'),p=h&&h.nextElementSibling,act=done.closest('.actions');if(!h||!p||!act)return;
+    box.classList.add('ci');box.removeAttribute('style');
+    const hd=document.createElement('div'),bd=document.createElement('div');hd.className='ci-hd';bd.className='ci-bd';
+    [...box.children].forEach(c=>{if(c!==h&&c!==p&&c!==act)bd.appendChild(c);});
+    h.insertAdjacentHTML('beforeend','<button type="button" class="ci-x" title="ปิด" aria-label="ปิด">'+ico('x')+'</button>');
+    if(/กด 1 ครั้ง/.test(p.textContent))p.innerHTML='ติ๊กงานที่ได้ทำในแต่ละวัน ใช้นับเวลาเทียบเป้าหมายแทนการกดเริ่ม/พัก'+
+      '<span class="ci-key"><span><i class="full">✓</i>กด 1 ครั้ง = ทั้งวัน</span><span><i class="half">½</i>2 ครั้ง = ครึ่งวัน</span><span><i></i>3 ครั้ง = ลบ</span></span>';
+    hd.append(h,p);box.prepend(hd,bd);box.appendChild(act);
+    // stale rows: "18 วัน · 06 User Approval 2" as two lines
+    bd.querySelectorAll('.cir>span.m:first-child').forEach(s=>{if(!s.nextElementSibling||!s.nextElementSibling.matches('[data-ci-open]'))return;
+      const [d,...rest]=s.textContent.split(' · ');s.className='ci-st';s.innerHTML='';
+      const b=document.createElement('b'),sm=document.createElement('small');b.textContent=d;sm.textContent=rest.join(' · ');s.append(b,sm);});
+    const close=()=>done.click(),key=e=>{if(e.key==='Escape'&&document.body.contains(box)){e.preventDefault();close();}};
+    h.querySelector('.ci-x').onclick=close;document.addEventListener('keydown',key);
+    done.addEventListener('click',()=>document.removeEventListener('keydown',key));
+  }
 })();
