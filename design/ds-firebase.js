@@ -1,3 +1,5 @@
+/* one official site: GitHub Pages visitors move to web.app (same page) */
+if(location.hostname.endsWith('github.io'))location.replace('https://pt-job-request.web.app'+location.pathname.replace(/^\/ptdrequest/,'')+location.search+location.hash);
 /* Design app on Firebase: answers the Design app's pt_* database calls (written for its Supabase) from Firestore,
    and signs in with the Machine account (Firebase Auth, employee code + PIN), so both systems share one login.
    Loaded before the Design app's own script; tools/sync-design.js makes its rpc() call DSRPC().

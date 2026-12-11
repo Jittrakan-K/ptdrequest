@@ -23,7 +23,7 @@ Before inspecting code to make changes or editing any file in a new session:
 
 - **Live URLs:**
   - Firebase Hosting: `https://pt-job-request.web.app` (Firebase project: `pt-job-request`)
-  - GitHub Pages: `https://jittrakan-k.github.io/ptdrequest/`
+  - GitHub Pages: `https://jittrakan-k.github.io/ptdrequest/` — only redirects to web.app (same page and `#m=`/`#j=`); web.app is the one official URL for QR codes and Teams links.
   - GitHub Remote: `https://github.com/Jittrakan-K/ptdrequest.git` (`main` branch)
 - **Root Launcher:**
   - `index.html`, `shared/launcher.css`, `shared/launcher.js` — Main Menu: **Machine** card links to `machine-dashboard/`, **Design** card links to `design/`.
@@ -77,6 +77,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-10:** One official site (user choice): `index.html`, `machine-dashboard/index.html` and `design/ds-firebase.js` send any `*.github.io` visitor to `https://pt-job-request.web.app` with the same path, query and hash, so old links/QR codes keep working and QR codes / Teams links are always made on web.app. GitHub Pages still builds; it only redirects.
 - **2026-12-11:** Job Request progress column like the user's other app (user request): the % sits on the first text line (right of a 140px block) with a thin 4px bar under it; in รายการงาน the step "ขั้น n/N" sits on the left of the same line (`main td .pw` rules in `design.css`). Table rows have 13px top/bottom padding. Clamped job descriptions inside `td.id` (คิวงาน) now wrap to 2 lines with … instead of being cut mid-word (the app's `.id` is `nowrap`). `design.css?v=20261211s`.
 - **2026-12-11:** Job Request auto-logout can be turned off like CMMS (user request): จัดการผู้ใช้ → ตั้งค่าการลงทะเบียนและความปลอดภัย has "ไม่ออกจากระบบอัตโนมัติ" (`idleMin` 0), and the app's idle timer skips 0. Two new patches in `tools/sync-design.js`. `?v=20261211r`.
 - **2026-12-11:** Job Request tables (user: unbalanced, รายการงาน spilled out of its card): job IDs in the page font (`main td.id` overrides theme's monospace), cell padding 10px with 4px at the table edges, progress bar max 110px with the % right after it and centred on the first text line, `.clamp` min 180px, รายการงาน Job Type/LV. cells don't wrap. รายการงาน now fits its card from ~1600px wide (still scrolls inside the card at 1366). `design.css?v=20261211q`.
