@@ -22,7 +22,7 @@ const patch=s=>{
   rep('async function rpc(fn,args){\n','async function rpc(fn,args){if(window.DSRPC)return DSRPC(fn,args);\n');
   // top bar like Machine: menu toggle, title, icon pill (design/ds-firebase.js fills it after each renderShell)
   rep('<header class="top">\n  <div class="brand">','<header class="top">\n  <div class="brand"><button class="ib navtg" id="navTg" type="button" aria-controls="nav"></button>');
-  rep('<b>Pro. Technology Dept. Job Request</b><small>ระบบลงทะเบียนและติดตามงาน</small>','<b>Production Technology (Design)</b><small>ระบบลงทะเบียนและติดตามงานออกแบบ</small>');
+  rep('<b>Pro. Technology Dept. Job Request</b><small>ระบบลงทะเบียนและติดตามงาน</small>','<b>Production Technology (Job Request)</b><small>ระบบลงทะเบียนและติดตามงานออกแบบ</small>');
   rep('<div class="row" style="gap:8px;align-items:center"><button class="thm" id="thm" title="โหมดกลางคืน / กลางวัน"></button>','<div class="tools"><button class="thm ib" id="thm" title="โหมดกลางคืน / กลางวัน"></button><a class="ib" id="dsHome" href="../index.html"></a>');
   rep('<nav>','<nav id="nav">');
   rep('<title>Pro. Technology Dept. Job Request</title>','<title>Design | Production Technology</title>');
