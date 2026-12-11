@@ -7,3 +7,6 @@ html:not(.dark){--bg:#fafafa;--panel2:#f4f4f5;--ink:#17191c;--muted:#61666f;--li
 /* one account with Machine: PINs are set and changed in Machine, so the Design PIN controls are hidden */
 #myPin,label:has(>#uPin){display:none!important}
 .login .lsub::after{content:"\Aใช้รหัสพนักงานและ PIN เดียวกับระบบ Machine";white-space:pre-line}
+/* accounts live in Machine: the Design user page only sets Design roles, team name, grade and position (via แก้ไข) */
+#uForm:not(:has(#uCancel)),[data-ur],[data-ux],[data-ua],[data-uu]{display:none!important}
+h1+p.sub:has(+#uForm)::after{content:" · รายชื่อนี้คือบัญชีของระบบ Machine เพิ่มบัญชีหรือเปลี่ยน PIN ที่ระบบ Machine";font-weight:600}

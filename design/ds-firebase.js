@@ -2,39 +2,60 @@
    and signs in with the Machine account (Firebase Auth, employee code + PIN), so both systems share one login.
    Loaded before the Design app's own script; tools/sync-design.js makes its rpc() call DSRPC().
    Data: store/ds__x__* documents with app:'dsx' (rules: read = any active user, write = isDesignStaff()).
+   Users: the Machine accounts (users collection) are the Design user list; Design-only settings a Design admin
+   changes (roles, team name, grade, position) are kept per employee code in store/ds__x__acct.
    Values are kept as JSON text because Firestore cannot hold nested arrays (the order list is rows of arrays).
    shortcut: the order list is one document (Firestore max 1 MiB); split it if it ever grows past ~900 KB. */
 (function(){
   // no Firebase SDK: fail every call (never fall back to the old Supabase database); the app shows its offline message
   if(FB.offline){window.DSRPC=()=>Promise.reject(new Error('Failed to fetch'));return;}
   const col=FB.db.collection('store'),APP='dsx',OWNER='20523',NCH=8;
-  const M={jobs:new Map(),users:new Map(),kv:{}};          // mirror of the database, as JSON text
+  const M={jobs:new Map(),users:new Map(),kv:{},mu:new Map(),ov:new Map()}; // mirror as JSON text; users = Machine accounts (mu) + Design settings (ov)
   const dirty={jobs:new Set(),users:new Set(),kv:new Set()}; // changed since the app last asked
   const chunk=id=>{let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))|0;return 'ds__x__jobs__'+(Math.abs(h)%NCH);};
   const P=s=>JSON.parse(s),J=o=>JSON.stringify(o);
-  let ready=null,unsub=null,explicitOut=false;
+  let ready=null,unsubs=[],explicitOut=false;
 
+  /* Design view of a Machine account. Defaults: team = first word of the name when it is one of the Design/Tooling
+     names in the lists; roles from Machine (admin, supervisor; design/tooling = team member, or registrar without a team) */
+  function teamNames(){const L=M.kv.lists?P(M.kv.lists):(typeof DEF_LISTS!=='undefined'?DEF_LISTS:{});
+    return [...(L.design||[]),...(L.tooling||[]),...(L.support||[])].filter(n=>n&&n!=='-'&&n!=='All');}
+  function merged(code){
+    const u=P(M.mu.get(code)),o=M.ov.has(code)?P(M.ov.get(code)):{},r=u.roles||[];
+    const first=String(u.name||'').trim().split(/\s+/)[0].toLowerCase();
+    const team=o.team!==undefined?o.team:(teamNames().find(n=>n.toLowerCase()===first)||'');
+    const roles=o.roles||[...(r.includes('admin')?['admin']:[]),...(r.includes('supervisor')?['supervisor']:[]),
+      ...(r.some(x=>x==='design'||x==='tooling')?[team?'member':'registrar']:[])];
+    return {name:u.name||code,grade:o.grade??u.grade??'',position:o.position??u.position??'',team,roles:roles.length?roles:['viewer'],
+      active:u.active!==false,locked:false,fails:0,mustChange:false,demo:false,lastLogin:u.lastLogin||''};
+  }
+  function remerge(){const users=new Map();M.mu.forEach((_,c)=>users.set(c,J(merged(c))));
+    users.forEach((s,c)=>{if(M.users.get(c)!==s)dirty.users.add(c);});M.users.forEach((_,c)=>{if(!users.has(c))dirty.users.add(c);});M.users=users;}
   function listen(){
     if(ready)return ready;
     ready=new Promise((res,rej)=>{
-      unsub=col.where('app','==',APP).onSnapshot(snap=>{
-        const seen={jobs:new Map(),users:new Map(),kv:{}};
+      let got=0;const done=()=>{if(++got===2)res();},err=e=>{stop();rej(new Error(/permission/.test(e.code||'')?'ACCOUNT_DISABLED':String(e.message||e)));};
+      // someone else saved: let the app pull now instead of waiting for its 12 s poll
+      const nudge=snap=>{if(got>=2&&!snap.metadata.hasPendingWrites&&typeof RT!=='undefined'&&RT.token&&typeof rtPull==='function')setTimeout(rtPull,300);};
+      unsubs.push(col.where('app','==',APP).onSnapshot(snap=>{
+        const jobs=new Map(),kv={},ov=new Map();
         snap.forEach(d=>{const x=d.data();
-          if(x.key==='kv')seen.kv[x.k]=x.v;
-          else if(x.key==='jobs'||x.key==='users')Object.entries(x.items||{}).forEach(([id,s])=>seen[x.key].set(id,s));});
-        ['jobs','users'].forEach(k=>{
-          seen[k].forEach((s,id)=>{if(M[k].get(id)!==s)dirty[k].add(id);});
-          M[k].forEach((_,id)=>{if(!seen[k].has(id))dirty[k].add(id);});
-          M[k]=seen[k];});
-        new Set([...Object.keys(M.kv),...Object.keys(seen.kv)]).forEach(k=>{if(M.kv[k]!==seen.kv[k])dirty.kv.add(k);});
-        M.kv=seen.kv;res();
-        // someone else saved: let the app pull now instead of waiting for its 12 s poll
-        if(!snap.metadata.hasPendingWrites&&typeof RT!=='undefined'&&RT.token&&typeof rtPull==='function')setTimeout(rtPull,300);
-      },e=>{ready=null;rej(new Error(/permission/.test(e.code||'')?'ACCOUNT_DISABLED':String(e.message||e)));});
+          if(x.key==='kv')kv[x.k]=x.v;
+          else if(x.key==='jobs')Object.entries(x.items||{}).forEach(([id,s])=>jobs.set(id,s));
+          else if(x.key==='acct')Object.entries(x.items||{}).forEach(([c,s])=>ov.set(c,s));});
+        jobs.forEach((s,id)=>{if(M.jobs.get(id)!==s)dirty.jobs.add(id);});
+        M.jobs.forEach((_,id)=>{if(!jobs.has(id))dirty.jobs.add(id);});
+        new Set([...Object.keys(M.kv),...Object.keys(kv)]).forEach(k=>{if(M.kv[k]!==kv[k])dirty.kv.add(k);});
+        M.jobs=jobs;M.kv=kv;M.ov=ov;remerge();done();nudge(snap);
+      },err));
+      unsubs.push(FB.db.collection('users').onSnapshot(snap=>{
+        const mu=new Map();snap.forEach(d=>{const x=d.data();mu.set(d.id,J({name:x.name,roles:x.roles,active:x.active,grade:x.grade,position:x.position,lastLogin:x.lastLogin}));});
+        M.mu=mu;remerge();done();nudge(snap);
+      },err));
     });
     return ready;
   }
-  function stop(){if(unsub)unsub();unsub=null;ready=null;M.jobs=new Map();M.users=new Map();M.kv={};}
+  function stop(){unsubs.forEach(u=>u());unsubs=[];ready=null;Object.assign(M,{jobs:new Map(),users:new Map(),kv:{},mu:new Map(),ov:new Map()});}
 
   const authReady=new Promise(r=>{const u=FB.auth.onAuthStateChanged(()=>{u();r();});});
   const myCode=()=>FB.codeOf(FB.auth.currentUser);
@@ -48,13 +69,14 @@
     return p;
   }
   const fail=e=>{throw new Error(/permission/.test(e&&e.code||'')?'NO_PERMISSION':String(e&&e.message||e));};
-  const strip=o=>{const c={...o};delete c.pin;delete c.code;return c;};
 
   /* writes */
   function saveJobs(list){const by={};list.forEach(j=>{(by[chunk(j.id)]=by[chunk(j.id)]||{})[j.id]=J(j);});
     return Promise.all(Object.entries(by).map(([d,items])=>col.doc(d).set({app:APP,key:'jobs',items},{merge:true}))).catch(fail);}
   const delItem=(d,id)=>col.doc(d).update(new FB.FP('items',id),FB.FV.delete()).catch(e=>{if(!/not-found/.test(e.code||''))fail(e);});
-  const saveUser=u=>col.doc('ds__x__users').set({app:APP,key:'users',items:{[u.code]:J(strip(u))}},{merge:true}).catch(fail);
+  // only the Design settings of an existing Machine account are kept; accounts themselves are made in Machine
+  const saveUser=u=>!M.mu.has(u.code)?Promise.resolve():col.doc('ds__x__acct').set({app:APP,key:'acct',
+    items:{[u.code]:J({roles:u.roles,team:u.team||'',grade:u.grade||'',position:u.position||''})}},{merge:true}).catch(fail);
   const saveKv=kv=>Promise.all(Object.entries(kv).map(([k,v])=>col.doc('ds__x__kv__'+k).set({app:APP,key:'kv',k,v:J(v??null)}))).catch(fail);
 
   function snapshot(){
@@ -71,12 +93,6 @@
   }
   const logLogin=(code,ok,why)=>FB.db.collection('loginLog').add({at:new Date().toISOString(),code:String(code).slice(0,12),ok,why}).catch(()=>{});
 
-  /* the site admin always gets in, and becomes a Design admin the first time */
-  async function ensureProfile(code,u){
-    let p=profile(code);if(p||!(u.roles||[]).includes('admin'))return p;
-    p={code,name:u.name||code,roles:['admin'],team:'',grade:u.grade||'',position:u.position||'',active:true,locked:false,fails:0,mustChange:false,created:new Date().toISOString(),lastLogin:''};
-    await saveUser(p);return p;
-  }
   /* sign in with the Machine account; the Design app keeps the PIN it collected in lgPin until this call returns */
   async function login(code){
     const pin=typeof lgPin==='string'?lgPin:'';
@@ -96,9 +112,7 @@
     if(!u||!u.active||u.uid!==FB.auth.currentUser.uid){await FB.auth.signOut();return {error:'บัญชีนี้ใช้งานไม่ได้ ติดต่อผู้ดูแลระบบ'};}
     if(L.fails)FB.db.collection('logins').doc(code).update({fails:0}).catch(()=>{});
     try{await listen();}catch(e){return {error:'บัญชีนี้ยังไม่มีสิทธิ์ดูข้อมูล ติดต่อผู้ดูแลระบบ'};}
-    let p;try{p=await ensureProfile(code,u);}catch(e){return {error:'สร้างผู้ใช้ Design ไม่ได้: '+e.message};}
-    if(!p)return {error:'บัญชีนี้ยังไม่ได้เพิ่มในระบบ Design ให้ผู้ดูแลระบบ Design เพิ่มที่หน้า "จัดการผู้ใช้"'};
-    if(p.active===false||p.locked)return {error:'บัญชีนี้ถูกปิดในระบบ Design ติดต่อผู้ดูแลระบบ'};
+    const p=profile(code);if(!p)return {error:'บัญชีนี้ใช้งานไม่ได้ ติดต่อผู้ดูแลระบบ'};
     explicitOut=false;try{sessionStorage.removeItem('ds-out');}catch(_){}
     logLogin(code,true,'เข้าสู่ระบบ Design');
     return {token:'fb:'+code,user:{...p,mustChange:false}};
@@ -126,12 +140,12 @@
     pt_delete_job:async a=>{await me(a.p_token);await delItem(chunk(a.p_id),a.p_id);return {ok:true};},
     pt_set_kv:async a=>{await me(a.p_token);await saveKv(a.p_kv);return {ok:true};},
     pt_save_user:async a=>{await me(a.p_token);await saveUser(a.p_user);return {ok:true};},
-    pt_delete_user:async a=>{await me(a.p_token);await delItem('ds__x__users',a.p_code);return {ok:true};},
+    pt_delete_user:async a=>{await me(a.p_token);await delItem('ds__x__acct',a.p_code);return {ok:true};},   // back to the defaults
     pt_bootstrap:async a=>{await me(a.p_token);await saveJobs(a.p_jobs);await saveKv(a.p_kv||{});return {ok:true};},
     pt_claim_tooling:claimTooling,
   };
   window.DSRPC=(fn,args)=>{const h=H[fn];if(!h)return Promise.reject(new Error('unknown call '+fn));return h(args||{});};
-  window.DS={saveJobs,saveKv,saveUser,listen,M};   // used by migrate.html
+  window.DS={saveJobs,saveKv,listen,M};   // used by migrate.html
 
   // the logout button (not the idle timer) also signs out of Machine
   document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#lgOut'))explicitOut=true;},true);
@@ -142,7 +156,7 @@
     const code=myCode();let out=false;try{out=sessionStorage.getItem('ds-out')==='1';}catch(_){}
     if(!code||out||typeof RT==='undefined'||RT.token||typeof rtLoad!=='function')return;
     const token='fb:'+code;
-    listen().then(()=>FB.db.collection('users').doc(code).get()).then(d=>d.exists&&d.data().active&&ensureProfile(code,d.data())).then(p=>{if(!p||RT.token)return;
+    listen().then(()=>{const p=profile(code);if(!p||!p.active||RT.token)return;
       RT.token=token;try{localStorage.setItem('pt-token',token);}catch(_){}
       return rtLoad().then(d=>{ME=d.me.code;startSession(ME);rtStart();renderShell();});
     }).catch(()=>{RT.token=null;try{localStorage.removeItem('pt-token');}catch(_){}});
