@@ -2053,7 +2053,7 @@ function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pat
    ],
    actions:[{type:'Action.OpenUrl',title:`เปิดใบแจ้งซ่อม ${j.id}`,url:link}]};
   const ul=rows=>rows.map(([k,v])=>`${esc(k)}: <b>${esc(v)}</b>`).join('<br>');
-  const html=`<b>✅ ${esc(title)}</b><br>`+
+  const html=`<b>${esc(title)}</b><br>`+
    `${ul(det.infoRows.slice(2))}`+
    (det.m2Rows.length?`<br><br><b>M2 ตรวจสอบหาสาเหตุ</b><br>${ul(det.m2Rows)}`:'')+
    (det.m5Rows.length?`<br><br><b>M5 ซ่อมและปิดงาน</b><br>${ul(det.m5Rows)}`:'')+
@@ -2073,7 +2073,7 @@ function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pat
  // chat message: Teams builds the phone notification preview from the first lines, so they carry the event + machine.
  // One short "label: value" per line so nothing wraps mid-sentence on a phone screen.
  const soft=t=>String(t||'').replace(/\b[A-Z]{4,}\b/g,w=>w[0]+w.slice(1).toLowerCase());
- const head=ev==='assign'?'👷 มอบหมายงานให้คุณ':ev==='test'?'🔔 ทดสอบการแจ้งเตือน':(j.iurg==='S'?'🚨 แจ้งซ่อมด่วน':'แจ้งซ่อมใหม่');
+ const head=ev==='assign'?'มอบหมายงานให้คุณ':ev==='test'?'ทดสอบการแจ้งเตือน':(j.iurg==='S'?'แจ้งซ่อมด่วน':'แจ้งซ่อมใหม่');
  const catTxt=j.cat?CSHORT[catOf(j)]+(isDown(j)?' (เครื่องหยุด)':''):'';
  const urgTxt=(IURG[j.iurg]||[])[1]||'';
  const line=(k,v)=>v?`${k}: <b>${esc(v)}</b><br>`:'';
