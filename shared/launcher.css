@@ -1,5 +1,5 @@
 /* Hallmark · built: start page · redesign: launcher · scope: page · genre: modern-minimal · theme: brand (Orbray navy, kept) · v2.0.0
- * critique: a plain two-door start page; Machine tells the repair story with its Andon (red waiting, amber on hover, green on pick); Design is shown as coming soon
+ * critique: a plain two-door start page; Machine tells the repair story with its Andon (red waiting, amber on hover, green on pick); Design: the pencil redraws the part
  */
 /* Production Technology – start page (root index.html). Colours come from shared/tokens.css. */
 *{box-sizing:border-box}
@@ -94,8 +94,8 @@ h1{margin:0;font-size:clamp(24px,3.4vw,34px);line-height:1.2;font-weight:600;ove
 .card:hover .sparks circle:nth-child(3){animation-delay:.46s}
 .card:hover .trace,.card:focus-visible .trace{animation:trace 1.6s linear infinite}
 /* Design: the pencil redraws the part */
-.soon:hover .part{animation:draw 2.6s var(--ease) infinite}
-.soon:hover .pencil{animation:sketch 2.6s var(--ease) infinite}
+.dsg:hover .part,.dsg:focus-visible .part{animation:draw 2.6s var(--ease) infinite}
+.dsg:hover .pencil,.dsg:focus-visible .pencil{animation:sketch 2.6s var(--ease) infinite}
 
 /* picked: repaired, running again, then the page opens */
 .card.pick .lamp.red,.card.pick .lamp.amber{fill:var(--idle-soft)}
@@ -107,13 +107,6 @@ h1{margin:0;font-size:clamp(24px,3.4vw,34px);line-height:1.2;font-weight:600;ove
 .card.pick .spindle{animation:none}
 .card.pick .go{background:var(--ok);border-color:var(--ok);color:var(--accent-ink)}
 .cards.leaving .card:not(.pick){opacity:.35;transform:scale(.98)}
-
-/* not open yet */
-.soon{cursor:default}
-.soon:hover{transform:none;border-color:var(--line2);box-shadow:none}
-.js body.in .card.soon:hover{transform:none}
-.soon-pill{position:absolute;right:20px;bottom:24px;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:500;
-  color:var(--ink2);background:var(--idle-soft);border:1px solid var(--line2)}
 
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes pulse{0%,100%{transform:scale(.8)}50%{transform:scale(1.1)}}
