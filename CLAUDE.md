@@ -77,6 +77,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-11:** Job Request auto-logout can be turned off like CMMS (user request): จัดการผู้ใช้ → ตั้งค่าการลงทะเบียนและความปลอดภัย has "ไม่ออกจากระบบอัตโนมัติ" (`idleMin` 0), and the app's idle timer skips 0. Two new patches in `tools/sync-design.js`. `?v=20261211r`.
 - **2026-12-11:** Job Request tables (user: unbalanced, รายการงาน spilled out of its card): job IDs in the page font (`main td.id` overrides theme's monospace), cell padding 10px with 4px at the table edges, progress bar max 110px with the % right after it and centred on the first text line, `.clamp` min 180px, รายการงาน Job Type/LV. cells don't wrap. รายการงาน now fits its card from ~1600px wide (still scrolls inside the card at 1366). `design.css?v=20261211q`.
 - **2026-12-11:** ลงทะเบียนงานใหม่: radio circles / tick boxes moved up 1.5px (`#fnew .checks label>input{transform}`) so they line up with the middle of the English labels (measured at 4x: circle centre = digit centre). `design.css?v=20261211p`.
 - **2026-12-11:** Job Request follow-up (user): tables 13px text; radio/tick boxes centred on their label (`.checks label>input{margin:0}`); ลงทะเบียนงานใหม่ Control hint 6px below PCF Control. `design.css?v=20261211o`.
