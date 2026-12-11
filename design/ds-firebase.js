@@ -18,7 +18,8 @@
   let ready=null,unsubs=[],explicitOut=false;
 
   /* Design view of a Machine account. Defaults: team = first word of the name when it is one of the Design/Tooling
-     names in the lists; roles from Machine (admin, supervisor; design/tooling = team member, or registrar without a team) */
+     names in the lists; roles from Machine (admin, supervisor; design/tooling = registrar) plus team member for anyone of those with a team,
+     so a team person who is also an admin still gets งานของฉัน and ลงวันทำงาน */
   function teamNames(){const L=M.kv.lists?P(M.kv.lists):(typeof DEF_LISTS!=='undefined'?DEF_LISTS:{});
     return [...(L.design||[]),...(L.tooling||[]),...(L.support||[])].filter(n=>n&&n!=='-'&&n!=='All');}
   function merged(code){
@@ -26,7 +27,7 @@
     const first=String(u.name||'').trim().split(/\s+/)[0].toLowerCase();
     const team=o.team!==undefined?o.team:(teamNames().find(n=>n.toLowerCase()===first)||'');
     const roles=o.roles||[...(r.includes('admin')?['admin']:[]),...(r.includes('supervisor')?['supervisor']:[]),
-      ...(r.some(x=>x==='design'||x==='tooling')?[team?'member':'registrar']:[])];
+      ...(team&&r.some(x=>['admin','supervisor','design','tooling'].includes(x))?['member']:r.some(x=>x==='design'||x==='tooling')?['registrar']:[])];
     return {name:u.name||code,grade:o.grade??u.grade??'',position:o.position??u.position??'',team,roles:roles.length?roles:['viewer'],
       active:u.active!==false,locked:false,fails:0,mustChange:false,demo:false,lastLogin:u.lastLogin||''};
   }
@@ -183,7 +184,11 @@
     const h=$('#dsHome');if(h){h.innerHTML=ico('home');h.title='กลับหน้าหลัก';h.setAttribute('aria-label','กลับหน้าหลัก');}
     let v=null;try{v=localStorage.getItem('ds-nav');}catch(_){}setNav(v==='off');
     const b=$('#navTg');if(b)b.onclick=()=>setNav(!document.documentElement.classList.contains('nav-off'));
-    if(typeof renderShell==='function'){const orig=renderShell;renderShell=function(){const r=orig.apply(this,arguments);chrome();return r;};}
+    if(typeof renderShell==='function'){const orig=renderShell;let landed=false;renderShell=function(){
+      // first page after sign-in (Machine account or saved session) lands where the PIN login lands (finishLogin):
+      // team people start on งานของฉัน, which opens ลงวันทำงาน once a day
+      if(!landed&&typeof ME!=='undefined'&&ME){landed=true;if(!location.hash&&curView==='home'&&(has('member')||has('registrar')||has('supervisor')))curView='mine';}
+      const r=orig.apply(this,arguments);chrome();return r;};}
     chrome();
   });
 })();

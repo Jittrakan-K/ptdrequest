@@ -6,7 +6,7 @@
 const fs=require('fs'),path=require('path');
 const SRC='https://raw.githubusercontent.com/sutthipongm57-ctr/pt-job-request/main/index.html';
 const OUT=path.join(__dirname,'..','design','index.html');
-const V='20261211k';   // bump with design/design.css or design/ds-firebase.js
+const V='20261211m';   // bump with design/design.css or design/ds-firebase.js
 const patch=s=>{
   const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error('Design app changed, patch not found: '+a);s=s.replace(a,b);};
   rep('</head>',`<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="../shared/tokens.css?v=20261208c">\n<link rel="stylesheet" href="../shared/theme.css?v=20261204f">\n<link rel="stylesheet" href="../shared/chrome.css?v=20261204f">\n<link rel="stylesheet" href="design.css?v=${V}">
