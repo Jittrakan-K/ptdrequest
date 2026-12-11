@@ -475,7 +475,7 @@ h3 .svi{width:19px;height:19px;vertical-align:-3px;color:var(--brand)}
 <link rel="stylesheet" href="../shared/tokens.css?v=20261208c">
 <link rel="stylesheet" href="../shared/theme.css?v=20261204f">
 <link rel="stylesheet" href="../shared/chrome.css?v=20261204f">
-<link rel="stylesheet" href="design.css?v=20261211t">
+<link rel="stylesheet" href="design.css?v=20261211u">
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -483,7 +483,7 @@ h3 .svi{width:19px;height:19px;vertical-align:-3px;color:var(--brand)}
 <script src="../shared/fb.js?v=20261208b"></script>
 <script src="../shared/icons.js?v=20261205i"></script>
 <script src="../shared/chrome.js?v=20261204f"></script>
-<script src="ds-firebase.js?v=20261211t"></script>
+<script src="ds-firebase.js?v=20261211u"></script>
 </head>
 <body>
 <header class="top">
@@ -1280,15 +1280,15 @@ AFTER.list=()=>{
     const rows=filtered();const pages=Math.max(1,Math.ceil(rows.length/PAGE));if(page>=pages)page=pages-1;
     const R=rows.slice(page*PAGE,page*PAGE+PAGE);
     $('#lcount').textContent=`${rows.length} งาน${LF.fin?` · ปิดงานเดือน ${MONTH_TH[LF.fin]}`:''}${LF.person?` · ผู้รับผิดชอบ: ${LF.person}`:''}${LF.jt?` · Job Type: ${LF.jt}`:''}${LF.subJob?` · ${LF.subJob}`:''}${LF.cost?' · มีค่าใช้จ่าย':''}${LF.rg?` · เส้นทาง: ${({make:'ทำเอง',buy:'สั่งทำ',mix:'สั่ง Mat มาทำเอง'})[LF.rg]}`:''}${LF.r6?` · ${ROUTES[LF.r6]?ROUTES[LF.r6][0]:''}`:''}`;
-    $('#lbox').innerHTML=rows.length?`<div class="tw"><table><thead><tr><th>Request No.</th><th>รายละเอียด</th><th>หน่วยงาน / Category</th><th>Job Type</th><th>LV.</th><th>Design / Tooling</th><th>Sub Status</th><th>ความคืบหน้า</th><th class="num">SS. Finish Plan</th></tr></thead><tbody>${R.map(j=>`
+    $('#lbox').innerHTML=rows.length?`<div class="tw"><table><thead><tr><th>Request No.</th><th>รายละเอียด</th><th>หน่วยงาน / Category</th><th>Job Type</th><th>LV.</th><th>Design / Tooling</th><th>สถานะ</th><th class="num">SS. Finish Plan</th></tr></thead><tbody>${R.map(j=>`
       <tr class="click" data-open="${j.id}"><td class="id">${esc(j.no)}<div class="m">${regLabel(j.reg)}${j.section?` · ${esc(j.section==='S1'?'ต้นเดือน':j.section==='S2'?'ปลายเดือน':j.section==='S0'?'ยกมา':j.section)}`:''}</div></td>
       <td><div class="clamp">${esc(j.detail)}</div></td>
       <td style="white-space:nowrap">${esc(j.dept)}${j.process?`<div class="m">${esc(j.process)}</div>`:''}<div class="m">${esc(j.cat)}</div></td>
       <td><b>${esc(j.jobType)}</b><div class="m">${esc(j.subJob)}</div></td>
       <td>${lvChip(j.lv)}</td>
       <td style="white-space:nowrap">${esc(j.design)}<div class="m">${esc(j.tooling)}${j.support&&j.support!=='-'?` · ช่วย: ${esc(j.support)}`:''}</div></td>
-      <td>${stChip(j)}<div class="m" style="white-space:nowrap">${esc(j.subStatus)}</div></td>
-      <td>${prog(j)}${(()=>{const p=stepPos(j);return p.k!=null&&!['Cancel','Pending'].includes(j.subStatus)?`<div class="m">ขั้น ${p.k}/${p.n}</div>`:''})()}</td>
+      <td class="stp">${stProg(j,(p=>p.k!=null&&!['Cancel','Pending'].includes(j.subStatus)?`ขั้น ${p.k}/${p.n}`:'')(stepPos(j)))}</td>
+      
       <td class="num ${overdue(j)?'over':''}">${fmtD(j.planDate)}${isActive(j)&&daysLeft(j)!=null?`<div class="m">${daysLeft(j)<0?`เลย ${-daysLeft(j)} วัน`:`อีก ${daysLeft(j)} วัน`}</div>`:''}</td></tr>`).join('')}</tbody></table></div>
       ${pages>1?`<div class="pager"><button class="btn sm" id="pp" ${page===0?'disabled':''}>‹ ก่อนหน้า</button> หน้า ${page+1} / ${pages} <button class="btn sm" id="pn" ${page>=pages-1?'disabled':''}>ถัดไป ›</button></div>`:''}`:`<p class="empty">ไม่พบงานตามเงื่อนไข</p>`;
     bindOpen($('#lbox'));
@@ -2476,7 +2476,7 @@ function vMine(){
     const od=mine.filter(overdue).length,soon=mine.filter(j=>{const d=daysLeft(j);return isActive(j)&&d!=null&&d>=0&&d<=7;}).length;
     parts.push(`<div class="card"><div class="row between"><h3 style="margin:0">งานของฉัน (${esc(u.team)}) · ${mine.length} งาน</h3><span class="m">${od?`<b class="over">เลยกำหนด ${od}</b> · `:''}ใกล้กำหนด ${soon}</span></div>
       <p class="m">เรียงตามกำหนดเสร็จ · คลิกงานเพื่ออัปเดตขั้นตอน คอมเมนต์ หรือแนบไฟล์</p>
-      ${mine.length?`<div class="tw"><table><thead><tr><th>Request No.</th><th>รายละเอียด</th><th>บทบาท</th><th>ขั้นตอน</th><th>เป้าขั้นนี้</th><th>ความคืบหน้า</th><th class="num">กำหนดเสร็จ</th></tr></thead><tbody>${mine.map(j=>`<tr class="click" data-open="${j.id}"><td class="id">${esc(j.no)}<div>${lvChip(j.lv)}</div></td><td><div class="clamp">${esc(j.detail)}</div></td><td class="m">${[j.design===u.team?'Design':'',j.tooling===u.team?'Tooling':'',j.support===u.team?'Support':''].filter(Boolean).join(', ')}</td><td>${stChip(j)}<div class="m">${esc(j.subStatus)}</div></td><td>${(()=>{const p=curPhase(j);return p?`<span class="chip ${p.state==='over'?'bad':p.state==='queued'?'warn':p.running?'info':''}">${p.state==='over'?`เกิน ${Math.round((p.used-p.target)*10)/10} วัน`:p.state==='queued'?'รอกดเริ่ม':p.running?`เหลือ ${p.left} วัน`:`พัก · ใช้ ${p.used} วัน`}</span><div class="m">${p.t} ≤ ${p.target} วัน</div>`:'<span class="m">–</span>';})()}</td><td>${prog(j)}</td><td class="num ${overdue(j)?'over':''}">${fmtD(j.planDate)}${daysLeft(j)!=null?`<div class="m">${daysLeft(j)<0?`เลย ${-daysLeft(j)} วัน`:`อีก ${daysLeft(j)} วัน`}</div>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">ไม่มีงานค้าง</p>'}</div>`);}
+      ${mine.length?`<div class="tw"><table><thead><tr><th>Request No.</th><th>รายละเอียด</th><th>บทบาท</th><th>สถานะ</th><th>เป้าขั้นนี้</th><th class="num">กำหนดเสร็จ</th></tr></thead><tbody>${mine.map(j=>`<tr class="click" data-open="${j.id}"><td class="id">${esc(j.no)}<div>${lvChip(j.lv)}</div></td><td><div class="clamp">${esc(j.detail)}</div></td><td class="m">${[j.design===u.team?'Design':'',j.tooling===u.team?'Tooling':'',j.support===u.team?'Support':''].filter(Boolean).join(', ')}</td><td class="stp">${stProg(j)}</td><td>${(()=>{const p=curPhase(j);return p?`<span class="chip ${p.state==='over'?'bad':p.state==='queued'?'warn':p.running?'info':''}">${p.state==='over'?`เกิน ${Math.round((p.used-p.target)*10)/10} วัน`:p.state==='queued'?'รอกดเริ่ม':p.running?`เหลือ ${p.left} วัน`:`พัก · ใช้ ${p.used} วัน`}</span><div class="m">${p.t} ≤ ${p.target} วัน</div>`:'<span class="m">–</span>';})()}</td><td class="num ${overdue(j)?'over':''}">${fmtD(j.planDate)}${daysLeft(j)!=null?`<div class="m">${daysLeft(j)<0?`เลย ${-daysLeft(j)} วัน`:`อีก ${daysLeft(j)} วัน`}</div>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">ไม่มีงานค้าง</p>'}</div>`);}
   if(isToolMember()||(has('supervisor')&&toolPool().length))parts.splice(has('supervisor')?1:0,0,poolCard());
   if(has('registrar')){const my=DB.jobs.filter(j=>j.registeredBy===u.code).sort((a,b)=>b.ord-a.ord);const ret=my.filter(j=>j.screen==='returned');
     parts.push(`<div class="card"><div class="row between"><h3 style="margin:0">งานที่ฉันลงทะเบียน (${my.length})</h3><a class="btn sm pri" href="#new">➕ ลงทะเบียนงานใหม่</a></div>
