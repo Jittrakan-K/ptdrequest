@@ -105,8 +105,9 @@ service cloud.firestore {
       allow read: if isActive();
       allow write: if (doc.matches('md__.*') && !doc.matches('md__csa__.*') && isStaff())
         || (doc.matches('ds__.*') && !doc.matches('ds__x__.*') && isDesignStaff())
-        || (doc.matches('ds__x__.*') && doc != 'ds__x__acct' && isDesignWriter())
-        || (doc == 'ds__x__acct' && isDesignAdmin())
+        || (doc.matches('ds__x__.*') && !(doc in ['ds__x__acct', 'ds__x__layout']) && isDesignWriter())
+        // accounts and the page layout (layout mode) are for Design admins only
+        || (doc in ['ds__x__acct', 'ds__x__layout'] && isDesignAdmin())
         || (doc.matches('ws__.*') && isAdmin());
       // filed Check Sheet copies: any staff member files one, only a supervisor/admin removes it, nobody edits it
       allow create: if doc.matches('md__csa__.*') && isStaff();
