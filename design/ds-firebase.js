@@ -3,7 +3,8 @@
    Loaded before the Design app's own script; tools/sync-design.js makes its rpc() call DSRPC().
    Data: store/ds__x__* documents with app:'dsx' (rules: read = any active user, write = isDesignStaff()).
    Users: the Machine accounts (users collection) are the Design user list; Design-only settings a Design admin
-   changes (roles, team name, grade, position) are kept per employee code in store/ds__x__acct.
+   changes (roles, team name, grade, position) are kept per employee code in store/ds__x__acct, and those Design
+   roles also decide who may save Design data and who may change accounts (firestore.rules isDesignWriter/isDesignAdmin).
    Values are kept as JSON text because Firestore cannot hold nested arrays (the order list is rows of arrays).
    shortcut: the order list is one document (Firestore max 1 MiB); split it if it ever grows past ~900 KB. */
 (function(){
@@ -42,7 +43,7 @@
         snap.forEach(d=>{const x=d.data();
           if(x.key==='kv')kv[x.k]=x.v;
           else if(x.key==='jobs')Object.entries(x.items||{}).forEach(([id,s])=>jobs.set(id,s));
-          else if(x.key==='acct')Object.entries(x.items||{}).forEach(([c,s])=>ov.set(c,s));});
+          else if(x.key==='acct')Object.entries(x.items||{}).forEach(([c,s])=>ov.set(c,typeof s==='string'?s:J(s)));});
         jobs.forEach((s,id)=>{if(M.jobs.get(id)!==s)dirty.jobs.add(id);});
         M.jobs.forEach((_,id)=>{if(!jobs.has(id))dirty.jobs.add(id);});
         new Set([...Object.keys(M.kv),...Object.keys(kv)]).forEach(k=>{if(M.kv[k]!==kv[k])dirty.kv.add(k);});
@@ -76,7 +77,7 @@
   const delItem=(d,id)=>col.doc(d).update(new FB.FP('items',id),FB.FV.delete()).catch(e=>{if(!/not-found/.test(e.code||''))fail(e);});
   // only the Design settings of an existing Machine account are kept; accounts themselves are made in Machine
   const saveUser=u=>!M.mu.has(u.code)?Promise.resolve():col.doc('ds__x__acct').set({app:APP,key:'acct',
-    items:{[u.code]:J({roles:u.roles,team:u.team||'',grade:u.grade||'',position:u.position||''})}},{merge:true}).catch(fail);
+    items:{[u.code]:{roles:u.roles,team:u.team||'',grade:u.grade||'',position:u.position||''}}},{merge:true}).catch(fail);   // a plain map: firestore.rules reads the roles
   const saveKv=kv=>Promise.all(Object.entries(kv).map(([k,v])=>col.doc('ds__x__kv__'+k).set({app:APP,key:'kv',k,v:J(v??null)}))).catch(fail);
 
   function snapshot(){
@@ -147,8 +148,9 @@
   window.DSRPC=(fn,args)=>{const h=H[fn];if(!h)return Promise.reject(new Error('unknown call '+fn));return h(args||{});};
   window.DS={saveJobs,saveKv,listen,M};   // used by migrate.html
 
-  // the logout button (not the idle timer) also signs out of Machine
-  document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#lgOut'))explicitOut=true;},true);
+  // the logout button (not the idle timer) also signs out of Machine; แก้ไข on the user page scrolls up to its form
+  document.addEventListener('click',e=>{if(!e.target.closest)return;if(e.target.closest('#lgOut'))explicitOut=true;
+    if(e.target.closest('[data-ue]'))setTimeout(()=>{const f=document.getElementById('uForm');if(f)f.scrollIntoView({behavior:'smooth',block:'start'});},80);},true);
 
   // already signed in on Machine: open Design without asking again; signed out elsewhere: leave Design too
   authReady.then(()=>{

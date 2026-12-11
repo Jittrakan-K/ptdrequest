@@ -22,6 +22,14 @@ service cloud.firestore {
     function isStaff() { return isActive() && me().roles.hasAny(['tech', 'supervisor', 'admin']); }
     function isSupervisor() { return isActive() && me().roles.hasAny(['supervisor', 'admin']); }
     function isDesignStaff() { return isActive() && me().roles.hasAny(['design', 'tooling', 'supervisor', 'admin']); }
+    // Design app (design/): its own roles per employee code, set by a Design admin in store/ds__x__acct
+    function dsAcctPath() { return /databases/$(database)/documents/store/ds__x__acct; }
+    function dsRoles() {
+      return exists(dsAcctPath()) && authCode() in get(dsAcctPath()).data.get('items', {})
+        ? get(dsAcctPath()).data.items[authCode()].get('roles', []) : [];
+    }
+    function isDesignWriter() { return isDesignStaff() || (isActive() && dsRoles().hasAny(['admin', 'supervisor', 'member', 'registrar'])); }
+    function isDesignAdmin() { return isAdmin() || (isActive() && dsRoles().hasAny(['admin'])); }
     function setupOpen() { return !exists(cfgPath()) || get(cfgPath()).data.get('setupDone', false) != true; }
     function maxFailCfg() { return exists(cfgPath()) ? get(cfgPath()).data.get('maxFail', 5) : 5; }
     function isAdminCode(c) { return c == '20523' || (exists(userPath(c)) && 'admin' in get(userPath(c)).data.get('roles', [])); }
@@ -96,7 +104,9 @@ service cloud.firestore {
     match /store/{doc} {
       allow read: if isActive();
       allow write: if (doc.matches('md__.*') && !doc.matches('md__csa__.*') && isStaff())
-        || (doc.matches('ds__.*') && isDesignStaff())
+        || (doc.matches('ds__.*') && !doc.matches('ds__x__.*') && isDesignStaff())
+        || (doc.matches('ds__x__.*') && doc != 'ds__x__acct' && isDesignWriter())
+        || (doc == 'ds__x__acct' && isDesignAdmin())
         || (doc.matches('ws__.*') && isAdmin());
       // filed Check Sheet copies: any staff member files one, only a supervisor/admin removes it, nobody edits it
       allow create: if doc.matches('md__csa__.*') && isStaff();
