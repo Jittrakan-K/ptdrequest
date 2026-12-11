@@ -1,4 +1,5 @@
 /* One-time (re-runnable) copy of the Design app's data from its old Supabase database into Firestore (design/ds-firebase.js layout).
+   Jobs and settings only: the old Design accounts are dropped, people sign in with their Machine account.
    Needs: signed in here with a Machine account that may write Design data, and any account + PIN of the old Design system. */
 const SUPA={url:'https://zzqdbpxvjtregxwuqnbg.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp6cWRicHh2anRyZWd4d3VxbmJnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMjMxNTEsImV4cCI6MjExMTU5OTE1MX0.jvUgSEbiP6t0fAu6CD_7R0Chotdu1LV_FKUqnTQXt94'};
 /* same PIN hash as the Design app (its server compares hashes, never the PIN) */
@@ -15,11 +16,10 @@ $('#f').onsubmit=async e=>{e.preventDefault();const b=$('#go'),code=$('#c').valu
     say('เข้าสู่ระบบ Design เดิม…');const r=await rpc('pt_login',{p_code:code,p_hash:hashPin(code,pin)});$('#p').value='';
     if(r.error)throw new Error(r.error);
     const d=await rpc('pt_load',{p_token:r.token});rpc('pt_logout',{p_token:r.token}).catch(()=>{});
-    const jobs=d.jobs||[],users=d.users||[],kv={};Object.entries(d.kv||{}).forEach(([k,v])=>{if(!k.includes(':'))kv[k]=v;});
-    say(`พบ ${jobs.length} งาน, ${users.length} ผู้ใช้, ${Object.keys(kv).length} ชุดการตั้งค่า`);
+    const jobs=d.jobs||[],kv={};Object.entries(d.kv||{}).forEach(([k,v])=>{if(!k.includes(':'))kv[k]=v;});
+    say(`พบ ${jobs.length} งาน, ${Object.keys(kv).length} ชุดการตั้งค่า (ไม่ย้ายบัญชีผู้ใช้ ใช้บัญชี Machine แทน)`);
     say('กำลังบันทึก…');
     await DS.saveJobs(jobs);await DS.saveKv(kv);
-    for(const u of users){const x={...u};delete x.fails;x.locked=false;await DS.saveUser(x);}
     say('เสร็จแล้ว เปิดระบบ Design ได้ที่ ../design/ ด้วยบัญชี Machine');
   }catch(err){say('ไม่สำเร็จ: '+(err.message==='NO_PERMISSION'?'บัญชี Machine นี้ไม่มีสิทธิ์บันทึกข้อมูล Design':err.message));}
   b.disabled=false;};

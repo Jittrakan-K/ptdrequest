@@ -22,7 +22,7 @@ a{color:var(--accent)}
 <body>
 <main>
   <h1>ย้ายข้อมูล Design มาที่ระบบนี้</h1>
-  <p>คัดลอกงาน รายชื่อผู้ใช้ Design และการตั้งค่าทั้งหมดจากฐานข้อมูลเดิมของระบบ Design (Supabase) มาเก็บที่นี่ ทำซ้ำได้ ข้อมูลที่ย้ายแล้วจะถูกเขียนทับด้วยข้อมูลล่าสุดจากฐานเดิม</p>
+  <p>คัดลอกงานและการตั้งค่าทั้งหมดจากฐานข้อมูลเดิมของระบบ Design (Supabase) มาเก็บที่นี่ บัญชีผู้ใช้ของระบบ Design เดิมไม่ถูกย้าย ทุกคนใช้บัญชี Machine แทน ทำซ้ำได้ ข้อมูลที่ย้ายแล้วจะถูกเขียนทับด้วยข้อมูลล่าสุดจากฐานเดิม</p>
   <div id="who"></div>
   <form id="f" hidden>
     <label for="c">รหัสพนักงานของระบบ Design เดิม</label><input id="c" inputmode="numeric" autocomplete="off" required>
@@ -36,7 +36,7 @@ a{color:var(--accent)}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="../shared/firebase-config.js?v=20261204f"></script>
 <script src="../shared/fb.js?v=20261208b"></script>
-<script src="ds-firebase.js?v=20261211b"></script>
-<script src="migrate.js?v=20261211b"></script>
+<script src="ds-firebase.js?v=20261211c"></script>
+<script src="migrate.js?v=20261211c"></script>
 </body>
 </html>
