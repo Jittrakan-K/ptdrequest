@@ -5,6 +5,10 @@ const whoT=w=>w?'ช่าง':'Operator';
 const ZONES={A:'Ferrule Production Area',B:'Optical (Fiber) Production Area',E:'Motor Production Area'};
 const ZSHORT={A:'Ferrule',B:'Optical',E:'Motor'};
 const ZDEPT={A:'Ferrule Production',B:'Optical Production',E:'Motor Production'};
+/* repair form "พื้นที่" options (machine groups from AREAS in data.js): one department's areas, or every department in groups; value "z|area" */
+const areaOpts=d=>{const zs=Object.keys(ZDEPT).filter(z=>!d||ZDEPT[z]===d),
+ grp=z=>[...(AREAS[z]||[]).map(x=>x[0]),'อื่นๆ'].map(n=>[n,ASSETS.filter(a=>a.z===z&&a.area===n).length]).filter(x=>x[1]).map(([n,c])=>`<option value="${z}|${esc(n)}">${esc(n)} (${c})</option>`).join('');
+ return '<option value="">ทุกพื้นที่</option>'+(zs.length===1?grp(zs[0]):zs.map(z=>`<optgroup label="${esc(ZDEPT[z])}">${grp(z)}</optgroup>`).join(''));};
 const USER_DEPTS=['Production Technology','Ferrule Production','Optical Production','Motor Production','อื่นๆ'];
 const PROD_DEPTS=['Ferrule Production','Optical Production','Motor Production'];
 const deptName=d=>String(d||'').replace(/^\d+\s+/,''); // older jobs stored '01 Ferrule Production'
@@ -450,8 +454,8 @@ function vNew(){
       <label><span>ชื่อผู้แจ้ง <b class="req">*</b></span><input type="text" name="reqName" autocomplete="off" maxlength="80" placeholder="เช่น สมชาย ใจดี"><em class="ferr"></em></label>
       <label><span>วันเวลาที่แจ้ง <b class="req">*</b></span><input type="datetime-local" name="repAt" value="${now()}"><em class="ferr"></em></label></div></div>
      <div class="sec"><h2><span class="sn">2</span>เครื่องจักร</h2><div class="g2">
-      <label><span>พื้นที่</span><select name="zone"><option value="">ทุกพื้นที่</option>${Object.entries(ZONES).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
       <label><span>แผนก</span><select name="dept"><option value="">เลือกแผนก</option>${[...new Set(Object.values(ZDEPT))].map(d=>`<option>${esc(d)}</option>`).join('')}</select></label>
+      <label><span>พื้นที่</span><select name="area">${areaOpts('')}</select></label>
       <label class="full"><span>รหัส / ชื่อเครื่อง <b class="req">*</b></span><div class="cbx"><input type="text" name="mq" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mList" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" placeholder="พิมพ์รหัสหรือชื่อเครื่อง เช่น CTS-009 หรือ PAIL"><input type="hidden" name="machine"><ul id="mList" class="cblist" role="listbox" aria-label="เครื่องจักรที่ตรงกับที่พิมพ์" hidden></ul></div><em class="ferr"></em></label></div>
       <div class="note minfo-bar" id="minfo">ยังไม่ได้เลือกเครื่อง</div></div>
     </div>
@@ -491,14 +495,15 @@ function bindNew(){
  const mFrom=()=>AMAP[frm.machine.value]||null; // exact id: "BPM-001" and "BPM-001 (Motor)" are different machines
  /* machine field: type an id or a name, pick from the matches (area/department narrow the list) */
  const mq=frm.mq,mL=$('#mList'),mLabel=a=>a.id+'  '+a.name;let mHits=[],mAct=-1;
- const inScope=a=>{const z=frm.zone.value,d=frm.dept.value;return (!z||a.z===z)&&(!d||ZDEPT[a.z]===d);};
+ const inScope=a=>{const ar=frm.area.value,d=frm.dept.value;return (!d||ZDEPT[a.z]===d)&&(!ar||a.z+'|'+a.area===ar);};
+ const setArea=v=>{frm.area.innerHTML=areaOpts(frm.dept.value);frm.area.value=v;if(frm.area.value!==v)frm.area.value='';}; // area list follows the department
  const mOpen=on=>{mL.hidden=!on;mq.setAttribute('aria-expanded',on?'true':'false');if(!on){mAct=-1;mq.removeAttribute('aria-activedescendant');}};
  const mPaint=()=>{mL.querySelectorAll('[role=option]').forEach((li,i)=>{li.classList.toggle('act',i===mAct);li.setAttribute('aria-selected',i===mAct?'true':'false');});
   const li=mL.children[mAct];if(li&&li.id){mq.setAttribute('aria-activedescendant',li.id);li.scrollIntoView({block:'nearest'});}};
  const mList=()=>{const q=mq.value.trim().toLowerCase(),rk=a=>{const i=a.id.toLowerCase(),n=a.name.toLowerCase();return !q?3:i===q?0:i.startsWith(q)?1:i.includes(q)?2:n.includes(q)?4:(i+' '+n).includes(q)?5:9;};
   mHits=ASSETS.filter(inScope).map(a=>[rk(a),a]).filter(x=>x[0]<9).sort((x,y)=>x[0]-y[0]||x[1].id.localeCompare(y[1].id)).slice(0,60).map(x=>x[1]);mAct=mHits.length&&q?0:-1;
-  mL.innerHTML=mHits.length?mHits.map((a,i)=>`<li role="option" id="mo${i}" data-id="${esc(a.id)}" aria-selected="false"><b>${esc(a.id)}</b><span>${esc(a.name)}</span><small>${esc(ZDEPT[a.z]||ZONES[a.z]||'')}</small></li>`).join('')
-   :`<li class="cbnone" role="presentation">ไม่พบเครื่องที่ตรงกับ "${esc(mq.value.trim())}"${frm.zone.value||frm.dept.value?' ในพื้นที่/แผนกที่เลือก':''}</li>`;mOpen(true);mPaint();};
+  mL.innerHTML=mHits.length?mHits.map((a,i)=>`<li role="option" id="mo${i}" data-id="${esc(a.id)}" aria-selected="false"><b>${esc(a.id)}</b><span>${esc(a.name)}</span><small>${esc(ZSHORT[a.z]||'')} · ${esc(a.area)}</small></li>`).join('')
+   :`<li class="cbnone" role="presentation">ไม่พบเครื่องที่ตรงกับ "${esc(mq.value.trim())}"${frm.area.value||frm.dept.value?' ในแผนก/พื้นที่ที่เลือก':''}</li>`;mOpen(true);mPaint();};
  const mPick=a=>{frm.machine.value=a?a.id:'';mq.value=a?mLabel(a):'';mOpen(false);mq.classList.remove('err');const er=mq.closest('label').querySelector('.ferr');if(er)er.textContent='';sync();};
  mq.addEventListener('input',()=>{frm.machine.value='';mList();}); // typing never jumps the text; a pick (click, Enter, or leaving the field on an exact id) sets the machine
  mq.addEventListener('focus',()=>{if(!frm.machine.value)mList();});
@@ -511,10 +516,10 @@ function bindNew(){
   if(!frm.machine.value&&mq.value.trim()){const a=AMAP[findM(mq.value)]||AMAP[findM(mq.value.split('  ')[0])]||(mHits.length===1?mHits[0]:null);if(a&&inScope(a))mPick(a);}},120));
  const fillM=()=>{const a=mFrom();if(a&&!inScope(a)){frm.machine.value='';mq.value='';lastM=null;}else if(a&&mq.value!==mLabel(a))mq.value=mLabel(a);if(!mL.hidden)mList();};
  let lastM=null;
- const sync=()=>{const a=mFrom();$('#minfo').innerHTML=a?`<b>${esc(a.id)}</b> ${esc(a.name)} · รุ่น ${esc(a.model||'–')}`:(mq.value.trim()?'เลือกเครื่องจากรายการที่ขึ้นมา':'ยังไม่ได้เลือกเครื่อง');
-  if(a&&a!==lastM){frm.zone.value=a.z;frm.dept.value=ZDEPT[a.z]||'';fillM();}lastM=a;suggest();};
- frm.zone.addEventListener('change',()=>{const z=frm.zone.value;if(z)frm.dept.value=ZDEPT[z]||frm.dept.value;fillM();sync();});
- frm.dept.addEventListener('change',()=>{const z=frm.zone.value;if(z&&ZDEPT[z]!==frm.dept.value)frm.zone.value='';fillM();sync();});
+ const sync=()=>{const a=mFrom();$('#minfo').innerHTML=a?`<b>${esc(a.id)}</b> ${esc(a.name)} · รุ่น ${esc(a.model||'–')} · พื้นที่ ${esc(a.area)}`:(mq.value.trim()?'เลือกเครื่องจากรายการที่ขึ้นมา':'ยังไม่ได้เลือกเครื่อง');
+  if(a&&a!==lastM){frm.dept.value=ZDEPT[a.z]||'';setArea(a.z+'|'+a.area);fillM();}lastM=a;suggest();};
+ frm.area.addEventListener('change',()=>{const v=frm.area.value,d=v&&ZDEPT[v.split('|')[0]];if(d&&frm.dept.value!==d){frm.dept.value=d;setArea(v);}fillM();sync();});
+ frm.dept.addEventListener('change',()=>{setArea(frm.area.value);fillM();sync();});
  /* symptom suggestions: what this device typed before, plus earlier jobs (same machine first) */
  const hist=()=>{try{return JSON.parse(localStorage.getItem('md-need-hist')||'[]');}catch(e){return [];}};
  function suggest(){const a=mFrom(),q=frm.reqNeed.value.trim().toLowerCase(),sc={};
