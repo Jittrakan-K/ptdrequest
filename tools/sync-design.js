@@ -6,19 +6,26 @@
 const fs=require('fs'),path=require('path');
 const SRC='https://raw.githubusercontent.com/sutthipongm57-ctr/pt-job-request/main/index.html';
 const OUT=path.join(__dirname,'..','design','index.html');
-const V='20261211e';   // bump with design/design.css or design/ds-firebase.js
+const V='20261211f';   // bump with design/design.css or design/ds-firebase.js
 const patch=s=>{
   const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error('Design app changed, patch not found: '+a);s=s.replace(a,b);};
-  rep('</head>',`<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="design.css?v=${V}">
+  rep('</head>',`<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="../shared/chrome.css?v=20261204f">\n<link rel="stylesheet" href="design.css?v=${V}">
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="../shared/firebase-config.js?v=20261204f"></script>
 <script src="../shared/fb.js?v=20261208b"></script>
+<script src="../shared/icons.js?v=20261205i"></script>
+<script src="../shared/chrome.js?v=20261204f"></script>
 <script src="ds-firebase.js?v=${V}"></script>\n</head>`);
   rep('<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>\n','');
   rep('async function rpc(fn,args){\n','async function rpc(fn,args){if(window.DSRPC)return DSRPC(fn,args);\n');
-  rep('<header class="top">\n  <div class="brand">','<header class="top">\n  <div class="brand"><a class="dshome" href="../index.html" title="กลับหน้าหลัก" aria-label="กลับหน้าหลัก"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></a>');
+  // top bar like Machine: menu toggle, title, icon pill (design/ds-firebase.js fills it after each renderShell)
+  rep('<header class="top">\n  <div class="brand">','<header class="top">\n  <div class="brand"><button class="ib navtg" id="navTg" type="button" aria-controls="nav"></button>');
+  rep('<b>Pro. Technology Dept. Job Request</b><small>ระบบลงทะเบียนและติดตามงาน</small>','<b>Production Technology (Design)</b><small>ระบบลงทะเบียนและติดตามงานออกแบบ</small>');
+  rep('<div class="row" style="gap:8px;align-items:center"><button class="thm" id="thm" title="โหมดกลางคืน / กลางวัน"></button>','<div class="tools"><button class="thm ib" id="thm" title="โหมดกลางคืน / กลางวัน"></button><a class="ib" id="dsHome" href="../index.html"></a>');
+  rep('<nav>','<nav id="nav">');
+  rep('<title>Pro. Technology Dept. Job Request</title>','<title>Design | Production Technology</title>');
   return s;
 };
 (async()=>{
