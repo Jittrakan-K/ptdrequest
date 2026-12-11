@@ -77,6 +77,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-11:** Job Request progress column like the user's other app (user request): the % sits on the first text line (right of a 140px block) with a thin 4px bar under it; in รายการงาน the step "ขั้น n/N" sits on the left of the same line (`main td .pw` rules in `design.css`). Table rows have 13px top/bottom padding. Clamped job descriptions inside `td.id` (คิวงาน) now wrap to 2 lines with … instead of being cut mid-word (the app's `.id` is `nowrap`). `design.css?v=20261211s`.
 - **2026-12-11:** Job Request auto-logout can be turned off like CMMS (user request): จัดการผู้ใช้ → ตั้งค่าการลงทะเบียนและความปลอดภัย has "ไม่ออกจากระบบอัตโนมัติ" (`idleMin` 0), and the app's idle timer skips 0. Two new patches in `tools/sync-design.js`. `?v=20261211r`.
 - **2026-12-11:** Job Request tables (user: unbalanced, รายการงาน spilled out of its card): job IDs in the page font (`main td.id` overrides theme's monospace), cell padding 10px with 4px at the table edges, progress bar max 110px with the % right after it and centred on the first text line, `.clamp` min 180px, รายการงาน Job Type/LV. cells don't wrap. รายการงาน now fits its card from ~1600px wide (still scrolls inside the card at 1366). `design.css?v=20261211q`.
 - **2026-12-11:** ลงทะเบียนงานใหม่: radio circles / tick boxes moved up 1.5px (`#fnew .checks label>input{transform}`) so they line up with the middle of the English labels (measured at 4x: circle centre = digit centre). `design.css?v=20261211p`.
