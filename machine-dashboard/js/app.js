@@ -5,6 +5,10 @@ const whoT=w=>w?'ช่าง':'Operator';
 const ZONES={A:'Ferrule Production Area',B:'Optical (Fiber) Production Area',E:'Motor Production Area'};
 const ZSHORT={A:'Ferrule',B:'Optical',E:'Motor'};
 const ZDEPT={A:'Ferrule Production',B:'Optical Production',E:'Motor Production'};
+/* repair form "พื้นที่" options (machine groups from AREAS in data.js): one department's areas, or every department in groups; value "z|area" */
+const areaOpts=d=>{const zs=Object.keys(ZDEPT).filter(z=>!d||ZDEPT[z]===d),
+ grp=z=>[...(AREAS[z]||[]).map(x=>x[0]),'อื่นๆ'].map(n=>[n,ASSETS.filter(a=>a.z===z&&a.area===n).length]).filter(x=>x[1]).map(([n,c])=>`<option value="${z}|${esc(n)}">${esc(n)} (${c})</option>`).join('');
+ return '<option value="">ทุกพื้นที่</option>'+(zs.length===1?grp(zs[0]):zs.map(z=>`<optgroup label="${esc(ZDEPT[z])}">${grp(z)}</optgroup>`).join(''));};
 const USER_DEPTS=['Production Technology','Ferrule Production','Optical Production','Motor Production','อื่นๆ'];
 const PROD_DEPTS=['Ferrule Production','Optical Production','Motor Production'];
 const deptName=d=>String(d||'').replace(/^\d+\s+/,''); // older jobs stored '01 Ferrule Production'
@@ -83,7 +87,7 @@ function onRemote(){if(showLogin&&!ME){if(lastSetup!==needSetup()){lastSetup=nee
  if(curJob&&!$('#modal').hidden)remoteJob();refreshView();updateBell();checkNew(false);}
 /* someone else saved while this job window has unsaved typing: keep the typing, offer a reload */
 let jobDirty=false;
-document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#mbox')&&!e.target.closest('.stale'))jobDirty=true;},true);
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#mbox')&&!e.target.closest('.stale,[data-nodirty]'))jobDirty=true;},true);
 function remoteJob(){if(!jobDirty||!DB.jobs.some(x=>x.id===curJob))return renderJob();
  if(!$('#mbox .stale'))$('#mbox').insertAdjacentHTML('afterbegin',`<div class="stale" role="status">${ico('alert')}<span>งานนี้มีการอัปเดตจากเครื่องอื่น</span><button type="button" class="btn sm" data-jreload>โหลดข้อมูลใหม่</button></div>`);}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-jreload]'))renderJob();});
@@ -223,7 +227,7 @@ function loginView(){
  if(lgStage==='new'||lgStage==='confirm')body=`<p class="lhi">${lgStage==='new'?'ตั้ง PIN ใหม่ 6 หลัก':'ยืนยัน PIN ใหม่อีกครั้ง'}</p>${dots(lgPin.length)}${kp}<button type="button" class="btn pri wide" id="lgGo" ${lgBusy?'disabled':''}>${lgStage==='new'?'ถัดไป':'ยืนยัน'}</button>`;
  return `<div class="login"><div class="lbox">
   <img src="assets/logo.png" alt="Orbray" class="llogo">
-  <div class="lname">Production Technology<br>Machine</div>
+  <div class="lname">Production Technology<br>CMMS</div>
   <div class="lsub">สำหรับทีมซ่อมบำรุง หัวหน้างาน และผู้ดูแลระบบ</div>
   ${body}${lgMsg?`<div class="lerr">${lgMsg}</div>`:''}
   <button type="button" class="ldemo-t" id="lgHome" style="margin-top:14px">← กลับไปหน้าแจ้งซ่อม</button>
@@ -450,8 +454,8 @@ function vNew(){
       <label><span>ชื่อผู้แจ้ง <b class="req">*</b></span><input type="text" name="reqName" autocomplete="off" maxlength="80" placeholder="เช่น สมชาย ใจดี"><em class="ferr"></em></label>
       <label><span>วันเวลาที่แจ้ง <b class="req">*</b></span><input type="datetime-local" name="repAt" value="${now()}"><em class="ferr"></em></label></div></div>
      <div class="sec"><h2><span class="sn">2</span>เครื่องจักร</h2><div class="g2">
-      <label><span>พื้นที่</span><select name="zone"><option value="">ทุกพื้นที่</option>${Object.entries(ZONES).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
       <label><span>แผนก</span><select name="dept"><option value="">เลือกแผนก</option>${[...new Set(Object.values(ZDEPT))].map(d=>`<option>${esc(d)}</option>`).join('')}</select></label>
+      <label><span>พื้นที่</span><select name="area">${areaOpts('')}</select></label>
       <label class="full"><span>รหัส / ชื่อเครื่อง <b class="req">*</b></span><div class="cbx"><input type="text" name="mq" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mList" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" placeholder="พิมพ์รหัสหรือชื่อเครื่อง เช่น CTS-009 หรือ PAIL"><input type="hidden" name="machine"><ul id="mList" class="cblist" role="listbox" aria-label="เครื่องจักรที่ตรงกับที่พิมพ์" hidden></ul></div><em class="ferr"></em></label></div>
       <div class="note minfo-bar" id="minfo">ยังไม่ได้เลือกเครื่อง</div></div>
     </div>
@@ -491,14 +495,15 @@ function bindNew(){
  const mFrom=()=>AMAP[frm.machine.value]||null; // exact id: "BPM-001" and "BPM-001 (Motor)" are different machines
  /* machine field: type an id or a name, pick from the matches (area/department narrow the list) */
  const mq=frm.mq,mL=$('#mList'),mLabel=a=>a.id+'  '+a.name;let mHits=[],mAct=-1;
- const inScope=a=>{const z=frm.zone.value,d=frm.dept.value;return (!z||a.z===z)&&(!d||ZDEPT[a.z]===d);};
+ const inScope=a=>{const ar=frm.area.value,d=frm.dept.value;return (!d||ZDEPT[a.z]===d)&&(!ar||a.z+'|'+a.area===ar);};
+ const setArea=v=>{frm.area.innerHTML=areaOpts(frm.dept.value);frm.area.value=v;if(frm.area.value!==v)frm.area.value='';}; // area list follows the department
  const mOpen=on=>{mL.hidden=!on;mq.setAttribute('aria-expanded',on?'true':'false');if(!on){mAct=-1;mq.removeAttribute('aria-activedescendant');}};
  const mPaint=()=>{mL.querySelectorAll('[role=option]').forEach((li,i)=>{li.classList.toggle('act',i===mAct);li.setAttribute('aria-selected',i===mAct?'true':'false');});
   const li=mL.children[mAct];if(li&&li.id){mq.setAttribute('aria-activedescendant',li.id);li.scrollIntoView({block:'nearest'});}};
  const mList=()=>{const q=mq.value.trim().toLowerCase(),rk=a=>{const i=a.id.toLowerCase(),n=a.name.toLowerCase();return !q?3:i===q?0:i.startsWith(q)?1:i.includes(q)?2:n.includes(q)?4:(i+' '+n).includes(q)?5:9;};
   mHits=ASSETS.filter(inScope).map(a=>[rk(a),a]).filter(x=>x[0]<9).sort((x,y)=>x[0]-y[0]||x[1].id.localeCompare(y[1].id)).slice(0,60).map(x=>x[1]);mAct=mHits.length&&q?0:-1;
-  mL.innerHTML=mHits.length?mHits.map((a,i)=>`<li role="option" id="mo${i}" data-id="${esc(a.id)}" aria-selected="false"><b>${esc(a.id)}</b><span>${esc(a.name)}</span><small>${esc(ZDEPT[a.z]||ZONES[a.z]||'')}</small></li>`).join('')
-   :`<li class="cbnone" role="presentation">ไม่พบเครื่องที่ตรงกับ "${esc(mq.value.trim())}"${frm.zone.value||frm.dept.value?' ในพื้นที่/แผนกที่เลือก':''}</li>`;mOpen(true);mPaint();};
+  mL.innerHTML=mHits.length?mHits.map((a,i)=>`<li role="option" id="mo${i}" data-id="${esc(a.id)}" aria-selected="false"><b>${esc(a.id)}</b><span>${esc(a.name)}</span><small>${esc(ZSHORT[a.z]||'')} · ${esc(a.area)}</small></li>`).join('')
+   :`<li class="cbnone" role="presentation">ไม่พบเครื่องที่ตรงกับ "${esc(mq.value.trim())}"${frm.area.value||frm.dept.value?' ในแผนก/พื้นที่ที่เลือก':''}</li>`;mOpen(true);mPaint();};
  const mPick=a=>{frm.machine.value=a?a.id:'';mq.value=a?mLabel(a):'';mOpen(false);mq.classList.remove('err');const er=mq.closest('label').querySelector('.ferr');if(er)er.textContent='';sync();};
  mq.addEventListener('input',()=>{frm.machine.value='';mList();}); // typing never jumps the text; a pick (click, Enter, or leaving the field on an exact id) sets the machine
  mq.addEventListener('focus',()=>{if(!frm.machine.value)mList();});
@@ -511,10 +516,10 @@ function bindNew(){
   if(!frm.machine.value&&mq.value.trim()){const a=AMAP[findM(mq.value)]||AMAP[findM(mq.value.split('  ')[0])]||(mHits.length===1?mHits[0]:null);if(a&&inScope(a))mPick(a);}},120));
  const fillM=()=>{const a=mFrom();if(a&&!inScope(a)){frm.machine.value='';mq.value='';lastM=null;}else if(a&&mq.value!==mLabel(a))mq.value=mLabel(a);if(!mL.hidden)mList();};
  let lastM=null;
- const sync=()=>{const a=mFrom();$('#minfo').innerHTML=a?`<b>${esc(a.id)}</b> ${esc(a.name)} · รุ่น ${esc(a.model||'–')}`:(mq.value.trim()?'เลือกเครื่องจากรายการที่ขึ้นมา':'ยังไม่ได้เลือกเครื่อง');
-  if(a&&a!==lastM){frm.zone.value=a.z;frm.dept.value=ZDEPT[a.z]||'';fillM();}lastM=a;suggest();};
- frm.zone.addEventListener('change',()=>{const z=frm.zone.value;if(z)frm.dept.value=ZDEPT[z]||frm.dept.value;fillM();sync();});
- frm.dept.addEventListener('change',()=>{const z=frm.zone.value;if(z&&ZDEPT[z]!==frm.dept.value)frm.zone.value='';fillM();sync();});
+ const sync=()=>{const a=mFrom();$('#minfo').innerHTML=a?`<b>${esc(a.id)}</b> ${esc(a.name)} · รุ่น ${esc(a.model||'–')} · พื้นที่ ${esc(a.area)}`:(mq.value.trim()?'เลือกเครื่องจากรายการที่ขึ้นมา':'ยังไม่ได้เลือกเครื่อง');
+  if(a&&a!==lastM){frm.dept.value=ZDEPT[a.z]||'';setArea(a.z+'|'+a.area);fillM();}lastM=a;suggest();};
+ frm.area.addEventListener('change',()=>{const v=frm.area.value,d=v&&ZDEPT[v.split('|')[0]];if(d&&frm.dept.value!==d){frm.dept.value=d;setArea(v);}fillM();sync();});
+ frm.dept.addEventListener('change',()=>{setArea(frm.area.value);fillM();sync();});
  /* symptom suggestions: what this device typed before, plus earlier jobs (same machine first) */
  const hist=()=>{try{return JSON.parse(localStorage.getItem('md-need-hist')||'[]');}catch(e){return [];}};
  function suggest(){const a=mFrom(),q=frm.reqNeed.value.trim().toLowerCase(),sc={};
@@ -710,10 +715,10 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
   ${T(n-S.all.f,'งาน',isNow?'ยังไม่ปิด':'ค้างข้ามเดือน',isNow?'ณ วันนี้':'ไม่เสร็จภายในเดือน','var(--warn)',null,0)}
   ${T(bd,'งาน','Breakdown (เครื่องหยุด)',n?`${pctT(bd,n)} ของงานที่แจ้ง`:'–','var(--bad)',null,0)}
   ${T(fixL.length?dur(fixA):'–','','เวลาซ่อมเฉลี่ย (MTTR)',fixL.length?`ช่างมาถึง → ปิดงาน · ${fixL.length} งาน`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0)}</div></section>`;
- const NT=CATK.length+1;
+ const NT=CATK.length;
  const head=`<tr class="grp"><th></th><th></th><th colspan="${NT}" class="g">ประเภทงาน</th><th colspan="2" class="g">สถานะ ณ สิ้นเดือน</th><th class="g"></th></tr>
-  <tr><th>แผนก</th><th class="num">งานแจ้ง</th>${CATK.map((c,i)=>`<th class="num ${i?'':'g'}"><i class="tdot" style="background:${CC[c]}"></i>${CSHORT[c]}</th>`).join('')}<th class="num">ยังไม่ระบุ</th><th class="num g">เสร็จ</th><th class="num">ค้าง</th><th class="g">สัดส่วนงานแจ้ง</th></tr>`;
- const tr=(name,x,cls='')=>`<tr class="${cls}"><td>${name}</td><td class="num">${x.n}</td>${x.t.map((v,i)=>`<td class="num ${i?'':'g'} ${v?'':'z'}">${v}</td>`).join('')}<td class="num g">${x.f}</td><td class="num ${x.n-x.f?'opn':'z'}">${x.n-x.f}</td><td class="g"><span class="shr"><span class="lbar"><i style="width:${n?x.n/n*100:0}%"></i></span><b>${pctT(x.n,n)}</b></span></td></tr>`;
+  <tr><th>แผนก</th><th class="num">งานแจ้ง</th>${CATK.map((c,i)=>`<th class="num ${i?'':'g'}"><i class="tdot" style="background:${CC[c]}"></i>${CSHORT[c]}</th>`).join('')}<th class="num g">เสร็จ</th><th class="num">ค้าง</th><th class="g">สัดส่วนงานแจ้ง</th></tr>`;
+ const tr=(name,x,cls='')=>`<tr class="${cls}"><td>${name}</td><td class="num">${x.n}</td>${x.t.slice(0,NT).map((v,i)=>`<td class="num ${i?'':'g'} ${v?'':'z'}">${v}</td>`).join('')}<td class="num g">${x.f}</td><td class="num ${x.n-x.f?'opn':'z'}">${x.n-x.f}</td><td class="g"><span class="shr"><span class="lbar"><i style="width:${n?x.n/n*100:0}%"></i></span><b>${pctT(x.n,n)}</b></span></td></tr>`;
  const cmpRows=[...CATK.map((c,i)=>[CSHORT[c],P.all.t[i],S.all.t[i],CC[c]]),['ยังไม่ระบุ',P.all.t[CATK.length],S.all.t[CATK.length],CC['']]];
  const cmpZ=S.Z.map((x,i)=>[ZDEPT[x.z],P.Z[i].n,x.n]);
  // more repair jobs is worse: an increase is shown in the alert colour, a decrease in green
@@ -739,7 +744,7 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
  <div class="rgrid">${kpi}
  <div class="card"><div class="chd"><div><h2>1. งานแจ้งซ่อมแยกแผนก</h2><p class="m">เฉลี่ย ${(n/days).toFixed(1)} งานต่อวัน · "ค้าง" คืองานที่ยังไม่เสร็จภายในเดือน</p></div></div>
   <div class="tw"><table class="rtab r1 eq"><colgroup><col class="c1"><col span="${NT+3}"><col class="cs"></colgroup><thead>${head}</thead><tbody>${S.Z.map(x=>tr(esc(ZDEPT[x.z]),x)).join('')}${tr('รวม',S.all,'tot')}
-  <tr class="pct"><td>สัดส่วน</td><td></td>${S.all.t.map((v,i)=>`<td class="num ${i?'':'g'}">${pctT(v,n)}</td>`).join('')}<td class="num g">${pctT(S.all.f,n)}</td><td class="num">${pctT(n-S.all.f,n)}</td><td class="g"></td></tr></tbody></table></div></div>
+  <tr class="pct"><td>สัดส่วน</td><td></td>${S.all.t.slice(0,NT).map((v,i)=>`<td class="num ${i?'':'g'}">${pctT(v,n)}</td>`).join('')}<td class="num g">${pctT(S.all.f,n)}</td><td class="num">${pctT(n-S.all.f,n)}</td><td class="g"></td></tr></tbody></table></div></div>
  <div class="rpair"><div class="card"><div class="chd"><div><h2>2. เทียบเดือนก่อน แยกประเภทงาน</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpRows,'ประเภทงาน')}</div></div>
   <div class="card"><div class="chd"><div><h2>3. เทียบเดือนก่อน แยกแผนก</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpZ,'แผนก')}</div></div>
  <div class="card"><div class="chd"><div><h2>4. งานแจ้งและงานที่ปิด รายเดือน ปี ${Y+543}</h2><p class="m">ชี้ที่แท่งเพื่อดูตัวเลข</p></div></div>${ins.some(Boolean)||outs.some(Boolean)?(innerWidth<641?monthChart(ins,outs,360,220,Y):monthChart(ins,outs,640,260,Y)):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
@@ -935,7 +940,7 @@ function captureOpenJobs(){
  ctx.fillText(`ข้อมูล ณ ${thDT(now())}${fil.length?' · '+fil.join(' / '):''}`,padX,padTop+26);
  // right brand tag
  ctx.textAlign='right';ctx.fillStyle=muted;ctx.font=`500 12.5px ${font}`;
- ctx.fillText('Production Technology (Machine)',W-padX,padTop+4);
+ ctx.fillText('Production Technology (CMMS)',W-padX,padTop+4);
  ctx.textAlign='left';
  // 4-dot legend
  const legY=padTop+52;
@@ -1103,11 +1108,12 @@ function bindTpm(){document.querySelectorAll('[data-tp]').forEach(b=>b.onclick=(
 
 /* ================= รูปภาพหน้างาน & Lightbox ================= */
 const PHOTO_CACHE={};
+const phOf=(j,q)=>((PHOTO_CACHE[j.id]&&PHOTO_CACHE[j.id].items)||[]).filter(p=>(p.tag==='quote')===q);
 const photoDT=s=>{if(!s)return '';const d=new Date(s);return isNaN(d)?enDT(s):enDT(loc(d));};
 const CAM_OPT={title:'ถ่ายรูปหน้างาน',prefix:'camera',
  meta:p=>{const m=[];if(p.by)m.push('โดย '+p.by);if(p.at)m.push(photoDT(p.at));if(!m.length&&p.name)m.push(p.name);return m;}};
 function photoBoxHtml(j){
- const st=PHOTO_CACHE[j.id]||{status:'loading',items:[],err:''},items=st.items||[],canAdd=!!(ME&&(isTech()||isSup()));
+ const st=PHOTO_CACHE[j.id]||{status:'loading',items:[],err:''},items=phOf(j,false),canAdd=!!(ME&&(isTech()||isSup()));
  const cnt=st.status==='loading'&&!items.length?'…':`(${items.length})`;
  let body='';
  if(st.status==='loading'&&!items.length)body='<p class="m ph-empty">กำลังโหลดรูปภาพ…</p>';
@@ -1121,7 +1127,7 @@ function photoSec(j){return `<div class="sec ph-sec" id="phBox" data-job="${esc(
 function paintPhotoBox(jobId){
  if(curJob!==jobId||$('#modal').hidden)return;
  const box=$('#phBox'),j=DB.jobs.find(x=>x.id===jobId);if(!box||!j)return;
- box.innerHTML=photoBoxHtml(j);bindPhotoBox(j);
+ box.innerHTML=photoBoxHtml(j);bindPhotoBox(j);paintQuoteBox(j);
 }
 function fetchJobPhotos(jobId){
  const prev=PHOTO_CACHE[jobId];
@@ -1185,7 +1191,72 @@ function bindPhotoBox(j){
     paintPhotoBox(j.id);toast('ลบรูปภาพแล้ว');}catch(err){toast(FB.msg(err));}
    return;}
   const tile=e.target.closest('[data-jlb]');
-  if(tile){const items=(PHOTO_CACHE[j.id]&&PHOTO_CACHE[j.id].items)||[];openLightbox(items,+tile.dataset.jlb);}
+  if(tile)openLightbox(phOf(j,false),+tile.dataset.jlb);
+ };
+}
+
+/* ================= ใบเสนอราคา: images and PDFs stored like job photos, with tag 'quote' ================= */
+const QT_PDF_MAX=700000; // raw PDF bytes: base64 grows it to ~933KB, under the 950KB photo rule and Firestore's 1 MiB document limit
+const fSize=n=>n>=1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB';
+const isPdf=p=>/^data:application\/pdf/.test(p.data||'');
+function quoteBoxHtml(j){
+ const st=PHOTO_CACHE[j.id]||{status:'loading'},items=phOf(j,true),canAdd=canEdit(j);
+ const body=st.status==='loading'&&!items.length?'<p class="m ph-empty">กำลังโหลด…</p>'
+  :!items.length?`<p class="m ph-empty">ยังไม่มีใบเสนอราคา${canAdd?' · แนบได้หลายไฟล์พร้อมกัน หรือเลือกทั้งโฟลเดอร์':''}</p>`
+  :`<div class="ph-grid">${items.map(p=>`<div class="ph-item${isPdf(p)?' qt-pdf':''}">${isPdf(p)
+    ?`<button type="button" class="ph-tile qt-file" data-qpdf="${esc(p.id)}" title="เปิด ${esc(p.name)} · ${esc(photoDT(p.at))}${p.by?' · '+esc(p.by):''}"><b>PDF</b><span>${esc(p.name)}</span></button>`
+    :`<button type="button" class="ph-tile" data-qimg="${esc(p.id)}" aria-label="ดู ${esc(p.name)}"><img src="${p.data}" alt="${esc(p.name)}" loading="lazy"></button>`}${has('admin')?`<button type="button" class="ph-del" data-qdel="${esc(p.id)}" title="ลบไฟล์นี้" aria-label="ลบ ${esc(p.name)}">×</button>`:''}</div>`).join('')}</div>`;
+ return `<div class="ph-hd"><h3>${ico('clip')}ใบเสนอราคา <span class="m ph-cnt">(${items.length})</span></h3>${canAdd?`<div class="ph-acts"><button type="button" class="btn sm ph-btn" data-qpick>${PH_ICO.img}<span>แนบไฟล์ (รูป / PDF)</span></button><button type="button" class="btn sm ph-btn" data-qdir>${ico('open')}<span>เลือกทั้งโฟลเดอร์</span></button><input type="file" id="qtPick" accept="image/*,application/pdf,.pdf" multiple hidden data-nodirty><input type="file" id="qtDir" webkitdirectory multiple hidden data-nodirty></div>`:''}</div>
+  ${canAdd?`<p class="m qt-hint">รูปจะถูกย่อให้เล็กลงอัตโนมัติ · PDF ไม่เกิน ${fSize(QT_PDF_MAX)} ต่อไฟล์ (ถ้าใหญ่กว่านี้ ให้บีบอัด PDF หรือแนบเป็นรูปแทน)</p>`:''}
+  <div class="ph-prog" id="qtProg" role="status" hidden><span id="qtProgT"></span><div class="ph-pbar"><i id="qtProgB"></i></div></div>${body}`;
+}
+// shown once the job needs a quotation, or when files were attached anyway
+const quoteShown=j=>j.route==='buy'||phOf(j,true).length>0;
+function quoteSec(j){return `<div class="sec ph-sec qt-sec" id="qtBox"${quoteShown(j)?'':' hidden'}>${quoteBoxHtml(j)}</div>`;}
+function paintQuoteBox(j){const box=$('#qtBox');if(!box)return;box.hidden=!quoteShown(j);box.innerHTML=quoteBoxHtml(j);bindQuoteBox(j);}
+function readQuote(file){
+ if(/^image\//i.test(file.type))return FB.photos.compress(file);
+ if(file.type!=='application/pdf'&&!/\.pdf$/i.test(file.name))return Promise.reject(new Error('รองรับเฉพาะรูปภาพหรือ PDF'));
+ if(file.size>QT_PDF_MAX)return Promise.reject(new Error(`${file.name} ใหญ่ ${fSize(file.size)} เกิน ${fSize(QT_PDF_MAX)}`));
+ return new Promise((ok,no)=>{const r=new FileReader();r.onerror=()=>no(new Error('อ่านไฟล์ '+file.name+' ไม่ได้'));
+  r.onload=()=>ok({name:file.name.slice(0,160),data:String(r.result).replace(/^data:[^;,]*/,'data:application/pdf')});r.readAsDataURL(file);});
+}
+function openPdf(p){
+ const b=atob(p.data.split(',')[1]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
+ const url=URL.createObjectURL(new Blob([a],{type:'application/pdf'}));
+ if(!window.open(url,'_blank')){const l=document.createElement('a');l.href=url;l.download=p.name||'quotation.pdf';l.click();}
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+function bindQuoteBox(j){
+ const box=$('#qtBox');if(!box)return;
+ let busy=false;
+ const setProg=(txt,pct)=>{const p=box.querySelector('#qtProg');if(!p)return;p.hidden=!txt;if(txt){box.querySelector('#qtProgT').textContent=txt;box.querySelector('#qtProgB').style.width=(pct||0)+'%';}};
+ const upload=async list=>{
+  // a folder can hold anything: keep images and PDFs, skip the rest
+  const files=[...(list||[])].filter(f=>/^image\//i.test(f.type)||f.type==='application/pdf'||/\.pdf$/i.test(f.name)),skip=(list||[]).length-files.length;
+  const u=meUser();if(busy||!u)return;
+  if(!files.length){toast('ไม่พบไฟล์รูปภาพหรือ PDF');return;}
+  busy=true;box.querySelectorAll('[data-qpick],[data-qdir]').forEach(b=>b.disabled=true);
+  const by=tName(u)||u.name||u.code,errs=[];let ok=0;
+  if(!PHOTO_CACHE[j.id])PHOTO_CACHE[j.id]={status:'ok',items:[],err:''};
+  for(let i=0;i<files.length;i++){
+   setProg(`กำลังอัปโหลด ${i+1}/${files.length}…`,Math.round((i+1)/files.length*100));
+   try{const f=await readQuote(files[i]);const rec=await FB.photos.add({jobId:j.id,data:f.data,name:f.name,at:new Date().toISOString(),by,tag:'quote'});PHOTO_CACHE[j.id].items.push(rec);ok++;}
+   catch(e){errs.push(e.message&&/[฀-๿]/.test(e.message)?e.message:FB.msg(e));}
+  }
+  busy=false;paintQuoteBox(j);
+  const extra=[errs.length?`ไม่สำเร็จ ${errs.length} ไฟล์ (${errs[0]})`:'',skip?`ข้าม ${skip} ไฟล์ที่ไม่ใช่รูป/PDF`:''].filter(Boolean).join(' · ');
+  toast((ok?`แนบใบเสนอราคาแล้ว ${ok} ไฟล์`:'แนบไฟล์ไม่สำเร็จ')+(extra?' · '+extra:''));
+ };
+ [['#qtPick','[data-qpick]'],['#qtDir','[data-qdir]']].forEach(([inp,btn])=>{const el=box.querySelector(inp),b=box.querySelector(btn);if(!el||!b)return;
+  b.onclick=()=>{if(!busy)el.click();};el.onchange=e=>{const f=[...e.target.files];e.target.value='';upload(f);};});
+ box.onclick=async e=>{
+  const items=phOf(j,true),find=id=>items.find(p=>p.id===id);
+  const pdf=e.target.closest('[data-qpdf]');if(pdf){const p=find(pdf.dataset.qpdf);if(p)openPdf(p);return;}
+  const img=e.target.closest('[data-qimg]');if(img){const ims=items.filter(p=>!isPdf(p));openLightbox(ims,ims.findIndex(p=>p.id===img.dataset.qimg));return;}
+  const del=e.target.closest('[data-qdel]');
+  if(del&&has('admin')){if(!await askDialog('<p>ลบไฟล์นี้ออกจากใบเสนอราคา?</p>','ลบไฟล์'))return;
+   try{await FB.photos.del(del.dataset.qdel);PHOTO_CACHE[j.id].items=PHOTO_CACHE[j.id].items.filter(p=>p.id!==del.dataset.qdel);paintQuoteBox(j);toast('ลบไฟล์แล้ว');}catch(err){toast(FB.msg(err));}}
  };
 }
 
@@ -1209,6 +1280,7 @@ function renderJob(){const j=DB.jobs.find(x=>x.id===curJob);if(!j){closeJob();re
  ${photoSec(j)}
  <div class="sec" style="border-color:var(--accent-line)"><div class="row between"><h3>ขั้นตอนงาน</h3>${undoOf(j)&&canEdit(j)?`<button class="btn sm" type="button" data-undo>${ico('undo')}ย้อนกลับขั้นตอนล่าสุด</button>`:''}</div><ol class="steps">${steps}</ol>${stepOpen?stepDetail(j,stepOpen):`<p class="m shint">กดที่ขั้นตอนที่ทำแล้วเพื่อดูข้อมูลที่บันทึกไว้</p>`}</div>
  ${k&&k!=='M1'?teamSec(j):''}
+ ${quoteSec(j)}
  ${k?actionSec(j,k):closedSec(j)}
  <div class="sec"><h3>ประวัติ</h3><ol class="log">${j.log.slice().sort((x,y)=>x.t.localeCompare(y.t)).map(l=>`<li>(${enD(l.t)} – ${l.t.slice(11,16)}) ${esc(l.x.replace(/\[\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E42\u0E14\u0E22 /g,'[By '))}</li>`).join('')}</ol></div>
  ${has('admin')?adminSec(j):''}`;
@@ -1347,7 +1419,7 @@ function wireTpm(j,form){const box=form&&form.querySelector('.tpmbox');if(!box)r
    :`<div class="m">${txt.trim()?'ไม่พบจุดตรวจที่ใกล้เคียงกับคำที่พิมพ์ ลองเปิดดูรายการทั้งหมดด้านล่าง':'พิมพ์สาเหตุที่พบก่อน ระบบจะช่วยหาจุดตรวจที่อาจเกี่ยวข้อง'}</div>`;};
  ['rcause','fix'].forEach(n=>form[n]&&form[n].addEventListener('input',upd));upd();}
 
-function bindJob(j,k){const mb=$('#mbox');bindPhotoBox(j);bindAdmin(j);const ub=mb.querySelector('[data-undo]');if(ub)ub.onclick=()=>undoStep(j);
+function bindJob(j,k){const mb=$('#mbox');bindPhotoBox(j);bindQuoteBox(j);bindAdmin(j);const ub=mb.querySelector('[data-undo]');if(ub)ub.onclick=()=>undoStep(j);
  mb.querySelectorAll('[data-sv]').forEach(li=>{const go=()=>{stepOpen=stepOpen===li.dataset.sv?null:li.dataset.sv;const y=$('#modal').scrollTop;renderJob();$('#modal').scrollTop=y;const f=mb.querySelector(`[data-sv="${li.dataset.sv}"]`);if(f)f.focus({preventScroll:true});};li.onclick=go;li.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};});
  const f=mb.querySelector('#act');if(f){f.onsubmit=e=>e.preventDefault();wireTechs(f);const dn=f.querySelector('[name=down]');if(dn){const upd=()=>{const c=f.querySelector('[name=cat]:checked');dn.closest('label').hidden=!(c&&c.value==='M/C Repair');};f.addEventListener('change',upd);upd();}f.querySelector('[data-act]').onclick=()=>doAct(j,k,f);wireTpm(j,f);if(k==='M5'&&j.redo&&j.tpmChk){const tp=j.tpmChk,r=f.querySelector(`[name=tpmRel][value="${tp.rel}"]`);if(r){r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));}
   const it=tpmItems(AMAP[j.m]||{}),ix=it.findIndex(x=>x[1]===tp.part&&x[2]===tp.chk),sv=(n,v)=>{const e=f.querySelector(`[name=${n}]`);if(e&&v!=null)e.value=v;};
@@ -1381,7 +1453,7 @@ function doAct(j,k,f){const u=meUser();if(!u)return;const fd=new FormData(f),ti=
   if(!arrived(j)){j.arrive={t,by:actBy,via:'M2'};j.log.push({t,x:`${actBy} ตรวจสอบที่หน้าเครื่อง (นับเป็นเวลาที่ช่างถึงหน้าเครื่อง) ใช้เวลารอช่าง ${dur(safeHrs(j.repAt,t))}`});}
   j.cat=fd.get('cat');j.iurg=fd.get('iurg');j.down=j.cat==='M/C Repair'&&!!fd.get('down');j.syms=fd.getAll('syms');j.need=fd.get('need').trim();j.route=fd.get('route')||'fix';j.done.M2={t,by:actBy,note:(fd.get('note')||'').trim()};j.log.push({t,x:'ตรวจสอบแล้ว: '+CSHORT[j.cat]+(j.down?' (Breakdown)':'')+' · '+(j.route==='buy'?'ต้องซื้ออะไหล่':'แก้ไขได้ทันที')+(fd.get('note')?' – '+fd.get('note'):'')});}
  if(k==='M3'){if(fd.get('dec')==='no'){if(!(fd.get('note')||'').trim()){err.textContent='กรุณาระบุเหตุผลที่ไม่อนุมัติ';return;}j.cancelled=true;j.cancelAt=t;j.fix='ไม่ดำเนินการ: '+fd.get('note').trim();delete j.tpmChk;j.log.push({t,x:'ผู้แจ้งไม่อนุมัติ ปิดงาน – '+fd.get('note').trim()});}
-  else{j.done.M3={t,by:actBy,note:(fd.get('note')||'').trim()};j.log.push({t,x:'ผู้แจ้งอนุมัติค่าใช้จ่าย'+(fd.get('note')?' – '+fd.get('note'):'')});}}
+  else{const nq=phOf(j,true).length;j.done.M3={t,by:actBy,note:(fd.get('note')||'').trim()};j.log.push({t,x:'ผู้แจ้งอนุมัติค่าใช้จ่าย'+(nq?` (ใบเสนอราคา ${nq} ไฟล์)`:'')+(fd.get('note')?' – '+fd.get('note'):'')});}}
  if(k==='M4'){j.done.M4={t,by:actBy,note:(fd.get('note')||'').trim()};j.log.push({t,x:'ได้รับอะไหล่'+(fd.get('note')?' – '+fd.get('note'):'')});}
  if(k==='M5'){const rc=(fd.get('rcause')||'').trim(),fx=(fd.get('fix')||'').trim();if(!rc||!fx){err.textContent='กรุณากรอกสาเหตุที่พบและวิธีแก้ไข';return;}
   const rt=readTpm(fd,j);if(rt.err){err.textContent=rt.err;return;}j.tpmChk=rt.tp;j.log.push({t,x:'TPM: '+tpmText(rt.tp)});
@@ -1938,7 +2010,7 @@ function orbrayEmailShell({docTitle,subtitle,reqName,reqEmail,createdAt,sections
      <div style="border-top:1px solid #ececec;margin-top:18px;padding-top:12px;font-size:12.5px;color:#605e5c;line-height:1.5">
       <a href="${esc(link)}" style="color:#0078d4;text-decoration:underline;font-weight:600">${esc(linkLabel||'Open Job Request')} &rarr;</a>
       <span style="color:#c8c6c4;margin:0 8px">|</span>
-      <span>Orbray (Thailand) Co., Ltd. · Production Technology (Machine)</span>
+      <span>Orbray (Thailand) Co., Ltd. · Production Technology (CMMS)</span>
      </div>
     </td>
    </tr>
@@ -2048,7 +2120,7 @@ function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pat
    ],
    actions:[{type:'Action.OpenUrl',title:`เปิดใบแจ้งซ่อม ${j.id}`,url:link}]};
   const ul=rows=>rows.map(([k,v])=>`${esc(k)}: <b>${esc(v)}</b>`).join('<br>');
-  const html=`<b>✅ ${esc(title)}</b><br>`+
+  const html=`<b>${esc(title)}</b><br>`+
    `${ul(det.infoRows.slice(2))}`+
    (det.m2Rows.length?`<br><br><b>M2 ตรวจสอบหาสาเหตุ</b><br>${ul(det.m2Rows)}`:'')+
    (det.m5Rows.length?`<br><br><b>M5 ซ่อมและปิดงาน</b><br>${ul(det.m5Rows)}`:'')+
@@ -2068,7 +2140,7 @@ function teamsCard(ev,j){const a=AMAP[j.m]||{},link=location.origin+location.pat
  // chat message: Teams builds the phone notification preview from the first lines, so they carry the event + machine.
  // One short "label: value" per line so nothing wraps mid-sentence on a phone screen.
  const soft=t=>String(t||'').replace(/\b[A-Z]{4,}\b/g,w=>w[0]+w.slice(1).toLowerCase());
- const head=ev==='assign'?'👷 มอบหมายงานให้คุณ':ev==='test'?'🔔 ทดสอบการแจ้งเตือน':(j.iurg==='S'?'🚨 แจ้งซ่อมด่วน':'🔧 แจ้งซ่อมใหม่');
+ const head=ev==='assign'?'มอบหมายงานให้คุณ':ev==='test'?'ทดสอบการแจ้งเตือน':(j.iurg==='S'?'แจ้งซ่อมด่วน':'แจ้งซ่อมใหม่');
  const catTxt=j.cat?CSHORT[catOf(j)]+(isDown(j)?' (เครื่องหยุด)':''):'';
  const urgTxt=(IURG[j.iurg]||[])[1]||'';
  const line=(k,v)=>v?`${k}: <b>${esc(v)}</b><br>`:'';
