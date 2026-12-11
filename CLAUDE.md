@@ -77,7 +77,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
-- **2026-12-11:** Design page header title is now "Production Technology (Job Request)" (user request; patch in `tools/sync-design.js`). URL `/design/`, tab title and home card unchanged.
+- **2026-12-11:** Design page is shown as "Job Request" (user request): header title "Production Technology (Job Request)", tab title "Job Request | Production Technology" (patches in `tools/sync-design.js`), home card label "Job Request" (`index.html`). URL `/design/` and code names unchanged.
 - **2026-12-11:** Design top bar matches Machine's: menu toggle (`#navTg`, remembered in `localStorage ds-nav`, `html.nav-off`), title "Production Technology (Design)", icon pill (theme, home, bell) and an initials avatar menu with ออกจากระบบ, built with the shared `chrome.css`/`icons.js`/`chrome.js` (loaded by new patches in `tools/sync-design.js`); `ds-firebase.js` wraps `renderShell` to add the avatar menu. The online chip shows only when offline. `ds-firebase.js?v=20261211f`, `design.css?v=20261211f`.
 - **2026-12-11:** Design admins set Design roles per person independently of Machine (user page แก้ไข now scrolls to the form; name is read-only). `firestore.rules`: Design roles in `ds__x__acct` grant Design writes (`isDesignWriter`), only Machine admin or Design admin may change `ds__x__acct` (`isDesignAdmin`). Tested on the emulator with the real rules. `ds-firebase.js?v=20261211e`.
 - **2026-12-11:** Design uses Machine accounts only: old Design accounts are not migrated; Design user list = Machine users with Design roles/team defaults + per-code overrides (`ds__x__acct`). `ds-firebase.js?v=20261211c`.
