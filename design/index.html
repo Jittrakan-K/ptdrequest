@@ -475,7 +475,7 @@ h3 .svi{width:19px;height:19px;vertical-align:-3px;color:var(--brand)}
 <link rel="stylesheet" href="../shared/tokens.css?v=20261208c">
 <link rel="stylesheet" href="../shared/theme.css?v=20261204f">
 <link rel="stylesheet" href="../shared/chrome.css?v=20261204f">
-<link rel="stylesheet" href="design.css?v=20261211q">
+<link rel="stylesheet" href="design.css?v=20261211r">
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -483,7 +483,7 @@ h3 .svi{width:19px;height:19px;vertical-align:-3px;color:var(--brand)}
 <script src="../shared/fb.js?v=20261208b"></script>
 <script src="../shared/icons.js?v=20261205i"></script>
 <script src="../shared/chrome.js?v=20261204f"></script>
-<script src="ds-firebase.js?v=20261211q"></script>
+<script src="ds-firebase.js?v=20261211r"></script>
 </head>
 <body>
 <header class="top">
@@ -2292,7 +2292,7 @@ function logLogin(code,ok,why){DB.loginLog.unshift({at:new Date().toISOString(),
 function startSession(code){ME=code;lastAct=Date.now();try{sessionStorage.setItem('pt-session',code);}catch(e){}}
 function logout(msg){if(REMOTE){const t=RT.token;RT.token=null;rtStop();try{localStorage.removeItem('pt-token');}catch(e){}if(t)rpc('pt_logout',{p_token:t}).catch(()=>{});}ME=null;try{sessionStorage.removeItem('pt-session');}catch(e){}$('#modal').hidden=true;cur=null;renderShell();if(msg)toast(msg);}
 ['mousemove','keydown','click','touchstart','scroll'].forEach(ev=>document.addEventListener(ev,()=>{lastAct=Date.now();},{passive:true}));
-setInterval(()=>{if(ME&&Date.now()-lastAct>(DB.authCfg.idleMin||15)*60000)logout(`ออกจากระบบอัตโนมัติ (ไม่ได้ใช้งาน ${DB.authCfg.idleMin} นาที)`);},15000);
+setInterval(()=>{if(ME&&DB.authCfg.idleMin!==0&&Date.now()-lastAct>(DB.authCfg.idleMin||15)*60000)logout(`ออกจากระบบอัตโนมัติ (ไม่ได้ใช้งาน ${DB.authCfg.idleMin} นาที)`);},15000);
 
 /* ----- login screen ----- */
 let lgStage='code',lgCode='',lgPin='',lgMsg='',lgNew='';
@@ -2531,7 +2531,7 @@ function vUsers(){
     <div class="g2">
       <label>ความยาว PIN<select id="cPinLen"><option value="4-6" ${A.pinLen!=='6'?'selected':''}>4–6 หลัก</option><option value="6" ${A.pinLen==='6'?'selected':''}>6 หลักเท่านั้น</option></select></label>
       <label>กรอก PIN ผิดกี่ครั้งจึงล็อก<select id="cFail">${[3,5,10].map(n=>`<option ${A.maxFail===n?'selected':''}>${n}</option>`).join('')}</select></label>
-      <label>ออกจากระบบอัตโนมัติเมื่อไม่ใช้งาน<select id="idle">${[1,5,15,30,60].map(n=>`<option value="${n}" ${A.idleMin===n?'selected':''}>${n} นาที</option>`).join('')}</select></label>
+      <label>ออกจากระบบอัตโนมัติเมื่อไม่ใช้งาน<select id="idle">${[1,5,15,30,60].map(n=>`<option value="${n}" ${A.idleMin===n?'selected':''}>${n} นาที</option>`).join('')}<option value="0" ${A.idleMin===0?'selected':''}>ไม่ออกจากระบบอัตโนมัติ</option></select></label>
       <label>ผู้ใช้ใหม่ / ถูกรีเซ็ต PIN<select id="cForce"><option value="1" ${A.forceChange!==false?'selected':''}>บังคับตั้ง PIN ใหม่ตอนเข้าครั้งแรก</option><option value="0" ${A.forceChange===false?'selected':''}>ไม่บังคับ</option></select></label>
     </div>
     <h4 class="h4">สิทธิ์เริ่มต้นตามระดับ</h4>

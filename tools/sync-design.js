@@ -6,7 +6,7 @@
 const fs=require('fs'),path=require('path');
 const SRC='https://raw.githubusercontent.com/sutthipongm57-ctr/pt-job-request/main/index.html';
 const OUT=path.join(__dirname,'..','design','index.html');
-const V='20261211q';   // bump with design/design.css or design/ds-firebase.js
+const V='20261211r';   // bump with design/design.css or design/ds-firebase.js
 const patch=s=>{
   const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error('Design app changed, patch not found: '+a);s=s.replace(a,b);};
   rep('</head>',`<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="../shared/tokens.css?v=20261208c">\n<link rel="stylesheet" href="../shared/theme.css?v=20261204f">\n<link rel="stylesheet" href="../shared/chrome.css?v=20261204f">\n<link rel="stylesheet" href="design.css?v=${V}">
@@ -26,6 +26,9 @@ const patch=s=>{
   rep('<div class="row" style="gap:8px;align-items:center"><button class="thm" id="thm" title="โหมดกลางคืน / กลางวัน"></button>','<div class="tools"><button class="thm ib" id="thm" title="โหมดกลางคืน / กลางวัน"></button><a class="ib" id="dsHome" href="../index.html"></a>');
   rep('<nav>','<nav id="nav">');
   rep('W=1100,L=120,','W=1100,L=150,');   // คิวงาน Gantt: room for "6 งาน · ว่าง 01-Jan-2027" beside the bars
+  // auto-logout can be turned off like in CMMS (user request): option 0 = never; the idle timer skips 0
+  rep("${n} นาที</option>`).join('')}</select></label>","${n} นาที</option>`).join('')}<option value=\"0\" ${A.idleMin===0?'selected':''}>ไม่ออกจากระบบอัตโนมัติ</option></select></label>");
+  rep('if(ME&&Date.now()-lastAct>','if(ME&&DB.authCfg.idleMin!==0&&Date.now()-lastAct>');
   rep('<title>Pro. Technology Dept. Job Request</title>','<title>Job Request | Production Technology</title>');
   return s;
 };
