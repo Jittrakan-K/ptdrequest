@@ -87,7 +87,7 @@ function onRemote(){if(showLogin&&!ME){if(lastSetup!==needSetup()){lastSetup=nee
  if(curJob&&!$('#modal').hidden)remoteJob();refreshView();updateBell();checkNew(false);}
 /* someone else saved while this job window has unsaved typing: keep the typing, offer a reload */
 let jobDirty=false;
-document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#mbox')&&!e.target.closest('.stale'))jobDirty=true;},true);
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#mbox')&&!e.target.closest('.stale,[data-nodirty]'))jobDirty=true;},true);
 function remoteJob(){if(!jobDirty||!DB.jobs.some(x=>x.id===curJob))return renderJob();
  if(!$('#mbox .stale'))$('#mbox').insertAdjacentHTML('afterbegin',`<div class="stale" role="status">${ico('alert')}<span>งานนี้มีการอัปเดตจากเครื่องอื่น</span><button type="button" class="btn sm" data-jreload>โหลดข้อมูลใหม่</button></div>`);}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-jreload]'))renderJob();});
@@ -1108,11 +1108,12 @@ function bindTpm(){document.querySelectorAll('[data-tp]').forEach(b=>b.onclick=(
 
 /* ================= รูปภาพหน้างาน & Lightbox ================= */
 const PHOTO_CACHE={};
+const phOf=(j,q)=>((PHOTO_CACHE[j.id]&&PHOTO_CACHE[j.id].items)||[]).filter(p=>(p.tag==='quote')===q);
 const photoDT=s=>{if(!s)return '';const d=new Date(s);return isNaN(d)?enDT(s):enDT(loc(d));};
 const CAM_OPT={title:'ถ่ายรูปหน้างาน',prefix:'camera',
  meta:p=>{const m=[];if(p.by)m.push('โดย '+p.by);if(p.at)m.push(photoDT(p.at));if(!m.length&&p.name)m.push(p.name);return m;}};
 function photoBoxHtml(j){
- const st=PHOTO_CACHE[j.id]||{status:'loading',items:[],err:''},items=st.items||[],canAdd=!!(ME&&(isTech()||isSup()));
+ const st=PHOTO_CACHE[j.id]||{status:'loading',items:[],err:''},items=phOf(j,false),canAdd=!!(ME&&(isTech()||isSup()));
  const cnt=st.status==='loading'&&!items.length?'…':`(${items.length})`;
  let body='';
  if(st.status==='loading'&&!items.length)body='<p class="m ph-empty">กำลังโหลดรูปภาพ…</p>';
@@ -1126,7 +1127,7 @@ function photoSec(j){return `<div class="sec ph-sec" id="phBox" data-job="${esc(
 function paintPhotoBox(jobId){
  if(curJob!==jobId||$('#modal').hidden)return;
  const box=$('#phBox'),j=DB.jobs.find(x=>x.id===jobId);if(!box||!j)return;
- box.innerHTML=photoBoxHtml(j);bindPhotoBox(j);
+ box.innerHTML=photoBoxHtml(j);bindPhotoBox(j);paintQuoteBox(j);
 }
 function fetchJobPhotos(jobId){
  const prev=PHOTO_CACHE[jobId];
@@ -1190,7 +1191,72 @@ function bindPhotoBox(j){
     paintPhotoBox(j.id);toast('ลบรูปภาพแล้ว');}catch(err){toast(FB.msg(err));}
    return;}
   const tile=e.target.closest('[data-jlb]');
-  if(tile){const items=(PHOTO_CACHE[j.id]&&PHOTO_CACHE[j.id].items)||[];openLightbox(items,+tile.dataset.jlb);}
+  if(tile)openLightbox(phOf(j,false),+tile.dataset.jlb);
+ };
+}
+
+/* ================= ใบเสนอราคา: images and PDFs stored like job photos, with tag 'quote' ================= */
+const QT_PDF_MAX=700000; // raw PDF bytes: base64 grows it to ~933KB, under the 950KB photo rule and Firestore's 1 MiB document limit
+const fSize=n=>n>=1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB';
+const isPdf=p=>/^data:application\/pdf/.test(p.data||'');
+function quoteBoxHtml(j){
+ const st=PHOTO_CACHE[j.id]||{status:'loading'},items=phOf(j,true),canAdd=canEdit(j);
+ const body=st.status==='loading'&&!items.length?'<p class="m ph-empty">กำลังโหลด…</p>'
+  :!items.length?`<p class="m ph-empty">ยังไม่มีใบเสนอราคา${canAdd?' · แนบได้หลายไฟล์พร้อมกัน หรือเลือกทั้งโฟลเดอร์':''}</p>`
+  :`<div class="ph-grid">${items.map(p=>`<div class="ph-item${isPdf(p)?' qt-pdf':''}">${isPdf(p)
+    ?`<button type="button" class="ph-tile qt-file" data-qpdf="${esc(p.id)}" title="เปิด ${esc(p.name)} · ${esc(photoDT(p.at))}${p.by?' · '+esc(p.by):''}"><b>PDF</b><span>${esc(p.name)}</span></button>`
+    :`<button type="button" class="ph-tile" data-qimg="${esc(p.id)}" aria-label="ดู ${esc(p.name)}"><img src="${p.data}" alt="${esc(p.name)}" loading="lazy"></button>`}${has('admin')?`<button type="button" class="ph-del" data-qdel="${esc(p.id)}" title="ลบไฟล์นี้" aria-label="ลบ ${esc(p.name)}">×</button>`:''}</div>`).join('')}</div>`;
+ return `<div class="ph-hd"><h3>${ico('clip')}ใบเสนอราคา <span class="m ph-cnt">(${items.length})</span></h3>${canAdd?`<div class="ph-acts"><button type="button" class="btn sm ph-btn" data-qpick>${PH_ICO.img}<span>แนบไฟล์ (รูป / PDF)</span></button><button type="button" class="btn sm ph-btn" data-qdir>${ico('open')}<span>เลือกทั้งโฟลเดอร์</span></button><input type="file" id="qtPick" accept="image/*,application/pdf,.pdf" multiple hidden data-nodirty><input type="file" id="qtDir" webkitdirectory multiple hidden data-nodirty></div>`:''}</div>
+  ${canAdd?`<p class="m qt-hint">รูปจะถูกย่อให้เล็กลงอัตโนมัติ · PDF ไม่เกิน ${fSize(QT_PDF_MAX)} ต่อไฟล์ (ถ้าใหญ่กว่านี้ ให้บีบอัด PDF หรือแนบเป็นรูปแทน)</p>`:''}
+  <div class="ph-prog" id="qtProg" role="status" hidden><span id="qtProgT"></span><div class="ph-pbar"><i id="qtProgB"></i></div></div>${body}`;
+}
+// shown once the job needs a quotation, or when files were attached anyway
+const quoteShown=j=>j.route==='buy'||phOf(j,true).length>0;
+function quoteSec(j){return `<div class="sec ph-sec qt-sec" id="qtBox"${quoteShown(j)?'':' hidden'}>${quoteBoxHtml(j)}</div>`;}
+function paintQuoteBox(j){const box=$('#qtBox');if(!box)return;box.hidden=!quoteShown(j);box.innerHTML=quoteBoxHtml(j);bindQuoteBox(j);}
+function readQuote(file){
+ if(/^image\//i.test(file.type))return FB.photos.compress(file);
+ if(file.type!=='application/pdf'&&!/\.pdf$/i.test(file.name))return Promise.reject(new Error('รองรับเฉพาะรูปภาพหรือ PDF'));
+ if(file.size>QT_PDF_MAX)return Promise.reject(new Error(`${file.name} ใหญ่ ${fSize(file.size)} เกิน ${fSize(QT_PDF_MAX)}`));
+ return new Promise((ok,no)=>{const r=new FileReader();r.onerror=()=>no(new Error('อ่านไฟล์ '+file.name+' ไม่ได้'));
+  r.onload=()=>ok({name:file.name.slice(0,160),data:String(r.result).replace(/^data:[^;,]*/,'data:application/pdf')});r.readAsDataURL(file);});
+}
+function openPdf(p){
+ const b=atob(p.data.split(',')[1]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);
+ const url=URL.createObjectURL(new Blob([a],{type:'application/pdf'}));
+ if(!window.open(url,'_blank')){const l=document.createElement('a');l.href=url;l.download=p.name||'quotation.pdf';l.click();}
+ setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+function bindQuoteBox(j){
+ const box=$('#qtBox');if(!box)return;
+ let busy=false;
+ const setProg=(txt,pct)=>{const p=box.querySelector('#qtProg');if(!p)return;p.hidden=!txt;if(txt){box.querySelector('#qtProgT').textContent=txt;box.querySelector('#qtProgB').style.width=(pct||0)+'%';}};
+ const upload=async list=>{
+  // a folder can hold anything: keep images and PDFs, skip the rest
+  const files=[...(list||[])].filter(f=>/^image\//i.test(f.type)||f.type==='application/pdf'||/\.pdf$/i.test(f.name)),skip=(list||[]).length-files.length;
+  const u=meUser();if(busy||!u)return;
+  if(!files.length){toast('ไม่พบไฟล์รูปภาพหรือ PDF');return;}
+  busy=true;box.querySelectorAll('[data-qpick],[data-qdir]').forEach(b=>b.disabled=true);
+  const by=tName(u)||u.name||u.code,errs=[];let ok=0;
+  if(!PHOTO_CACHE[j.id])PHOTO_CACHE[j.id]={status:'ok',items:[],err:''};
+  for(let i=0;i<files.length;i++){
+   setProg(`กำลังอัปโหลด ${i+1}/${files.length}…`,Math.round((i+1)/files.length*100));
+   try{const f=await readQuote(files[i]);const rec=await FB.photos.add({jobId:j.id,data:f.data,name:f.name,at:new Date().toISOString(),by,tag:'quote'});PHOTO_CACHE[j.id].items.push(rec);ok++;}
+   catch(e){errs.push(e.message&&/[฀-๿]/.test(e.message)?e.message:FB.msg(e));}
+  }
+  busy=false;paintQuoteBox(j);
+  const extra=[errs.length?`ไม่สำเร็จ ${errs.length} ไฟล์ (${errs[0]})`:'',skip?`ข้าม ${skip} ไฟล์ที่ไม่ใช่รูป/PDF`:''].filter(Boolean).join(' · ');
+  toast((ok?`แนบใบเสนอราคาแล้ว ${ok} ไฟล์`:'แนบไฟล์ไม่สำเร็จ')+(extra?' · '+extra:''));
+ };
+ [['#qtPick','[data-qpick]'],['#qtDir','[data-qdir]']].forEach(([inp,btn])=>{const el=box.querySelector(inp),b=box.querySelector(btn);if(!el||!b)return;
+  b.onclick=()=>{if(!busy)el.click();};el.onchange=e=>{const f=[...e.target.files];e.target.value='';upload(f);};});
+ box.onclick=async e=>{
+  const items=phOf(j,true),find=id=>items.find(p=>p.id===id);
+  const pdf=e.target.closest('[data-qpdf]');if(pdf){const p=find(pdf.dataset.qpdf);if(p)openPdf(p);return;}
+  const img=e.target.closest('[data-qimg]');if(img){const ims=items.filter(p=>!isPdf(p));openLightbox(ims,ims.findIndex(p=>p.id===img.dataset.qimg));return;}
+  const del=e.target.closest('[data-qdel]');
+  if(del&&has('admin')){if(!await askDialog('<p>ลบไฟล์นี้ออกจากใบเสนอราคา?</p>','ลบไฟล์'))return;
+   try{await FB.photos.del(del.dataset.qdel);PHOTO_CACHE[j.id].items=PHOTO_CACHE[j.id].items.filter(p=>p.id!==del.dataset.qdel);paintQuoteBox(j);toast('ลบไฟล์แล้ว');}catch(err){toast(FB.msg(err));}}
  };
 }
 
@@ -1214,6 +1280,7 @@ function renderJob(){const j=DB.jobs.find(x=>x.id===curJob);if(!j){closeJob();re
  ${photoSec(j)}
  <div class="sec" style="border-color:var(--accent-line)"><div class="row between"><h3>ขั้นตอนงาน</h3>${undoOf(j)&&canEdit(j)?`<button class="btn sm" type="button" data-undo>${ico('undo')}ย้อนกลับขั้นตอนล่าสุด</button>`:''}</div><ol class="steps">${steps}</ol>${stepOpen?stepDetail(j,stepOpen):`<p class="m shint">กดที่ขั้นตอนที่ทำแล้วเพื่อดูข้อมูลที่บันทึกไว้</p>`}</div>
  ${k&&k!=='M1'?teamSec(j):''}
+ ${quoteSec(j)}
  ${k?actionSec(j,k):closedSec(j)}
  <div class="sec"><h3>ประวัติ</h3><ol class="log">${j.log.slice().sort((x,y)=>x.t.localeCompare(y.t)).map(l=>`<li>(${enD(l.t)} – ${l.t.slice(11,16)}) ${esc(l.x.replace(/\[\u0E1A\u0E31\u0E19\u0E17\u0E36\u0E01\u0E42\u0E14\u0E22 /g,'[By '))}</li>`).join('')}</ol></div>
  ${has('admin')?adminSec(j):''}`;
@@ -1352,7 +1419,7 @@ function wireTpm(j,form){const box=form&&form.querySelector('.tpmbox');if(!box)r
    :`<div class="m">${txt.trim()?'ไม่พบจุดตรวจที่ใกล้เคียงกับคำที่พิมพ์ ลองเปิดดูรายการทั้งหมดด้านล่าง':'พิมพ์สาเหตุที่พบก่อน ระบบจะช่วยหาจุดตรวจที่อาจเกี่ยวข้อง'}</div>`;};
  ['rcause','fix'].forEach(n=>form[n]&&form[n].addEventListener('input',upd));upd();}
 
-function bindJob(j,k){const mb=$('#mbox');bindPhotoBox(j);bindAdmin(j);const ub=mb.querySelector('[data-undo]');if(ub)ub.onclick=()=>undoStep(j);
+function bindJob(j,k){const mb=$('#mbox');bindPhotoBox(j);bindQuoteBox(j);bindAdmin(j);const ub=mb.querySelector('[data-undo]');if(ub)ub.onclick=()=>undoStep(j);
  mb.querySelectorAll('[data-sv]').forEach(li=>{const go=()=>{stepOpen=stepOpen===li.dataset.sv?null:li.dataset.sv;const y=$('#modal').scrollTop;renderJob();$('#modal').scrollTop=y;const f=mb.querySelector(`[data-sv="${li.dataset.sv}"]`);if(f)f.focus({preventScroll:true});};li.onclick=go;li.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}};});
  const f=mb.querySelector('#act');if(f){f.onsubmit=e=>e.preventDefault();wireTechs(f);const dn=f.querySelector('[name=down]');if(dn){const upd=()=>{const c=f.querySelector('[name=cat]:checked');dn.closest('label').hidden=!(c&&c.value==='M/C Repair');};f.addEventListener('change',upd);upd();}f.querySelector('[data-act]').onclick=()=>doAct(j,k,f);wireTpm(j,f);if(k==='M5'&&j.redo&&j.tpmChk){const tp=j.tpmChk,r=f.querySelector(`[name=tpmRel][value="${tp.rel}"]`);if(r){r.checked=true;r.dispatchEvent(new Event('change',{bubbles:true}));}
   const it=tpmItems(AMAP[j.m]||{}),ix=it.findIndex(x=>x[1]===tp.part&&x[2]===tp.chk),sv=(n,v)=>{const e=f.querySelector(`[name=${n}]`);if(e&&v!=null)e.value=v;};
@@ -1386,7 +1453,7 @@ function doAct(j,k,f){const u=meUser();if(!u)return;const fd=new FormData(f),ti=
   if(!arrived(j)){j.arrive={t,by:actBy,via:'M2'};j.log.push({t,x:`${actBy} ตรวจสอบที่หน้าเครื่อง (นับเป็นเวลาที่ช่างถึงหน้าเครื่อง) ใช้เวลารอช่าง ${dur(safeHrs(j.repAt,t))}`});}
   j.cat=fd.get('cat');j.iurg=fd.get('iurg');j.down=j.cat==='M/C Repair'&&!!fd.get('down');j.syms=fd.getAll('syms');j.need=fd.get('need').trim();j.route=fd.get('route')||'fix';j.done.M2={t,by:actBy,note:(fd.get('note')||'').trim()};j.log.push({t,x:'ตรวจสอบแล้ว: '+CSHORT[j.cat]+(j.down?' (Breakdown)':'')+' · '+(j.route==='buy'?'ต้องซื้ออะไหล่':'แก้ไขได้ทันที')+(fd.get('note')?' – '+fd.get('note'):'')});}
  if(k==='M3'){if(fd.get('dec')==='no'){if(!(fd.get('note')||'').trim()){err.textContent='กรุณาระบุเหตุผลที่ไม่อนุมัติ';return;}j.cancelled=true;j.cancelAt=t;j.fix='ไม่ดำเนินการ: '+fd.get('note').trim();delete j.tpmChk;j.log.push({t,x:'ผู้แจ้งไม่อนุมัติ ปิดงาน – '+fd.get('note').trim()});}
-  else{j.done.M3={t,by:actBy,note:(fd.get('note')||'').trim()};j.log.push({t,x:'ผู้แจ้งอนุมัติค่าใช้จ่าย'+(fd.get('note')?' – '+fd.get('note'):'')});}}
+  else{const nq=phOf(j,true).length;j.done.M3={t,by:actBy,note:(fd.get('note')||'').trim()};j.log.push({t,x:'ผู้แจ้งอนุมัติค่าใช้จ่าย'+(nq?` (ใบเสนอราคา ${nq} ไฟล์)`:'')+(fd.get('note')?' – '+fd.get('note'):'')});}}
  if(k==='M4'){j.done.M4={t,by:actBy,note:(fd.get('note')||'').trim()};j.log.push({t,x:'ได้รับอะไหล่'+(fd.get('note')?' – '+fd.get('note'):'')});}
  if(k==='M5'){const rc=(fd.get('rcause')||'').trim(),fx=(fd.get('fix')||'').trim();if(!rc||!fx){err.textContent='กรุณากรอกสาเหตุที่พบและวิธีแก้ไข';return;}
   const rt=readTpm(fd,j);if(rt.err){err.textContent=rt.err;return;}j.tpmChk=rt.tp;j.log.push({t,x:'TPM: '+tpmText(rt.tp)});
