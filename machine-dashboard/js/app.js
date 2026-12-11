@@ -715,10 +715,10 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
   ${T(n-S.all.f,'งาน',isNow?'ยังไม่ปิด':'ค้างข้ามเดือน',isNow?'ณ วันนี้':'ไม่เสร็จภายในเดือน','var(--warn)',null,0)}
   ${T(bd,'งาน','Breakdown (เครื่องหยุด)',n?`${pctT(bd,n)} ของงานที่แจ้ง`:'–','var(--bad)',null,0)}
   ${T(fixL.length?dur(fixA):'–','','เวลาซ่อมเฉลี่ย (MTTR)',fixL.length?`ช่างมาถึง → ปิดงาน · ${fixL.length} งาน`:'ยังไม่มีงานที่ปิด','var(--chart-1)',null,0)}</div></section>`;
- const NT=CATK.length+1;
+ const NT=CATK.length;
  const head=`<tr class="grp"><th></th><th></th><th colspan="${NT}" class="g">ประเภทงาน</th><th colspan="2" class="g">สถานะ ณ สิ้นเดือน</th><th class="g"></th></tr>
-  <tr><th>แผนก</th><th class="num">งานแจ้ง</th>${CATK.map((c,i)=>`<th class="num ${i?'':'g'}"><i class="tdot" style="background:${CC[c]}"></i>${CSHORT[c]}</th>`).join('')}<th class="num">ยังไม่ระบุ</th><th class="num g">เสร็จ</th><th class="num">ค้าง</th><th class="g">สัดส่วนงานแจ้ง</th></tr>`;
- const tr=(name,x,cls='')=>`<tr class="${cls}"><td>${name}</td><td class="num">${x.n}</td>${x.t.map((v,i)=>`<td class="num ${i?'':'g'} ${v?'':'z'}">${v}</td>`).join('')}<td class="num g">${x.f}</td><td class="num ${x.n-x.f?'opn':'z'}">${x.n-x.f}</td><td class="g"><span class="shr"><span class="lbar"><i style="width:${n?x.n/n*100:0}%"></i></span><b>${pctT(x.n,n)}</b></span></td></tr>`;
+  <tr><th>แผนก</th><th class="num">งานแจ้ง</th>${CATK.map((c,i)=>`<th class="num ${i?'':'g'}"><i class="tdot" style="background:${CC[c]}"></i>${CSHORT[c]}</th>`).join('')}<th class="num g">เสร็จ</th><th class="num">ค้าง</th><th class="g">สัดส่วนงานแจ้ง</th></tr>`;
+ const tr=(name,x,cls='')=>`<tr class="${cls}"><td>${name}</td><td class="num">${x.n}</td>${x.t.slice(0,NT).map((v,i)=>`<td class="num ${i?'':'g'} ${v?'':'z'}">${v}</td>`).join('')}<td class="num g">${x.f}</td><td class="num ${x.n-x.f?'opn':'z'}">${x.n-x.f}</td><td class="g"><span class="shr"><span class="lbar"><i style="width:${n?x.n/n*100:0}%"></i></span><b>${pctT(x.n,n)}</b></span></td></tr>`;
  const cmpRows=[...CATK.map((c,i)=>[CSHORT[c],P.all.t[i],S.all.t[i],CC[c]]),['ยังไม่ระบุ',P.all.t[CATK.length],S.all.t[CATK.length],CC['']]];
  const cmpZ=S.Z.map((x,i)=>[ZDEPT[x.z],P.Z[i].n,x.n]);
  // more repair jobs is worse: an increase is shown in the alert colour, a decrease in green
@@ -744,7 +744,7 @@ function vReport(){const nowK=ymOf(new Date());if(!RM)RM=nowK;
  <div class="rgrid">${kpi}
  <div class="card"><div class="chd"><div><h2>1. งานแจ้งซ่อมแยกแผนก</h2><p class="m">เฉลี่ย ${(n/days).toFixed(1)} งานต่อวัน · "ค้าง" คืองานที่ยังไม่เสร็จภายในเดือน</p></div></div>
   <div class="tw"><table class="rtab r1 eq"><colgroup><col class="c1"><col span="${NT+3}"><col class="cs"></colgroup><thead>${head}</thead><tbody>${S.Z.map(x=>tr(esc(ZDEPT[x.z]),x)).join('')}${tr('รวม',S.all,'tot')}
-  <tr class="pct"><td>สัดส่วน</td><td></td>${S.all.t.map((v,i)=>`<td class="num ${i?'':'g'}">${pctT(v,n)}</td>`).join('')}<td class="num g">${pctT(S.all.f,n)}</td><td class="num">${pctT(n-S.all.f,n)}</td><td class="g"></td></tr></tbody></table></div></div>
+  <tr class="pct"><td>สัดส่วน</td><td></td>${S.all.t.slice(0,NT).map((v,i)=>`<td class="num ${i?'':'g'}">${pctT(v,n)}</td>`).join('')}<td class="num g">${pctT(S.all.f,n)}</td><td class="num">${pctT(n-S.all.f,n)}</td><td class="g"></td></tr></tbody></table></div></div>
  <div class="rpair"><div class="card"><div class="chd"><div><h2>2. เทียบเดือนก่อน แยกประเภทงาน</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpRows,'ประเภทงาน')}</div></div>
   <div class="card"><div class="chd"><div><h2>3. เทียบเดือนก่อน แยกแผนก</h2><p class="m">ตัวเลขสีแดง = งานเพิ่มขึ้น · สีเขียว = งานลดลง</p></div></div><div class="tw">${cmpT(cmpZ,'แผนก')}</div></div>
  <div class="card"><div class="chd"><div><h2>4. งานแจ้งและงานที่ปิด รายเดือน ปี ${Y+543}</h2><p class="m">ชี้ที่แท่งเพื่อดูตัวเลข</p></div></div>${ins.some(Boolean)||outs.some(Boolean)?(innerWidth<641?monthChart(ins,outs,360,220,Y):monthChart(ins,outs,640,260,Y)):'<p class="empty">ยังไม่มีงานในปีนี้</p>'}</div>
