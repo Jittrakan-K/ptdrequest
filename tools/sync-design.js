@@ -25,7 +25,7 @@ const patch=s=>{
   rep('<b>Pro. Technology Dept. Job Request</b><small>ระบบลงทะเบียนและติดตามงาน</small>','<b>Production Technology (Job Request)</b><small>ระบบลงทะเบียนและติดตามงานออกแบบ</small>');
   rep('<div class="row" style="gap:8px;align-items:center"><button class="thm" id="thm" title="โหมดกลางคืน / กลางวัน"></button>','<div class="tools"><button class="thm ib" id="thm" title="โหมดกลางคืน / กลางวัน"></button><a class="ib" id="dsHome" href="../index.html"></a>');
   rep('<nav>','<nav id="nav">');
-  rep('<title>Pro. Technology Dept. Job Request</title>','<title>Design | Production Technology</title>');
+  rep('<title>Pro. Technology Dept. Job Request</title>','<title>Job Request | Production Technology</title>');
   return s;
 };
 (async()=>{
