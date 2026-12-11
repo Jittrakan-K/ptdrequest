@@ -4,3 +4,6 @@ html:not(.dark){--bg:#fafafa;--panel2:#f4f4f5;--ink:#17191c;--muted:#61666f;--li
 .dshome{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;color:var(--brand);border:1px solid var(--line);background:var(--panel);text-decoration:none}
 .dshome:hover{background:var(--accent-soft)}
 .dshome svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* one account with Machine: PINs are set and changed in Machine, so the Design PIN controls are hidden */
+#myPin,label:has(>#uPin){display:none!important}
+.login .lsub::after{content:"\Aใช้รหัสพนักงานและ PIN เดียวกับระบบ Machine";white-space:pre-line}

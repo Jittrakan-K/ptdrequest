@@ -471,9 +471,14 @@ h3 .svi{width:19px;height:19px;vertical-align:-3px;color:var(--brand)}
 .thm{border:1px solid #c5d1e4;background:#fff;border-radius:6px;padding:4px 8px;cursor:pointer;font-size:16px;line-height:1.4;color:var(--brand)}
 .thm:hover{background:var(--accent-soft)}
 </style>
-<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="design.css?v=20261211a">
+<link rel="stylesheet" href="design.css?v=20261211b">
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="../shared/firebase-config.js?v=20261204f"></script>
+<script src="../shared/fb.js?v=20261208b"></script>
+<script src="ds-firebase.js?v=20261211b"></script>
 </head>
 <body>
 <header class="top">
@@ -548,7 +553,7 @@ const SUPA={url:'https://zzqdbpxvjtregxwuqnbg.supabase.co',key:'eyJhbGciOiJIUzI1
 const REMOTE=/^https:\/\//.test(SUPA.url)&&SUPA.key.length>20;
 const KV_KEYS=['lists','procMap','sla','authCfg','ordLink','orders','ordersName'];
 let RT={token:null,since:null,snapJ:new Map(),snapK:new Map(),snapU:new Map(),busy:false,pending:false,timer:null,poll:null,ch:null,dirtyView:false,online:true,boot:false};
-async function rpc(fn,args){
+async function rpc(fn,args){if(window.DSRPC)return DSRPC(fn,args);
   const r=await fetch(`${SUPA.url}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:SUPA.key,Authorization:'Bearer '+SUPA.key,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
   const t=await r.text();let d=null;try{d=t?JSON.parse(t):null;}catch(e){}
   if(!r.ok){const m=(d&&(d.message||d.hint))||t||r.status;const err=new Error(String(m));err.code=m;throw err;}

@@ -1,14 +1,23 @@
-/* Copy the Design app (built index.html of github.com/sutthipongm57-ctr/pt-job-request, data in its own Supabase)
-   into design/index.html, adding our home link and theme layer. Run again whenever the Design app changes:
+/* Copy the Design app (built index.html of github.com/sutthipongm57-ctr/pt-job-request) into design/index.html,
+   adding our home link and theme layer, and moving it from its own Supabase onto our Firebase with the Machine
+   login: its rpc() is answered by design/ds-firebase.js. Run again whenever the Design app changes:
    node tools/sync-design.js            (downloads the latest main)
    node tools/sync-design.js file.html  (uses a local copy) */
 const fs=require('fs'),path=require('path');
 const SRC='https://raw.githubusercontent.com/sutthipongm57-ctr/pt-job-request/main/index.html';
 const OUT=path.join(__dirname,'..','design','index.html');
-const V='20261211a';   // bump with design/design.css
+const V='20261211b';   // bump with design/design.css or design/ds-firebase.js
 const patch=s=>{
   const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error('Design app changed, patch not found: '+a);s=s.replace(a,b);};
-  rep('</head>',`<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="design.css?v=${V}">\n</head>`);
+  rep('</head>',`<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="design.css?v=${V}">
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="../shared/firebase-config.js?v=20261204f"></script>
+<script src="../shared/fb.js?v=20261208b"></script>
+<script src="ds-firebase.js?v=${V}"></script>\n</head>`);
+  rep('<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>\n','');
+  rep('async function rpc(fn,args){\n','async function rpc(fn,args){if(window.DSRPC)return DSRPC(fn,args);\n');
   rep('<header class="top">\n  <div class="brand">','<header class="top">\n  <div class="brand"><a class="dshome" href="../index.html" title="กลับหน้าหลัก" aria-label="กลับหน้าหลัก"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></a>');
   return s;
 };
