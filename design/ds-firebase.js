@@ -378,3 +378,6 @@ if(location.hostname.endsWith('github.io'))location.replace('https://pt-job-requ
     mark();
   });
 })();
+
+/* status cell like the user's other app: status (+ step count) / step name + % / thin bar; used by tools/sync-design.js patches */
+function stProg(j,k){const a=Math.round((+j.ach||0)*100);return `<div class="st1">${stChip(j)}${k?`<span>${k}</span>`:''}</div><div class="st2"><span>${esc(j.subStatus||'')}</span><b>${a}%</b></div><div class="prog"><i style="width:${a}%"></i></div>`;}

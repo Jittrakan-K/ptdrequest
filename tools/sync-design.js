@@ -6,7 +6,7 @@
 const fs=require('fs'),path=require('path');
 const SRC='https://raw.githubusercontent.com/sutthipongm57-ctr/pt-job-request/main/index.html';
 const OUT=path.join(__dirname,'..','design','index.html');
-const V='20261211u';   // bump with design/design.css or design/ds-firebase.js
+const V='20261211v';   // bump with design/design.css or design/ds-firebase.js
 const patch=s=>{
   const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error('Design app changed, patch not found: '+a);s=s.replace(a,b);};
   rep('</head>',`<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="../shared/tokens.css?v=20261208c">\n<link rel="stylesheet" href="../shared/theme.css?v=20261204f">\n<link rel="stylesheet" href="../shared/chrome.css?v=20261204f">\n<link rel="stylesheet" href="design.css?v=${V}">
@@ -30,6 +30,13 @@ const patch=s=>{
   rep("${n} นาที</option>`).join('')}</select></label>","${n} นาที</option>`).join('')}<option value=\"0\" ${A.idleMin===0?'selected':''}>ไม่ออกจากระบบอัตโนมัติ</option></select></label>");
   rep('if(ME&&Date.now()-lastAct>','if(ME&&DB.authCfg.idleMin!==0&&Date.now()-lastAct>');
   rep('<title>Pro. Technology Dept. Job Request</title>','<title>Job Request | Production Technology</title>');
+  // status + step + % + bar in one cell (user's other app), stProg() is in ds-firebase.js
+  rep('<th>ขั้นตอน</th><th>เป้าขั้นนี้</th><th>ความคืบหน้า</th>','<th>สถานะ</th><th>เป้าขั้นนี้</th>');
+  rep('<td>${stChip(j)}<div class="m">${esc(j.subStatus)}</div></td><td>${(()=>{const p=curPhase(j)','<td class="stp">${stProg(j)}</td><td>${(()=>{const p=curPhase(j)');
+  rep("})()}</td><td>${prog(j)}</td><td class=\"num ${overdue(j)?'over':''}\">${fmtD(j.planDate)}${daysLeft","})()}</td><td class=\"num ${overdue(j)?'over':''}\">${fmtD(j.planDate)}${daysLeft");
+  rep('<th>Sub Status</th><th>ความคืบหน้า</th>','<th>สถานะ</th>');
+  rep('<td>${stChip(j)}<div class="m" style="white-space:nowrap">${esc(j.subStatus)}</div></td>','<td class="stp">${stProg(j,(p=>p.k!=null&&![\'Cancel\',\'Pending\'].includes(j.subStatus)?`ขั้น ${p.k}/${p.n}`:\'\')(stepPos(j)))}</td>');
+  rep("<td>${prog(j)}${(()=>{const p=stepPos(j);return p.k!=null&&!['Cancel','Pending'].includes(j.subStatus)?`<div class=\"m\">ขั้น ${p.k}/${p.n}</div>`:''})()}</td>",'');
   return s;
 };
 (async()=>{
