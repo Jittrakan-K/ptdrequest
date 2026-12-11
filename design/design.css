@@ -71,13 +71,23 @@ main table:not(.heat) th:last-child,main table:not(.heat) td:last-child{padding-
 /* job IDs in the page font like the rest of the table (theme.css makes .id monospace for Machine codes) */
 main td.id{font-family:inherit;font-weight:600;letter-spacing:0}
 main td.id .m,main td.id .chip{font-weight:400}
-/* progress like the user's other app: % on the first text line, a thin bar under it (and in รายการงาน the step "ขั้น n/N" on the left of the %) */
+/* progress (งานของทีม rows): % on the first text line, a thin bar under it */
 main td:has(>.pw){position:relative;width:150px}
 main td .pw{display:flex;flex-wrap:wrap;width:140px;min-width:0;gap:0}
 main td .pw span{order:-1;flex:1 0 100%;min-width:0;text-align:right;font-family:inherit;font-weight:600;font-size:13px;line-height:1.6;font-variant-numeric:tabular-nums}
 main td .prog{flex:1 0 100%;min-width:0;height:4px;margin-top:8px;border-radius:999px}
 main td .prog i{border-radius:999px}
-main td .pw+.m{position:absolute;top:13px;left:10px;line-height:1.6;font-size:13px}
+/* status cell (งานของฉัน, รายการงาน): status + step count / step name + % / thin bar coloured like the status */
+main td.stp{width:210px;min-width:190px}
+main td.stp .st1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+main td.stp .st1>span:not(.chip){font-size:13px;color:var(--muted);white-space:nowrap}
+main td.stp .st2{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px}
+main td.stp .st2 span{min-width:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main td.stp .st2 b{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+main td.stp .prog{height:4px;margin-top:6px}
+main td.stp:has(.chip.bad) .prog i{background:var(--bad)}
+main td.stp:has(.chip.warn) .prog i{background:var(--warn)}
+main td.stp:has(.chip.ok) .prog i{background:var(--ok)}
 main td .clamp{min-width:180px;white-space:normal}
 /* รายการงาน: short codes stay on one line ("01 In-house") */
 #lbox td:nth-child(4),#lbox td:nth-child(4) .m,#lbox td:nth-child(5){white-space:nowrap}
