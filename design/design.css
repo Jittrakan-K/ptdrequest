@@ -50,3 +50,9 @@ html .seg>button.on,html.dark .seg>button.on{background:var(--accent)!important;
 details.deep>summary{padding:18px 24px}
 /* job list filters: filled fields without borders */
 .filters input,.filters select{height:40px;border:0;border-radius:12px;background-color:var(--hz-bg);color:var(--hz-ink);font-size:14px}
+/* side menu spacing and icons exactly like Machine (the first group follows a hidden link, so :first-child misses it) */
+nav>.grp:first-of-type{padding-top:8px}
+nav a .ic .svi{width:18px;height:18px;stroke-width:1.5}
+nav a:hover .ic{color:var(--muted)}nav a.on .ic{color:var(--accent)}
+nav a[data-v="new"] .svi rect{display:none}   /* plain "+" like แจ้งซ่อมเครื่องจักร */
+nav a[data-v="new"] .svi path{transform:scale(1.75);transform-origin:12px 12px;vector-effect:non-scaling-stroke}
