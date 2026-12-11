@@ -76,6 +76,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-11:** Monthly report table 1 (งานแจ้งซ่อมแยกแผนก): dropped the "ยังไม่ระบุ" job-type column (header, rows and สัดส่วน row show only `CATK`, `NT=CATK.length`); table 2 still lists ยังไม่ระบุ. `app.js?v=20261211d`.
 - **2026-12-11:** Teams chat messages carry no icons at all now: also dropped 🚨 (urgent), 👷 (assign), 🔔 (test) from `teamsCard` `head` and ✅ from the close message heading. `app.js?v=20261211c`.
 - **2026-12-11:** Teams new-request message: removed the 🔧 icon before "แจ้งซ่อมใหม่" in the chat heading (`teamsCard` `head`); urgent (🚨), assign (👷) and test (🔔) headings unchanged. `app.js?v=20261211b`.
 - **2026-12-11:** Repair form (แจ้งซ่อม) section 2: แผนก is now the left dropdown and พื้นที่ the right one, and พื้นที่ lists machine-group areas instead of the 3 factories. Areas come from `AREAS` in `data.js` (per factory `[label, regex on machine name]`, first match wins, else "อื่นๆ"; each asset gets `a.area`), e.g. Ferrule: Centerless, Chamfering, Slot Cutting, Super Polishing, ID, OD…; Optical: Fan Ionizer, Polishing, Fiber / Cable…; Motor: Winding, Press, Baking / Drying… The area list follows the chosen department (`areaOpts(dept)`, option value `z|area`, all departments in optgroups when none is chosen); picking an area sets its department, picking a machine sets both. Jobs still store only `z`/`dept`. Other filters (overview, list, report) still use the 3 factories. `data.js?v=20261211a`, `app.js?v=20261211a`.
