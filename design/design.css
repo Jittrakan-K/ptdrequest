@@ -1,0 +1,6 @@
+/* Our layer over the Design app (design/index.html is copied from the colleague's repo by tools/sync-design.js):
+   neutral grey surfaces like the Machine app, plus the back-to-home button. Dark mode is the app's own. */
+html:not(.dark){--bg:#fafafa;--panel2:#f4f4f5;--ink:#17191c;--muted:#61666f;--line:#e4e4e7;--idle-soft:#eceef1}
+.dshome{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;color:var(--brand);border:1px solid var(--line);background:var(--panel);text-decoration:none}
+.dshome:hover{background:var(--accent-soft)}
+.dshome svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
