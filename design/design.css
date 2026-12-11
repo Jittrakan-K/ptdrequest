@@ -1,9 +1,16 @@
 /* Our layer over the Design app (design/index.html is copied from the colleague's repo by tools/sync-design.js):
-   neutral grey surfaces like the Machine app, plus the back-to-home button. Dark mode is the app's own. */
+   neutral grey surfaces and the top bar of the Machine app. Dark mode is the app's own. */
 html:not(.dark){--bg:#fafafa;--panel2:#f4f4f5;--ink:#17191c;--muted:#61666f;--line:#e4e4e7;--idle-soft:#eceef1}
-.dshome{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;color:var(--brand);border:1px solid var(--line);background:var(--panel);text-decoration:none}
-.dshome:hover{background:var(--accent-soft)}
-.dshome svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* top bar like Machine's (shared/chrome.css does the pill, icons and account menu) */
+:root{--hz-bg:#f4f6fb;--hz-icon:#eef2f9;--hz-label:#5f6b82;--hz-shadow:rgba(21,54,111,.07);--line2:rgba(23,25,28,.15)}
+html.dark{--hz-bg:#111113;--hz-icon:#1f2636;--hz-label:#a1a1a6;--hz-shadow:rgba(0,0,0,.35);--line2:rgba(237,237,237,.16)}
+header.top{background:var(--panel)!important;color:var(--ink)!important;border-bottom:1px solid var(--line)!important;box-shadow:none!important;flex-wrap:nowrap}
+header.top .brand b{font-size:15.5px;font-weight:600;color:var(--ink)!important;line-height:1.3}
+header.top .brand small{color:var(--muted)!important;font-size:12.5px}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
+.tools a.ib{text-decoration:none}
+#netChip[style*="var(--ok)"]{display:none}   /* show the connection only when it is lost */
+#netChip{margin:0 6px!important}
 /* one account with Machine: PINs are set and changed in Machine, so the Design PIN controls are hidden */
 #myPin,label:has(>#uPin){display:none!important}
 .login .lsub::after{content:"\Aใช้รหัสพนักงานและ PIN เดียวกับระบบ Machine";white-space:pre-line}

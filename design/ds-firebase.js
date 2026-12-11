@@ -164,3 +164,26 @@
     }).catch(()=>{RT.token=null;try{localStorage.removeItem('pt-token');}catch(_){}});
   });
 })();
+
+/* Top bar like Machine's: left-menu toggle, icon pill (home, theme, bell) and an initials avatar with the account menu.
+   Runs after each of the Design app's renderShell(), which rebuilds #who. */
+(function(){
+  const $=s=>document.querySelector(s),ROLE_TH=()=>typeof ROLES==='object'?ROLES:{};
+  function setNav(hide){document.documentElement.classList.toggle('nav-off',hide);const b=$('#navTg');if(!b)return;
+    const t=hide?'แสดงเมนูด้านซ้าย':'ซ่อนเมนูด้านซ้าย';b.innerHTML=ico('panel');b.title=t;b.setAttribute('aria-label',t);b.setAttribute('aria-expanded',String(!hide));
+    try{localStorage.setItem('ds-nav',hide?'off':'on');}catch(_){}}
+  function chrome(){
+    const who=$('#who'),u=typeof meUser==='function'&&meUser();if(!who||!u||$('#uBtn'))return;
+    const old=$('#lgOut');if(old)old.remove();const pin=$('#myPin');if(pin)pin.remove();const chip=who.querySelector('.uchip');if(chip)chip.remove();
+    const bell=$('#bell');if(bell)bell.classList.add('ib');
+    who.insertAdjacentHTML('beforeend',Chrome.userMenu({name:u.name,code:u.code,roles:u.roles.map(r=>ROLE_TH()[r]||r)},[{id:'lgOut',ic:'logout',t:'ออกจากระบบ',cls:'danger'}]));
+    Chrome.bindMenu();$('#lgOut').onclick=()=>logout('ออกจากระบบแล้ว');
+  }
+  document.addEventListener('DOMContentLoaded',()=>{
+    const h=$('#dsHome');if(h){h.innerHTML=ico('home');h.title='กลับหน้าหลัก';h.setAttribute('aria-label','กลับหน้าหลัก');}
+    let v=null;try{v=localStorage.getItem('ds-nav');}catch(_){}setNav(v==='off');
+    const b=$('#navTg');if(b)b.onclick=()=>setNav(!document.documentElement.classList.contains('nav-off'));
+    if(typeof renderShell==='function'){const orig=renderShell;renderShell=function(){const r=orig.apply(this,arguments);chrome();return r;};}
+    chrome();
+  });
+})();
