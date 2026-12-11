@@ -1049,3 +1049,10 @@ table.tpa td:nth-child(3){white-space:nowrap}
 .gtab{width:100%;border-collapse:collapse;margin:4px 0 8px;font-size:13.5px}
 .gtab th,.gtab td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
 @media (max-width:640px){.ghead{flex-direction:column}.gtools{width:100%;justify-content:space-between}}
+/* ใบเสนอราคา: PDF tiles beside image tiles in the same grid */
+.qt-sec .ph-hd h3 svg.i{width:16px;height:16px}
+.qt-hint{margin:0 0 6px;font-size:12.5px}
+.ph-item.qt-pdf{background:var(--panel)}
+.qt-file{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:2px;padding:10px;text-align:left;font:inherit;color:var(--ink)}
+.qt-file b{font-size:11px;letter-spacing:.04em;color:#ffffff;background:var(--bad);border-radius:4px;padding:1px 6px;margin-bottom:auto}
+.qt-file span{font-size:12.5px;line-height:1.3;word-break:break-all;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
