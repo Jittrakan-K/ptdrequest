@@ -77,6 +77,7 @@ main input[type=file]::file-selector-button{height:30px;margin-right:12px;paddin
 .cols>.card>.row{align-items:center;gap:8px}
 /* tick boxes and radio circles sit on the middle of their label (the browser adds a 3px top margin) */
 .checks label>input{margin:0;flex:none}
+#fnew .checks label>input{transform:translateY(-1.5px)}   /* the form's English labels sit 1.5px above the line-box centre in IBM Plex Sans Thai (Thai labels elsewhere don't) */
 /* ภาพรวม: status stays on one line in the open-job list */
 .orow .oc3,.orow .oc3 small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* คิวงาน: person pills readable when selected */
