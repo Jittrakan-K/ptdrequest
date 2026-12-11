@@ -227,7 +227,7 @@ function loginView(){
  if(lgStage==='new'||lgStage==='confirm')body=`<p class="lhi">${lgStage==='new'?'ตั้ง PIN ใหม่ 6 หลัก':'ยืนยัน PIN ใหม่อีกครั้ง'}</p>${dots(lgPin.length)}${kp}<button type="button" class="btn pri wide" id="lgGo" ${lgBusy?'disabled':''}>${lgStage==='new'?'ถัดไป':'ยืนยัน'}</button>`;
  return `<div class="login"><div class="lbox">
   <img src="assets/logo.png" alt="Orbray" class="llogo">
-  <div class="lname">Production Technology<br>Machine</div>
+  <div class="lname">Production Technology<br>CMMS</div>
   <div class="lsub">สำหรับทีมซ่อมบำรุง หัวหน้างาน และผู้ดูแลระบบ</div>
   ${body}${lgMsg?`<div class="lerr">${lgMsg}</div>`:''}
   <button type="button" class="ldemo-t" id="lgHome" style="margin-top:14px">← กลับไปหน้าแจ้งซ่อม</button>
@@ -940,7 +940,7 @@ function captureOpenJobs(){
  ctx.fillText(`ข้อมูล ณ ${thDT(now())}${fil.length?' · '+fil.join(' / '):''}`,padX,padTop+26);
  // right brand tag
  ctx.textAlign='right';ctx.fillStyle=muted;ctx.font=`500 12.5px ${font}`;
- ctx.fillText('Production Technology (Machine)',W-padX,padTop+4);
+ ctx.fillText('Production Technology (CMMS)',W-padX,padTop+4);
  ctx.textAlign='left';
  // 4-dot legend
  const legY=padTop+52;
@@ -2010,7 +2010,7 @@ function orbrayEmailShell({docTitle,subtitle,reqName,reqEmail,createdAt,sections
      <div style="border-top:1px solid #ececec;margin-top:18px;padding-top:12px;font-size:12.5px;color:#605e5c;line-height:1.5">
       <a href="${esc(link)}" style="color:#0078d4;text-decoration:underline;font-weight:600">${esc(linkLabel||'Open Job Request')} &rarr;</a>
       <span style="color:#c8c6c4;margin:0 8px">|</span>
-      <span>Orbray (Thailand) Co., Ltd. · Production Technology (Machine)</span>
+      <span>Orbray (Thailand) Co., Ltd. · Production Technology (CMMS)</span>
      </div>
     </td>
    </tr>

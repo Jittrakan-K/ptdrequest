@@ -1,7 +1,7 @@
 /* User guide (Thai / English), opened from the "?" button in the top bar */
 (function(){
 const G={
-th:{title:'คู่มือการใช้งาน',sub:'ระบบแจ้งซ่อมและติดตามงานซ่อมเครื่องจักร · Production Technology (Machine)',close:'ปิด',secs:[
+th:{title:'คู่มือการใช้งาน',sub:'ระบบแจ้งซ่อมและติดตามงานซ่อมเครื่องจักร · Production Technology (CMMS)',close:'ปิด',secs:[
 ['ระบบนี้ใช้ทำอะไร',`<p>ระบบนี้ใช้แจ้งซ่อมเครื่องจักร ติดตามงานซ่อมทุกขั้นตอน บันทึก TPM Check Sheet และจัดทำรายงานประจำเดือน ใช้งานผ่านเว็บเบราว์เซอร์ได้ทั้งคอมพิวเตอร์ แท็บเล็ต และมือถือ โดยไม่ต้องติดตั้งโปรแกรม</p>
  <ul><li><b>ผู้แจ้งซ่อม (ฝ่ายผลิต)</b> แจ้งซ่อมได้ทันทีโดยไม่ต้องเข้าสู่ระบบ</li><li><b>ช่างซ่อมบำรุง</b> รับงาน บันทึกการซ่อม และทำ Check Sheet</li><li><b>หัวหน้างาน</b> มอบหมายงาน ลงนาม CHECK และดูรายงาน</li><li><b>ผู้ดูแลระบบ</b> จัดการผู้ใช้และการตั้งค่า</li></ul>`],
 ['การแจ้งซ่อม',`<ol><li>สแกน QR Code ที่เครื่อง หรือเลือกเมนู <b>แจ้งซ่อมเครื่องจักร</b></li><li>เลือกเครื่องจักร และระบุอาการที่พบให้ชัดเจน</li><li>เลือกระดับความเร่งด่วน และแนบรูปถ่าย (ถ้ามี)</li><li>กด <b>บันทึกใบแจ้งซ่อม</b> ระบบจะออกเลขที่ใบแจ้งซ่อม (MR) ให้ทันที</li></ol>
@@ -20,7 +20,7 @@ th:{title:'คู่มือการใช้งาน',sub:'ระบบแ�
 ['คำถามที่พบบ่อย',`<dl><dt>ลืม PIN หรือบัญชีถูกล็อก</dt><dd>บัญชีจะถูกล็อกเมื่อกรอก PIN ผิด 5 ครั้ง โปรดติดต่อผู้ดูแลระบบเพื่อรีเซ็ต PIN หรือปลดล็อก เปลี่ยน PIN ของตนเองได้ที่เมนูรูปโปรไฟล์</dd>
  <dt>อินเทอร์เน็ตหลุดระหว่างบันทึก</dt><dd>ระบบจะบันทึกข้อมูลให้เมื่อกลับมาเชื่อมต่อได้ โปรดตรวจสอบข้อมูลอีกครั้งหลังเชื่อมต่อ</dd>
  <dt>หน้าเว็บไม่แสดงข้อมูลล่าสุด</dt><dd>กด Ctrl + F5 เพื่อโหลดหน้าเว็บใหม่</dd></dl>`]]},
-en:{title:'User Guide',sub:'Machine repair request and tracking system · Production Technology (Machine)',close:'Close',secs:[
+en:{title:'User Guide',sub:'Machine repair request and tracking system · Production Technology (CMMS)',close:'Close',secs:[
 ['What this system does',`<p>This system is used to request machine repairs, track every repair step, record TPM Check Sheets and prepare monthly reports. It runs in a web browser on computers, tablets and phones, with nothing to install.</p>
  <ul><li><b>Requesters (Production)</b> can submit a request without signing in.</li><li><b>Maintenance technicians</b> accept jobs, record repairs and complete Check Sheets.</li><li><b>Supervisors</b> assign jobs, sign CHECK and review reports.</li><li><b>Administrators</b> manage users and settings.</li></ul>`],
 ['Submitting a repair request',`<ol><li>Scan the QR code on the machine, or open <b>แจ้งซ่อมเครื่องจักร</b> (Repair request).</li><li>Select the machine and describe the problem clearly.</li><li>Choose the urgency level and attach photos if available.</li><li>Press <b>บันทึกใบแจ้งซ่อม</b> (Save request). A request number (MR) is issued immediately.</li></ol>
