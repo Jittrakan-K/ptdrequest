@@ -77,6 +77,7 @@ Whenever you finish implementing a requested change (unless the user explicitly 
 
 ## Latest Status
 
+- **2026-12-11:** Job Request desktop scaling removed (user: back to 100% like before): the `html{zoom}` block from the two entries below is gone from `design/design.css`, so the page renders at normal size again. `design.css?v=20261211k`.
 - **2026-12-11:** Job Request desktop scale changed from 80% to 90% (user: a bit bigger): `html{zoom:.9}`, the vh fixes divide by .9, `#gTip` `zoom:1.1111` + `scale(.9)`. `design.css?v=20261211j`.
 - **2026-12-11:** Job Request (Design) page shown at 80% on desktop, like browser zoom 80% (user request): `design/design.css` sets `html{zoom:.8}` from 1000px wide (phones stay 100%, CMMS untouched). Zoom shrinks vh lengths too, so full-height boxes (`.app`, `.login`, `.scrq`, `.npanel`, the 88vh dialog box) divide them by .8, and the chart tooltip `#gTip` (placed at the mouse in screen px) gets `zoom:1.25` + `scale(.8)`. `design.css?v=20261211i`.
 - **2026-12-11:** Job Request side menu spacing matches CMMS: the first group title follows a hidden link, so `nav>.grp:first-of-type` gets theme's 8px top padding; Design menu icons 18px with stroke 1.5 (were 19px/1.8), icon stays grey on hover; ลงทะเบียนงานใหม่ shows a plain "+" like แจ้งซ่อมเครื่องจักร. `design.css?v=20261211h`.

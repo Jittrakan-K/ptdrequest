@@ -56,16 +56,3 @@ nav a .ic .svi{width:18px;height:18px;stroke-width:1.5}
 nav a:hover .ic{color:var(--muted)}nav a.on .ic{color:var(--accent)}
 nav a[data-v="new"] .svi rect{display:none}   /* plain "+" like แจ้งซ่อมเครื่องจักร */
 nav a[data-v="new"] .svi path{transform:scale(1.75);transform-origin:12px 12px;vector-effect:non-scaling-stroke}
-
-/* ---------- desktop: whole page at 90%, like browser zoom 90% at 100% (user request 2026-12-11); phones keep 100% ---------- */
-/* zoom also shrinks vh lengths, so the boxes that fill the screen height divide them by .9 */
-@media (min-width:1000px){
-  html{zoom:.9}
-  .app{min-height:calc(100vh / .9 - 64px)}
-  .login{min-height:calc(100vh / .9)}
-  .scrq{max-height:calc(100vh / .9 - 220px)}
-  .npanel{max-height:calc(70vh / .9)}
-  .box[style*="88vh"]{max-height:calc(88vh / .9)!important}
-  /* the chart tooltip is placed at the mouse in screen px: undo the zoom for its position, then draw it at 90% */
-  #gTip{zoom:1.1111;transform:scale(.9);transform-origin:0 0}
-}
