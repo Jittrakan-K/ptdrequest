@@ -64,19 +64,21 @@ nav a[data-v="new"] .svi path{transform:scale(1.75);transform-origin:12px 12px;v
 .card>.row.between:first-child+p.m{margin:2px 0 14px}
 main table:not(.heat) th{padding:10px 12px;font-size:12.5px;font-weight:600;color:var(--hz-label);border-bottom:1px solid var(--line);vertical-align:bottom}
 main table:not(.heat){font-size:13px}   /* user: table text was a bit big */
-main table:not(.heat) td{padding:11px 10px}
+main table:not(.heat) td{padding:13px 10px}
 main table:not(.heat) th{padding-left:10px;padding-right:10px}
 main table:not(.heat) th:first-child,main table:not(.heat) td:first-child{padding-left:4px}
 main table:not(.heat) th:last-child,main table:not(.heat) td:last-child{padding-right:4px}
 /* job IDs in the page font like the rest of the table (theme.css makes .id monospace for Machine codes) */
 main td.id{font-family:inherit;font-weight:600;letter-spacing:0}
 main td.id .m,main td.id .chip{font-weight:400}
-/* progress: the % sits right after a short bar, centred on the first text line */
-main td .pw{min-width:0;min-height:1.6em;gap:8px}
-main td .prog{flex:0 1 110px;min-width:56px;height:6px;border-radius:999px}
+/* progress like the user's other app: % on the first text line, a thin bar under it (and in รายการงาน the step "ขั้น n/N" on the left of the %) */
+main td:has(>.pw){position:relative;width:150px}
+main td .pw{display:flex;flex-wrap:wrap;width:140px;min-width:0;gap:0}
+main td .pw span{order:-1;flex:1 0 100%;min-width:0;text-align:right;font-family:inherit;font-weight:600;font-size:13px;line-height:1.6;font-variant-numeric:tabular-nums}
+main td .prog{flex:1 0 100%;min-width:0;height:4px;margin-top:8px;border-radius:999px}
 main td .prog i{border-radius:999px}
-main td .pw span{min-width:32px;font-family:inherit;font-weight:600;font-variant-numeric:tabular-nums}
-main td .clamp{min-width:180px}
+main td .pw+.m{position:absolute;top:13px;left:10px;line-height:1.6;font-size:13px}
+main td .clamp{min-width:180px;white-space:normal}
 /* รายการงาน: short codes stay on one line ("01 In-house") */
 #lbox td:nth-child(4),#lbox td:nth-child(4) .m,#lbox td:nth-child(5){white-space:nowrap}
 main table:not(.heat) td.num,main table:not(.heat) th.num{text-align:right;font-variant-numeric:tabular-nums}
