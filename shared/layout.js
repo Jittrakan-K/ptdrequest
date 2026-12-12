@@ -1,7 +1,7 @@
 /* Layout mode for admins, used by CMMS (machine-dashboard/) and Job Request (design/) (user requests 2026-12-11/12).
    An admin clicks any part of a page and, like in Figma, drags it to move it (inside a row or grid it swaps places
    with its neighbours, elsewhere it moves freely), drags the orange handles to set its width / height, nudges it with
-   the arrow keys, or sets font size, spacing, alignment, wrapping or hides it in the panel. Each change is one CSS rule
+   the arrow keys, or sets font size, spacing, alignment, wrapping, its wording (fixed labels only) or hides it in the panel. Each change is one CSS rule
    {sel,lab,p} (selector built from the element's classes and position) kept in store/md__layout (CMMS) or
    store/ds__x__layout (Job Request); firestore.rules: anyone reads it, only admins write it. Every visitor's page
    applies the saved rules. Needs the app globals ME, has(), curView, route(), toast() and the shared ico().
@@ -21,8 +21,22 @@
   function paint(){
     style('layCss').textContent=rules().map(r=>r.sel+'{'+Object.entries(r.p).map(([k,v])=>k+':'+clean(v)+'!important').join(';')+'}').join('\n');
     style('laySel').textContent=on()&&cur?sel()+'{outline:2px solid #f08c00!important;outline-offset:-2px}':'';
-    grips();
+    grips();texts();
   }
+  /* wording: a rule's txt {from,to} replaces the element's own text when it reads exactly `from`, so fixed labels
+     (titles, buttons, column headers) change but job data never does; done = text nodes changed, with their original */
+  const own=el=>{const n=el?[...el.childNodes].filter(x=>x.nodeType===3&&x.data.trim()):[];return n.length===1?n[0]:null;};
+  const done=new Map();
+  function texts(){
+    const want=new Map();
+    rules().forEach(r=>{if(!r.txt)return;let els=[];try{els=document.querySelectorAll(r.sel);}catch(_){}
+      els.forEach(el=>{const n=own(el);if(!n)return;const o=done.has(n)?done.get(n):n.data;if(o.trim()===r.txt.from)want.set(n,o.replace(r.txt.from,r.txt.to));});});
+    done.forEach((o,n)=>{if(!want.has(n)){if(n.data!==o)n.data=o;done.delete(n);}});
+    want.forEach((v,n)=>{if(!done.has(n))done.set(n,n.data);if(n.data!==v)n.data=v;});
+  }
+  // pages redraw parts of themselves (filters, live data): put the wording back after each change
+  let tq=0;new MutationObserver(()=>{if(!tq&&rules().some(r=>r.txt))tq=requestAnimationFrame(()=>{tq=0;texts();});})
+    .observe(document.documentElement,{childList:true,subtree:true,characterData:true});
   // saved rules for everyone (the doc is readable without signing in, so the public CMMS form gets them too)
   if(window.FB&&!FB.offline)FB.db.collection('store').doc(DOC).onSnapshot(d=>{saved=(d.exists&&d.data().rules)||[];
     try{localStorage.setItem(KEY,JSON.stringify(saved));}catch(_){}if(!draft)paint();},()=>{});
@@ -62,6 +76,7 @@
     const cs=getComputedStyle(el),inMain=!!el.closest('#main');
     cur={el,cell:/^T[DH]$/.test(el.tagName),what:what(el),view:curView,page:inMain,one:true,path:[path(el,false),path(el,true)],
       ph:Object.fromEntries(NUM.map(([k,,c])=>[k,Math.round(parseFloat(cs[c]))||0]))};
+    const n=own(el);cur.from=n?(done.has(n)?done.get(n):n.data).trim():null;
     // an element that already has a rule: open that rule
     for(const page of [inMain,!inMain])for(const one of [true,false]){Object.assign(cur,{page,one});if(rule())return panel();}
     Object.assign(cur,{page:inMain,one:true});panel();
@@ -72,7 +87,14 @@
     draft=draft||JSON.parse(JSON.stringify(saved));
     let r=draft.find(x=>x.sel===s);if(!r){r={sel:s,lab,p:{}};draft.push(r);}
     if(v===''||v==null)delete r.p[k];else r.p[k]=v;
-    if(!Object.keys(r.p).length)draft.splice(draft.indexOf(r),1);
+    if(!Object.keys(r.p).length&&!r.txt)draft.splice(draft.indexOf(r),1);
+  }
+  function setText(v){
+    draft=draft||JSON.parse(JSON.stringify(saved));
+    let r=draft.find(x=>x.sel===sel());if(!r){r={sel:sel(),lab:curLab(),p:{}};draft.push(r);}
+    if(!v.trim()||v.trim()===cur.from)delete r.txt;else r.txt={from:cur.from,to:v.trim()};
+    if(!Object.keys(r.p).length&&!r.txt)draft.splice(draft.indexOf(r),1);
+    paint();foot();const rb=$('#layP [data-a="reset"]');if(rb)rb.disabled=!rule();
   }
   const curLab=()=>(cur.page?pageName(cur.view):'ทุกหน้า')+' · '+cur.what+(cur.one?'':' (ทุกตัวที่เหมือนกัน)');
   function edit(k,v){
@@ -154,11 +176,12 @@
     let n=0;if(cur)try{n=document.querySelectorAll(sel()).length;}catch(_){}
     p.innerHTML=`<div class="lay-hd"><b>จัด Layout</b><button type="button" class="lay-x" data-a="close" title="ปิด" aria-label="ปิด">${ico('x')}</button></div>
       <label class="lay-pick"><input type="checkbox" data-a="pick" ${pick?'checked':''}> คลิกเลือกจุดบนหน้า <small>(ปิดไว้เพื่อใช้หน้าเว็บตามปกติ เช่น เปิดหน้าต่างงาน)</small></label>
-      ${!cur?'<p class="lay-hint">คลิกส่วนใดของหน้าก็ได้ แล้วลากเพื่อย้าย (ในแถวหรือกริดจะสลับที่กับตัวข้าง ๆ) ลากจุดสีส้มที่ขอบขวา/ล่างเพื่อปรับขนาด ปุ่มลูกศรเลื่อนทีละ 1px (Shift = 10px) หรือปรับค่าที่นี่ กด "บันทึกให้ทุกคน" เมื่อพอใจ</p>':`
+      ${!cur?'<p class="lay-hint">คลิกส่วนใดของหน้าก็ได้ แล้วแก้ข้อความ ลากเพื่อย้าย (ในแถวหรือกริดจะสลับที่กับตัวข้าง ๆ) ลากจุดสีส้มที่ขอบขวา/ล่างเพื่อปรับขนาด ปุ่มลูกศรเลื่อนทีละ 1px (Shift = 10px) หรือปรับค่าที่นี่ กด "บันทึกให้ทุกคน" เมื่อพอใจ</p>':`
       <div class="lay-cur"><b>${esc(cur.what)}</b>${cur.el.isConnected&&cur.el.parentElement&&!/^(MAIN|BODY)$/.test(cur.el.parentElement.tagName)?'<button type="button" class="btn sm" data-a="up">เลือกตัวที่ครอบ</button>':''}</div>
       <div class="lay-row">${seg('one',cur.cell?[['true','คอลัมน์นี้'],['false','ทุกช่องในตาราง']]:[['true','ตัวนี้'],['false','ทุกตัวที่เหมือนกัน']],cur.one)}
         ${seg('page',[['true','หน้านี้'],['false','ทุกหน้า']],cur.page)}</div>
       <p class="lay-n">มีผลกับ ${n} จุดในหน้านี้ · ลากเพื่อย้าย</p>
+      ${cur.from?`<label class="lay-txt">ข้อความ<input type="text" data-k="txt" value="${esc(r&&r.txt?r.txt.to:cur.from)}" maxlength="200"></label>`:''}
       <div class="lay-grid">${NUM.map(([k,t])=>`<label>${t}<span><input type="number" min="0" step="1" data-k="${k}" value="${parseFloat(v(k))||''}" placeholder="${cur.ph[k]}">px</span></label>`).join('')}
         <label>เลื่อน ซ้าย/ขวา<span><input type="number" step="1" data-k="tx" value="${tx||''}" placeholder="0">px</span></label>
         <label>เลื่อน ขึ้น/ลง<span><input type="number" step="1" data-k="ty" value="${ty||''}" placeholder="0">px</span></label>
@@ -173,10 +196,11 @@
     const f=$('#layP .lay-ft');if(!f)return;const L=rules();
     const desc=([k,v])=>k==='display'?'ซ่อน':k==='order'?'ลำดับที่ '+v:k==='translate'?'เลื่อน '+v:k+' '+v;
     f.innerHTML=`<button type="button" class="lay-ln" data-a="list">ปรับไว้ ${L.length} จุด ${showList?'▴':'▾'}</button>
-      ${showList?'<ul class="lay-list">'+L.map((r,i)=>`<li><span>${esc(r.lab||r.sel)}<small>${esc(Object.entries(r.p).filter(([k])=>!(k==='min-width'||k==='height')).map(desc).join(', '))}</small></span><button type="button" class="lay-x" data-del="${i}" title="ลบ" aria-label="ลบ">${ico('x')}</button></li>`).join('')+'</ul>':''}
+      ${showList?'<ul class="lay-list">'+L.map((r,i)=>`<li><span>${esc(r.lab||r.sel)}<small>${esc([...(r.txt?['ข้อความ "'+r.txt.to+'"']:[]),...Object.entries(r.p).filter(([k])=>!(k==='min-width'||k==='height')).map(desc)].join(', '))}</small></span><button type="button" class="lay-x" data-del="${i}" title="ลบ" aria-label="ลบ">${ico('x')}</button></li>`).join('')+'</ul>':''}
       <div class="lay-btns">${draft?'<button type="button" class="btn sm" data-a="undo">ยกเลิกที่ยังไม่บันทึก</button>':''}<button type="button" class="btn pri sm" data-a="save" ${draft?'':'disabled'}>บันทึกให้ทุกคน</button></div>`;
   }
   function input(e){const k=e.target.dataset.k;if(!k)return;
+    if(k==='txt')return setText(e.target.value);
     if(k==='tx'||k==='ty'){const [x,y]=shift(),n=+e.target.value||0;return moveTo(k==='tx'?n:x,k==='ty'?n:y);}
     if(k==='display')edit(k,e.target.checked?'none':'');else edit(k,e.target.type==='number'&&e.target.value!==''?e.target.value+'px':e.target.value);}
   async function click(e){
