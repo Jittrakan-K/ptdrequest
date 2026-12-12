@@ -6,7 +6,7 @@
 const fs=require('fs'),path=require('path');
 const SRC='https://raw.githubusercontent.com/sutthipongm57-ctr/pt-job-request/main/index.html';
 const OUT=path.join(__dirname,'..','design','index.html');
-const V='20261211v';   // bump with design/design.css or design/ds-firebase.js
+const V='20261212a';   // bump with design/design.css or design/ds-firebase.js
 const patch=s=>{
   const rep=(a,b)=>{if(s.split(a).length!==2)throw new Error('Design app changed, patch not found: '+a);s=s.replace(a,b);};
   rep('</head>',`<link rel="icon" href="../shared/favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="../shared/tokens.css?v=20261208c">\n<link rel="stylesheet" href="../shared/theme.css?v=20261204f">\n<link rel="stylesheet" href="../shared/chrome.css?v=20261204f">\n<link rel="stylesheet" href="design.css?v=${V}">
@@ -17,7 +17,9 @@ const patch=s=>{
 <script src="../shared/fb.js?v=20261208b"></script>
 <script src="../shared/icons.js?v=20261205i"></script>
 <script src="../shared/chrome.js?v=20261204f"></script>
-<script src="ds-firebase.js?v=${V}"></script>\n</head>`);
+<script src="ds-firebase.js?v=${V}"></script>
+<link rel="stylesheet" href="../shared/layout.css?v=${V}">
+<script src="../shared/layout.js?v=${V}"></script>\n</head>`);
   rep('<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>\n','');
   rep('async function rpc(fn,args){\n','async function rpc(fn,args){if(window.DSRPC)return DSRPC(fn,args);\n');
   // top bar like Machine: menu toggle, title, icon pill (design/ds-firebase.js fills it after each renderShell)

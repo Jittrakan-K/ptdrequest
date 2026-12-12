@@ -42,16 +42,15 @@ if(location.hostname.endsWith('github.io'))location.replace('https://pt-job-requ
       // someone else saved: let the app pull now instead of waiting for its 12 s poll
       const nudge=snap=>{if(got>=2&&!snap.metadata.hasPendingWrites&&typeof RT!=='undefined'&&RT.token&&typeof rtPull==='function')setTimeout(rtPull,300);};
       unsubs.push(col.where('app','==',APP).onSnapshot(snap=>{
-        const jobs=new Map(),kv={},ov=new Map();let lay=[];
+        const jobs=new Map(),kv={},ov=new Map();
         snap.forEach(d=>{const x=d.data();
           if(x.key==='kv')kv[x.k]=x.v;
           else if(x.key==='jobs')Object.entries(x.items||{}).forEach(([id,s])=>jobs.set(id,s));
-          else if(x.key==='layout')lay=x.rules;
           else if(x.key==='acct')Object.entries(x.items||{}).forEach(([c,s])=>ov.set(c,typeof s==='string'?s:J(s)));});
         jobs.forEach((s,id)=>{if(M.jobs.get(id)!==s)dirty.jobs.add(id);});
         M.jobs.forEach((_,id)=>{if(!jobs.has(id))dirty.jobs.add(id);});
         new Set([...Object.keys(M.kv),...Object.keys(kv)]).forEach(k=>{if(M.kv[k]!==kv[k])dirty.kv.add(k);});
-        M.jobs=jobs;M.kv=kv;M.ov=ov;remerge();if(window.DSLAY)DSLAY(lay);done();nudge(snap);
+        M.jobs=jobs;M.kv=kv;M.ov=ov;remerge();done();nudge(snap);
       },err));
       unsubs.push(FB.db.collection('users').onSnapshot(snap=>{
         const mu=new Map();snap.forEach(d=>{const x=d.data();mu.set(d.id,J({name:x.name,roles:x.roles,active:x.active,grade:x.grade,position:x.position,lastLogin:x.lastLogin}));});
@@ -217,166 +216,6 @@ if(location.hostname.endsWith('github.io'))location.replace('https://pt-job-requ
     h.querySelector('.ci-x').onclick=close;document.addEventListener('keydown',key);
     done.addEventListener('click',()=>document.removeEventListener('keydown',key));
   }
-})();
-
-/* Layout mode (user request 2026-12-11): a Design admin clicks any part of a page and sets its font size, width,
-   inner/outer spacing, alignment and wrapping, or hides it. Each change is one CSS rule (selector built from the
-   element's classes and position) kept in store/ds__x__layout (firestore.rules: only isDesignAdmin writes) and
-   applied for everyone. shortcut: rules follow the page's markup, so a page the colleague restructures may need
-   re-adjusting (the panel lists every rule with a delete button). */
-(function(){
-  const $=s=>document.querySelector(s),KEY='ds-layout',SKIP=/^(on|open|show|active|sel|flash|lay-.*)$/;
-  const NUM=[['font-size','ขนาดตัวอักษร','fontSize'],['width','ความกว้าง','width'],['padding-block','ช่องว่างใน บน/ล่าง','paddingTop'],
-    ['padding-inline','ช่องว่างใน ซ้าย/ขวา','paddingLeft'],['margin-top','ระยะห่างด้านบน','marginTop'],['margin-bottom','ระยะห่างด้านล่าง','marginBottom']];
-  let saved=[],draft=null,cur=null,pick=true,hov=null,showList=false;
-  try{saved=JSON.parse(localStorage.getItem(KEY)||'[]');}catch(_){}
-  const on=()=>document.documentElement.classList.contains('lay-on');
-  const rules=()=>draft||saved;
-  const clean=v=>String(v).replace(/[;{}<>]/g,'');
-  function paint(){
-    let st=$('#layCss');if(!st){st=document.createElement('style');st.id='layCss';document.head.appendChild(st);}
-    st.textContent=rules().map(r=>r.sel+'{'+Object.entries(r.p).map(([k,v])=>k+':'+clean(v)+'!important').join(';')+'}').join('\n');
-    let h=$('#laySel');if(!h){h=document.createElement('style');h.id='laySel';document.head.appendChild(h);}
-    h.textContent=on()&&cur?sel()+'{outline:2px solid #f08c00!important;outline-offset:-2px}':'';
-    grip();
-  }
-  /* Figma-like: drag the handle on the right edge of the chosen element to set its width */
-  const target=()=>cur&&(cur.el.isConnected?cur.el:(()=>{try{return document.querySelector(sel());}catch(_){return null;}})());
-  function grip(){
-    let g=$('#layH');const t=on()&&target();
-    if(!t){if(g)g.hidden=true;return;}
-    if(!g){g=document.createElement('div');g.id='layH';g.title='ลากเพื่อปรับความกว้าง';document.body.appendChild(g);
-      g.onpointerdown=e=>{e.preventDefault();const t=target();if(!t)return;const x0=e.clientX,w0=t.getBoundingClientRect().width;g.setPointerCapture(e.pointerId);
-        g.onpointermove=m=>{const w=Math.max(20,Math.round(w0+m.clientX-x0));edit('width',w+'px');g.dataset.w=w+' px';
-          const i=$('#layP input[data-k="width"]');if(i)i.value=w;};
-        g.onpointerup=()=>{g.onpointermove=g.onpointerup=null;delete g.dataset.w;const rb=$('#layP [data-a="reset"]');if(rb)rb.disabled=!rule();};};}
-    const r=t.getBoundingClientRect();g.hidden=false;
-    Object.assign(g.style,{left:(r.right-5)+'px',top:r.top+'px',height:Math.max(16,r.height)+'px'});
-  }
-  addEventListener('scroll',()=>grip(),true);addEventListener('resize',()=>grip());
-  // called by the Firestore listener above with the saved rules
-  window.DSLAY=list=>{saved=list||[];try{localStorage.setItem(KEY,JSON.stringify(saved));}catch(_){}if(!draft)paint();};
-
-  /* selector of an element: its tag + classes, then every ancestor with an id or class up to #main or a dialog.
-     one = this element only (:nth-child where it has look-alike siblings; for a table cell = this column),
-     all = every element that looks the same (for a table cell = every cell of the table) */
-  const kind=el=>el.tagName+[...el.classList].filter(c=>!SKIP.test(c)).sort().join('.');
-  function part(el,nth){
-    if(el.id&&!/\d{2,}/.test(el.id))return '#'+CSS.escape(el.id);
-    let s=el.tagName.toLowerCase()+[...el.classList].filter(c=>!SKIP.test(c)).map(c=>'.'+CSS.escape(c)).join('');
-    const p=el.parentElement;
-    if(nth&&p&&[...p.children].filter(c=>kind(c)===kind(el)).length>1)s+=':nth-child('+([...p.children].indexOf(el)+1)+')';
-    return s;
-  }
-  function path(el,one){
-    const out=[];
-    if(/^T[DH]$/.test(el.tagName)){out.push(one?'tr>:nth-child('+(el.cellIndex+1)+')':':is(th,td)');el=el.closest('table');}
-    for(let first=!out.length;el&&el!==document.body;el=el.parentElement,first=false){
-      if(el.id==='main'){out.push('#main');break;}
-      if(el.classList.contains('dlg')){out.push('.dlg');break;}
-      if(/^(TBODY|THEAD|TFOOT|TR)$/.test(el.tagName))continue;
-      if(first||el.id||el.tagName==='TABLE'||[...el.classList].some(c=>!SKIP.test(c))){const p=part(el,one);out.push(p);if(p[0]==='#')break;}
-    }
-    return out.reverse().join(' ');
-  }
-  const sel=()=>(cur.page?'html[data-lv="'+cur.view+'"] ':'')+cur.path[cur.one?1:0];
-  const rule=()=>rules().find(r=>r.sel===sel());
-  const pageName=v=>{const a=$('nav a[data-v="'+v+'"]');return a?a.textContent.trim():v;};
-  function what(el){
-    if(/^T[DH]$/.test(el.tagName)){const t=el.closest('table'),h=t&&t.querySelector('tr>:nth-child('+(el.cellIndex+1)+')');
-      return 'คอลัมน์ "'+((h&&h.textContent.trim())||(el.cellIndex+1)).toString().slice(0,30)+'"';}
-    const t=(el.textContent||'').trim().replace(/\s+/g,' ');return (t?'"'+t.slice(0,30)+(t.length>30?'…':'')+'"':'<'+el.tagName.toLowerCase()+'>');
-  }
-  function select(el){
-    const cs=getComputedStyle(el),inMain=!!el.closest('#main');
-    cur={el,cell:/^T[DH]$/.test(el.tagName),what:what(el),view:curView,page:inMain,one:true,path:[path(el,false),path(el,true)],
-      ph:Object.fromEntries(NUM.map(([k,,c])=>[k,Math.round(parseFloat(cs[c]))||0]))};
-    // an element that already has a rule: open that rule
-    for(const page of [inMain,!inMain])for(const one of [true,false]){Object.assign(cur,{page,one});if(rule())return panel();}
-    Object.assign(cur,{page:inMain,one:true});panel();
-  }
-
-  function edit(k,v){
-    draft=draft||JSON.parse(JSON.stringify(saved));
-    let r=rule();if(!r){r={sel:sel(),lab:(cur.page?pageName(cur.view):'ทุกหน้า')+' · '+cur.what+(cur.one?'':' (ทุกตัวที่เหมือนกัน)'),p:{}};draft.push(r);}
-    if(v===''||v==null)delete r.p[k];else r.p[k]=v;
-    if(k==='width'&&cur.cell){if(v)r.p['min-width']=v;else delete r.p['min-width'];}   // a cell's width is only a wish without it
-    if(!Object.keys(r.p).length)draft.splice(draft.indexOf(r),1);
-    paint();foot();
-  }
-  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const seg=(k,opts,v)=>'<span class="lay-seg">'+opts.map(([val,t])=>`<button type="button" data-${k}="${val}" class="${String(v)===val?'on':''}">${t}</button>`).join('')+'</span>';
-  function panel(){
-    let p=$('#layP');if(!p){p=document.createElement('div');p.id='layP';document.body.appendChild(p);p.onclick=click;p.oninput=input;
-      // drag the panel by its title when it covers what is being adjusted
-      p.onpointerdown=e=>{if(!e.target.closest('.lay-hd')||e.target.closest('button'))return;const r=p.getBoundingClientRect(),dx=e.clientX-r.left,dy=e.clientY-r.top;
-        const mv=m=>{p.style.left=Math.max(0,Math.min(innerWidth-r.width,m.clientX-dx))+'px';p.style.top=Math.max(0,Math.min(innerHeight-40,m.clientY-dy))+'px';p.style.right=p.style.bottom='auto';};
-        const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);};addEventListener('pointermove',mv);addEventListener('pointerup',up);};}
-    const r=cur&&rule(),v=k=>r&&r.p[k]!=null?r.p[k]:'';
-    let n=0;if(cur)try{n=document.querySelectorAll(sel()).length;}catch(_){}
-    p.innerHTML=`<div class="lay-hd"><b>จัด Layout</b><button type="button" class="lay-x" data-a="close" title="ปิด" aria-label="ปิด">${ico('x')}</button></div>
-      <label class="lay-pick"><input type="checkbox" data-a="pick" ${pick?'checked':''}> คลิกเลือกจุดบนหน้า <small>(ปิดไว้เพื่อใช้หน้าเว็บตามปกติ เช่น เปิดหน้าต่างงาน)</small></label>
-      ${!cur?'<p class="lay-hint">คลิกส่วนใดของหน้าก็ได้ เช่น หัวตาราง ตัวเลข หรือการ์ด แล้วปรับค่าที่นี่ หน้าเว็บจะเปลี่ยนทันที กด "บันทึกให้ทุกคน" เมื่อพอใจ</p>':`
-      <div class="lay-cur"><b>${esc(cur.what)}</b>${cur.el.isConnected&&cur.el.parentElement&&!/^(MAIN|BODY)$/.test(cur.el.parentElement.tagName)?'<button type="button" class="btn sm" data-a="up">เลือกตัวที่ครอบ</button>':''}</div>
-      <div class="lay-row">${seg('one',cur.cell?[['true','คอลัมน์นี้'],['false','ทุกช่องในตาราง']]:[['true','ตัวนี้'],['false','ทุกตัวที่เหมือนกัน']],cur.one)}
-        ${seg('page',[['true','หน้านี้'],['false','ทุกหน้า']],cur.page)}</div>
-      <p class="lay-n">มีผลกับ ${n} จุดในหน้านี้</p>
-      <div class="lay-grid">${NUM.map(([k,t])=>`<label>${t}<span><input type="number" min="0" step="1" data-k="${k}" value="${parseFloat(v(k))||''}" placeholder="${cur.ph[k]}">px</span></label>`).join('')}
-        <label>จัดข้อความ<select data-k="text-align">${[['','ค่าเดิม'],['left','ซ้าย'],['center','กลาง'],['right','ขวา']].map(([a,t])=>`<option value="${a}" ${v('text-align')===a?'selected':''}>${t}</option>`).join('')}</select></label>
-        <label>การตัดบรรทัด<select data-k="white-space">${[['','ค่าเดิม'],['nowrap','บรรทัดเดียว'],['normal','ตัดบรรทัดได้']].map(([a,t])=>`<option value="${a}" ${v('white-space')===a?'selected':''}>${t}</option>`).join('')}</select></label></div>
-      <label class="lay-pick"><input type="checkbox" data-k="display" ${v('display')==='none'?'checked':''}> ซ่อนจุดนี้</label>
-      <button type="button" class="btn sm" data-a="reset" ${r?'':'disabled'}>คืนค่าเดิมของจุดนี้</button>`}
-      <div class="lay-ft"></div>`;
-    foot();paint();
-  }
-  function foot(){
-    const f=$('#layP .lay-ft');if(!f)return;const L=rules();
-    f.innerHTML=`<button type="button" class="lay-ln" data-a="list">ปรับไว้ ${L.length} จุด ${showList?'▴':'▾'}</button>
-      ${showList?'<ul class="lay-list">'+L.map((r,i)=>`<li><span>${esc(r.lab||r.sel)}<small>${esc(Object.entries(r.p).filter(([k])=>k!=='min-width').map(([k,v])=>k==='display'?'ซ่อน':k+' '+v).join(', '))}</small></span><button type="button" class="lay-x" data-del="${i}" title="ลบ" aria-label="ลบ">${ico('x')}</button></li>`).join('')+'</ul>':''}
-      <div class="lay-btns">${draft?'<button type="button" class="btn sm" data-a="undo">ยกเลิกที่ยังไม่บันทึก</button>':''}<button type="button" class="btn pri sm" data-a="save" ${draft?'':'disabled'}>บันทึกให้ทุกคน</button></div>`;
-  }
-  function input(e){const k=e.target.dataset.k;if(!k)return;
-    if(k==='display')edit(k,e.target.checked?'none':'');else edit(k,e.target.type==='number'&&e.target.value!==''?e.target.value+'px':e.target.value);
-    const rb=$('#layP [data-a="reset"]');if(rb)rb.disabled=!rule();}
-  async function click(e){
-    const b=e.target.closest('button,input');if(!b)return;const a=b.dataset.a;
-    if(b.dataset.one){cur.one=b.dataset.one==='true';panel();}
-    else if(b.dataset.page){cur.page=b.dataset.page==='true';panel();}
-    else if(b.dataset.del){draft=draft||JSON.parse(JSON.stringify(saved));draft.splice(+b.dataset.del,1);paint();cur?panel():foot();}
-    else if(a==='pick'){pick=b.checked;if(!pick&&hov){hov.classList.remove('lay-hov');hov=null;}}
-    else if(a==='up')select(cur.el.parentElement);
-    else if(a==='reset'){const r=rule();draft=draft||JSON.parse(JSON.stringify(saved));draft=draft.filter(x=>x.sel!==r.sel);panel();}
-    else if(a==='list'){showList=!showList;foot();}
-    else if(a==='undo'){draft=null;panel();}
-    else if(a==='close')close();
-    else if(a==='save'){b.disabled=true;
-      try{await FB.db.collection('store').doc('ds__x__layout').set({app:'dsx',key:'layout',rules:draft,at:new Date().toISOString(),by:ME});
-        saved=draft;draft=null;try{localStorage.setItem(KEY,JSON.stringify(saved));}catch(_){}panel();toast('บันทึก Layout แล้ว ทุกคนจะเห็นแบบนี้');}
-      catch(err){b.disabled=false;toast(/permission/.test(err.code||'')?'บันทึกไม่ได้: เฉพาะ Admin เท่านั้น':'บันทึกไม่ได้: '+(err.message||err));}}
-  }
-  function close(){
-    if(draft&&!confirm('ยังไม่ได้บันทึกการปรับ Layout ทิ้งการแก้ไขหรือไม่?'))return;
-    draft=null;cur=null;showList=false;document.documentElement.classList.remove('lay-on');
-    if(hov)hov.classList.remove('lay-hov');hov=null;const p=$('#layP');if(p)p.remove();paint();
-  }
-  function open(){if(on())return close();document.documentElement.classList.add('lay-on');pick=true;panel();}
-
-  // picking: in layout mode a click selects instead of acting; the side menu still changes page
-  const free=t=>!t.closest||t.closest('#layP,#layH,#layBtn,nav#nav a')||t===document.body||t===document.documentElement;
-  document.addEventListener('mouseover',e=>{if(!on()||!pick)return;if(hov)hov.classList.remove('lay-hov');
-    hov=free(e.target)?null:e.target;if(hov)hov.classList.add('lay-hov');},true);
-  ['pointerdown','mousedown','pointerup','mouseup','click','dblclick'].forEach(t=>document.addEventListener(t,e=>{
-    if(!on()||!pick||free(e.target))return;e.preventDefault();e.stopImmediatePropagation();if(t==='click')select(e.target);},true));
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&on()&&cur&&!e.target.closest('#layP')){cur=null;panel();}});
-
-  paint();
-  document.addEventListener('DOMContentLoaded',()=>{
-    const tools=$('.tools');if(tools)tools.insertAdjacentHTML('afterbegin',`<button class="ib" id="layBtn" type="button" hidden title="จัด Layout (Admin)" aria-label="จัด Layout">${ico('overview')}</button>`);
-    const b=$('#layBtn');if(b)b.onclick=open;
-    const mark=()=>{document.documentElement.dataset.lv=curView;const ok=!!ME&&has('admin');if(b)b.hidden=!ok;if(!ok&&on())close();if(on()&&cur&&cur.view!==curView){cur=null;panel();}};
-    if(typeof route==='function'){const orig=route;route=function(){const r=orig.apply(this,arguments);mark();return r;};}
-    mark();
-  });
 })();
 
 /* status cell like the user's other app: status (+ step count) / step name + % / thin bar; used by tools/sync-design.js patches */
