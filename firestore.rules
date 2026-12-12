@@ -102,8 +102,10 @@ service cloud.firestore {
               && after.items.diff(resource.data.items).affectedKeys().size() == 1);
     }
     match /store/{doc} {
-      allow read: if isActive();
-      allow write: if (doc.matches('md__.*') && !doc.matches('md__csa__.*') && isStaff())
+      // the page layout (admin layout mode, shared/layout.js) is plain CSS: anyone may read it, also on the public form
+      allow read: if isActive() || doc in ['md__layout', 'ds__x__layout'];
+      allow write: if (doc.matches('md__.*') && !doc.matches('md__csa__.*') && doc != 'md__layout' && isStaff())
+        || (doc == 'md__layout' && isAdmin())
         || (doc.matches('ds__.*') && !doc.matches('ds__x__.*') && isDesignStaff())
         || (doc.matches('ds__x__.*') && !(doc in ['ds__x__acct', 'ds__x__layout']) && isDesignWriter())
         // accounts and the page layout (layout mode) are for Design admins only
